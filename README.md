@@ -8,6 +8,8 @@ Software Engineering für C++- und Embedded-Entwickler in kurzen, spielerischen 
 - 8 Übungstypen, alle per Antippen, Maus oder Tastatur bedienbar
 - XP, Tages-Streak, einstellbares Tagesziel, Level (Junior → Mid → Senior → Principal), 17 Abzeichen
 - Wiederholung nach dem Leitner-System (5 Boxen) und Mischtraining über Module hinweg
+- Kurzer Theorieteil vor den Übungen (Warum? Kernidee, Merksatz), während der Lektion jederzeit nachlesbar
+- Spickzettel zum Nachschlagen, z. B. welches C++-Architekturmuster man wann einsetzt
 - Labor-Aufgaben für den eigenen Rechner, Glossar, Links auf Primärquellen
 - Modernes, verspieltes Design: Lernpfad im Zickzack, Farbe pro Phase, Fortschrittsringe, Aktivitätskalender, Konfetti bei Erfolgen
 - Kein Backend, keine Konten, keine Tracker. Der Fortschritt bleibt im Browser und lässt sich als JSON exportieren
@@ -33,7 +35,7 @@ Software Engineering für C++- und Embedded-Entwickler in kurzen, spielerischen 
 
 Zusammen 168 Lektionen. Neue Lektionen lassen sich jederzeit ergänzen, siehe unten.
 
-Welche Lernprinzipien die App umsetzt, steht in [ADR 0005](docs/adr/0005-lerndidaktik.md). Warum Embedded, Systemarchitektur und Sicherheit dazugekommen sind und wie das Design aufgebaut ist, steht in [ADR 0008](docs/adr/0008-embedded-architektur-und-neues-design.md).
+Welche Lernprinzipien die App umsetzt, steht in [ADR 0005](docs/adr/0005-lerndidaktik.md), warum es Theorie und Spickzettel gibt in [ADR 0009](docs/adr/0009-theorie-und-spickzettel.md). Warum Embedded, Systemarchitektur und Sicherheit dazugekommen sind und wie das Design aufgebaut ist, steht in [ADR 0008](docs/adr/0008-embedded-architektur-und-neues-design.md).
 
 ## Lokal starten
 
@@ -56,11 +58,12 @@ npm run preview    # gebaute Version ansehen
 │  ├─ engine/      Curriculum laden, Sitzungsablauf, Freischaltung
 │  ├─ exercises/   ein Modul pro Übungstyp
 │  ├─ progress/    XP, Streak, Tagesziel, Abzeichen, Leitner-Boxen, localStorage, Export/Import
-│  └─ ui/          Lernpfad, Lektion, Ergebnis, Wiederholen, Glossar, Profil, Icons, Konfetti
+│  └─ ui/          Lernpfad, Lektion, Theorie, Ergebnis, Wiederholen, Spickzettel, Glossar, Profil, Icons, Konfetti
 ├─ content/
 │  ├─ curriculum.json   Reihenfolge von Phasen, Modulen und Lektionen
-│  └─ phase-1 … phase-13 eine JSON-Datei pro Lektion
-├─ schema/lesson.schema.json
+│  ├─ phase-1 … phase-13 eine JSON-Datei pro Lektion
+│  └─ spickzettel/      eine JSON-Datei pro Spickzettel
+├─ schema/         lesson.schema.json, spickzettel.schema.json
 ├─ scripts/validate-content.mjs
 ├─ tests/
 ├─ docs/adr/       Architecture Decision Records
@@ -133,9 +136,72 @@ Texte unterstützen `Code`, **fett**, *kursiv*, Aufzählungen mit `- `, nummerie
 | Feld | Zweck |
 |---|---|
 | `praxis` | Pflicht. Karte „Wo begegnet dir das im Alltag?“ am Ende der Lektion |
+| `theorie` | Kurzer Theorieteil vor der ersten Übung, siehe unten |
 | `labor` | Aufgabe für den eigenen Rechner: `anleitung`, `befehle`, `beobachtung` |
 | `begriffe` | Fachbegriffe mit `englisch` und `erklaerung`. Erscheinen im Glossar |
 | `weiterlesen` | Links auf Primärquellen (`titel`, `url`, nur `https`) |
+
+### Theorie vor den Übungen (`theorie`)
+
+Optional. Erscheint nach „Lektion starten“ als eigene Karte mit dem Knopf „Verstanden – zu den Übungen“ und ist während der Sitzung über das Buch-Symbol oben rechts als Dialog erreichbar.
+
+```json
+"theorie": {
+  "warum": "Welches Problem löst das, woher kommt es? 1–3 Sätze.",
+  "kern": "Die Kernidee in Markdown, höchstens etwa 150 Wörter.",
+  "code": { "sprache": "cpp", "zeilen": ["enum class Zustand { Aus, Bereit };"] },
+  "tabelle": { "kopf": ["Symptom", "Prinzip"], "zeilen": [["…", "…"]] },
+  "merksatz": "Ein Satz zum Mitnehmen.",
+  "spickzettel": ["architekturmuster"]
+}
+```
+
+- `code`, `tabelle` und `spickzettel` sind optional. Zusammen sollen `warum`, `kern` und `merksatz` unter 220 Wörtern bleiben, sonst warnt der Validator.
+- Die Theorie ist **kein Schritt**. Die Wiederholungs-Boxen merken sich Übungen über ihre Position, deshalb darf Theorie nie als zusätzlicher `erklaerung`-Schritt am Anfang eingefügt werden.
+- Die Theorie bereitet die Übungen vor, sagt aber nicht einfach die Lösungen vor. Fragen der Lektion vorher lesen.
+- Beim Ergänzen den Block per Textersetzung vor `"schritte"` einfügen, statt die ganze Datei neu zu formatieren.
+
+## Spickzettel
+
+Spickzettel sind Nachschlagekarten unter `content/spickzettel/<id>.json` (Schema: `schema/spickzettel.schema.json`). Die App findet sie automatisch und zeigt sie unter `#/spickzettel`. Einzelne Einträge sind direkt verlinkbar: `#/spickzettel/<id>/<eintrag>`.
+
+```json
+{
+  "$schema": "../../schema/spickzettel.schema.json",
+  "id": "architekturmuster",
+  "titel": "Architektur- und Entwurfsmuster in C++",
+  "untertitel": "Welches Muster wann passt",
+  "phasen": [9, 10, 11],
+  "einleitung": "Markdown-Text …",
+  "entscheidung": {
+    "frage": "Was willst du erreichen?",
+    "zeilen": [{ "wenn": "einen Algorithmus austauschbar machen willst", "dann": "Strategy", "eintrag": "strategy" }]
+  },
+  "eintraege": [{
+    "id": "strategy",
+    "name": "Strategy",
+    "kategorie": "Verhalten",
+    "kurz": "Ein austauschbarer Algorithmus hinter einer Schnittstelle.",
+    "problem": "Ein `switch` über Verfahren wächst mit jeder Variante.",
+    "wann": ["…"],
+    "nichtWann": ["…"],
+    "code": { "sprache": "cpp", "zeilen": ["…"] },
+    "kosten": "Ein indirekter Aufruf pro Anwendung.",
+    "verwandt": ["virtual"],
+    "lektionen": ["p10-m4-l2"]
+  }]
+}
+```
+
+| Feld | Darstellung |
+|---|---|
+| `entscheidung` | Tabelle „Wenn du … → dann“. Mit `eintrag` springt der Link zum Eintrag und lässt ihn kurz aufleuchten |
+| `kurz`, `problem` | Kurzbeschreibung und „Löst das Problem“ |
+| `wann`, `nichtWann` | grüne Box „Einsetzen, wenn …“ und rote Box „Lieber nicht, wenn …“ |
+| `kosten` | „Preis:“ – was das Muster an Laufzeit, Speicher oder Komplexität kostet |
+| `verwandt`, `lektionen` | Links auf andere Einträge desselben Spickzettels und auf Lektionen |
+
+Aus einer Lektion verweist `theorie.spickzettel` auf passende Spickzettel.
 
 ### Was der Validator prüft
 
@@ -146,6 +212,8 @@ Zusätzlich zum Schema prüft `scripts/validate-content.mjs`:
 - `korrekt` und `fehlerZeile` zeigen auf existierende Optionen bzw. Zeilen, `begruendungen` passt zur Anzahl Optionen
 - Anzahl `{{?}}` entspricht der Anzahl `luecken`, jede Lösung kommt in `auswahl` vor
 - kein „ß“ (Schweizer Rechtschreibung)
+- `theorie`: Tabellenzeilen passen zum Kopf, `theorie.spickzettel` existiert, Warnung ab 220 Wörtern
+- Spickzettel: Schema, Dateiname = `id`, eindeutige Eintrag-ids, `verwandt`, `entscheidung.eintrag` und `lektionen` zeigen auf Existierendes, kein „ß“
 
 `tests/inhalte.test.ts` löst zusätzlich jede Übung mit der hinterlegten Lösung.
 

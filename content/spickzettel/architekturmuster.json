@@ -1,0 +1,775 @@
+{
+  "$schema": "../../schema/spickzettel.schema.json",
+  "id": "architekturmuster",
+  "titel": "Architektur- und Entwurfsmuster in C++",
+  "untertitel": "Welches Muster wann passt, was es kostet und wo du es übst",
+  "phasen": [
+    9,
+    10,
+    11
+  ],
+  "einleitung": "Muster sind **benannte Lösungen für wiederkehrende Probleme**. Sie helfen nur, wenn das Problem tatsächlich vorliegt. Lies deshalb bei jedem Eintrag zuerst *Löst das Problem* und *Lieber nicht, wenn …*.\n\nDie Entscheidungshilfe führt vom Symptom zum Muster. Jeder Eintrag zeigt ein Code-Skelett, den Preis und die Lektionen, in denen du es übst.",
+  "entscheidung": {
+    "frage": "Was willst du erreichen?",
+    "zeilen": [
+      {
+        "wenn": "ein Teilsystem eine einfache, schmale Schnittstelle bekommen soll",
+        "dann": "Facade",
+        "eintrag": "facade"
+      },
+      {
+        "wenn": "eine fremde Bibliothek an deine Schnittstelle anpassen musst",
+        "dann": "Adapter",
+        "eintrag": "adapter"
+      },
+      {
+        "wenn": "Fachlogik ohne Hardware oder Datenbank testen willst",
+        "dann": "Ports & Adapters",
+        "eintrag": "ports-adapters"
+      },
+      {
+        "wenn": "eine Abhängigkeit im Test durch einen Fake ersetzen willst",
+        "dann": "Dependency Injection",
+        "eintrag": "dependency-injection"
+      },
+      {
+        "wenn": "dieselbe Software auf mehreren Mikrocontrollern betreiben willst",
+        "dann": "HAL",
+        "eintrag": "hal"
+      },
+      {
+        "wenn": "Verhalten stark vom aktuellen Betriebszustand abhängt",
+        "dann": "Zustandsmaschine",
+        "eintrag": "state-machine"
+      },
+      {
+        "wenn": "mehrere, wechselnde Empfänger über ein Ereignis informieren willst",
+        "dann": "Observer",
+        "eintrag": "observer"
+      },
+      {
+        "wenn": "einen Algorithmus austauschbar machen willst",
+        "dann": "Strategy",
+        "eintrag": "strategy"
+      },
+      {
+        "wenn": "Typen zur Laufzeit wählst und Dritte neue Typen ergänzen sollen",
+        "dann": "virtual",
+        "eintrag": "virtual"
+      },
+      {
+        "wenn": "den Typ beim Bauen kennst und keine Laufzeitkosten willst",
+        "dann": "Template + Concept",
+        "eintrag": "template-concept"
+      },
+      {
+        "wenn": "eine feste, kleine Menge von Typen als Wert ohne Heap speichern willst",
+        "dann": "std::variant",
+        "eintrag": "variant"
+      },
+      {
+        "wenn": "die ABI stabil halten oder schwere Includes verstecken willst",
+        "dann": "PIMPL",
+        "eintrag": "pimpl"
+      },
+      {
+        "wenn": "Parameter desselben Grundtyps verwechseln könntest",
+        "dann": "Starke Typen",
+        "eintrag": "starke-typen"
+      },
+      {
+        "wenn": "Verhalten wiederverwenden willst, ohne eine Ist-ein-Beziehung",
+        "dann": "Komposition statt Vererbung",
+        "eintrag": "komposition"
+      },
+      {
+        "wenn": "„nur eine Instanz, überall erreichbar“ denkst",
+        "dann": "Lieber eine Instanz in `main` und Dependency Injection",
+        "eintrag": "singleton"
+      }
+    ]
+  },
+  "eintraege": [
+    {
+      "id": "schichten",
+      "name": "Schichtenarchitektur",
+      "kategorie": "Architektur",
+      "kurz": "Der Code wird in Schichten geteilt, z. B. Anwendung, Dienste, Treiber. Jede Schicht ruft nur die Schicht **darunter** auf.",
+      "problem": "Ohne Struktur ruft jeder jeden auf. Eine Änderung am UART-Treiber zieht sich dann bis in die Bedienoberfläche.",
+      "wann": [
+        "Das System hat klar unterscheidbare Abstraktionsebenen (Fachlogik, Dienste, Hardware)",
+        "Mehrere Teams sollen unabhängig an verschiedenen Ebenen arbeiten",
+        "Du brauchst eine einfache, für alle verständliche Grobstruktur"
+      ],
+      "nichtWann": [
+        "Jede Anfrage muss durch fünf Schichten, die nur weiterreichen (Durchreich-Schichten)",
+        "Die Fachlogik soll ganz ohne Infrastruktur testbar sein: Dann passt Ports & Adapters besser"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "abhaengigkeiten.txt",
+        "zeilen": [
+          "app/        -> dienste/",
+          "dienste/    -> treiber/",
+          "treiber/    -> hal/",
+          "// nie umgekehrt, nie über Schichten hinweg nach oben"
+        ]
+      },
+      "kosten": "Indirektionen und Durchreich-Code. Regeln müssen geprüft werden, z. B. mit CMake-Targets oder Include-Prüfungen in der CI.",
+      "verwandt": [
+        "hal",
+        "ports-adapters",
+        "facade"
+      ],
+      "lektionen": [
+        "p10-m2-l1",
+        "p11-m1-l1",
+        "p9-m1-l2"
+      ]
+    },
+    {
+      "id": "hal",
+      "name": "Hardware Abstraction Layer (HAL)",
+      "kategorie": "Architektur",
+      "kurz": "Eine dünne Schicht kapselt Register und Peripherie hinter einer Schnittstelle wie `Gpio` oder `Uart`. Der Code darüber kennt keine Register.",
+      "problem": "Registerzugriffe sind über den ganzen Code verstreut. Ein Wechsel des Mikrocontrollers oder ein Test auf dem PC wird unmöglich.",
+      "wann": [
+        "Die Software soll auf mehreren Mikrocontrollern oder Board-Varianten laufen",
+        "Treiber und Fachlogik sollen auf dem PC testbar sein",
+        "Mehrere Treiber nutzen dieselbe Peripherie"
+      ],
+      "nichtWann": [
+        "Ein einmaliger Prototyp auf genau einem Chip",
+        "Die Abstraktion versteckt zeitkritische Eigenschaften, die der Aufrufer kennen muss (z. B. DMA-Ausrichtung)"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "hal_gpio.h",
+        "zeilen": [
+          "class Gpio {",
+          "public:",
+          "    virtual ~Gpio() = default;",
+          "    virtual void setze(bool an) = 0;",
+          "    virtual bool lies() const = 0;",
+          "};",
+          "",
+          "// oder statisch, ohne vtable:",
+          "template <typename Pin>",
+          "concept GpioPin = requires(Pin p) { p.setze(true); };"
+        ]
+      },
+      "kosten": "Eine Schnittstelle mehr. Mit `virtual` ein indirekter Aufruf pro Zugriff; mit Templates fallen die Kosten weg, dafür steigt die Kompilierzeit.",
+      "verwandt": [
+        "schichten",
+        "adapter",
+        "template-concept"
+      ],
+      "lektionen": [
+        "p10-m2-l2",
+        "p7-m4-l2"
+      ]
+    },
+    {
+      "id": "ports-adapters",
+      "name": "Ports & Adapters (hexagonal)",
+      "kategorie": "Architektur",
+      "kurz": "Die Fachlogik steht in der Mitte und definiert **Ports** (Schnittstellen), die sie braucht. **Adapter** aussen verbinden die Ports mit Hardware, Datenbank oder Netzwerk.",
+      "problem": "Fachlogik ist mit Infrastruktur verwoben und lässt sich nur mit echter Hardware oder Datenbank testen.",
+      "wann": [
+        "Die Fachlogik ist wertvoll und soll lange leben, die Technik darum herum ändert sich",
+        "Du willst die Fachlogik vollständig mit Unit-Tests und Fakes prüfen",
+        "Es gibt mehrere Eingänge (CAN, UI, Tests) für dieselbe Logik"
+      ],
+      "nichtWann": [
+        "Ein einfaches Werkzeug ohne nennenswerte Fachlogik",
+        "Für jeden Port gibt es für immer nur genau einen Adapter und keine Tests"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "regler.h",
+        "zeilen": [
+          "// Port: von der Fachlogik definiert",
+          "class Temperaturquelle {",
+          "public:",
+          "    virtual ~Temperaturquelle() = default;",
+          "    virtual double celsius() = 0;",
+          "};",
+          "",
+          "// Adapter: aussen, kennt die Hardware",
+          "class Ntc : public Temperaturquelle { /* ADC lesen */ };",
+          "class FakeQuelle : public Temperaturquelle { /* für Tests */ };"
+        ]
+      },
+      "kosten": "Mehr Schnittstellen und Klassen. Anfängern ist zuerst unklar, wo welcher Code hingehört.",
+      "verwandt": [
+        "dependency-injection",
+        "schichten",
+        "adapter"
+      ],
+      "lektionen": [
+        "p10-m3-l1",
+        "p10-m3-l2"
+      ]
+    },
+    {
+      "id": "dependency-injection",
+      "name": "Dependency Injection",
+      "kategorie": "Architektur",
+      "kurz": "Ein Objekt erzeugt seine Abhängigkeiten nicht selbst, sondern bekommt sie von aussen, meist über den Konstruktor.",
+      "problem": "`new UartTreiber` mitten in der Fachlogik: Die Klasse ist fest an die Hardware gebunden und nicht testbar.",
+      "wann": [
+        "Eine Abhängigkeit soll im Test durch einen Fake oder Mock ersetzt werden",
+        "Dieselbe Klasse läuft mit verschiedenen Implementierungen (Board A, Board B, Simulator)",
+        "Du willst Abhängigkeiten im Konstruktor sichtbar machen"
+      ],
+      "nichtWann": [
+        "Die Abhängigkeit ist ein Wertetyp ohne Seiteneffekte (z. B. `std::string`)",
+        "Du baust ein DI-Framework, obwohl ein paar Konstruktorparameter genügen"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "regler.h",
+        "zeilen": [
+          "class Regler {",
+          "public:",
+          "    explicit Regler(Temperaturquelle& quelle) : quelle_(quelle) {}",
+          "private:",
+          "    Temperaturquelle& quelle_;   // nicht selbst erzeugt",
+          "};",
+          "",
+          "// main.cpp: hier wird alles zusammengesteckt",
+          "Ntc ntc{adc};",
+          "Regler regler{ntc};"
+        ]
+      },
+      "kosten": "Die Verdrahtung wandert an eine Stelle (Composition Root, meist `main`). Lebenszeiten müssen dort bewusst geplant werden.",
+      "verwandt": [
+        "ports-adapters",
+        "strategy",
+        "singleton"
+      ],
+      "lektionen": [
+        "p9-m3-l1",
+        "p10-m3-l2"
+      ]
+    },
+    {
+      "id": "state-machine",
+      "name": "Zustandsmaschine",
+      "kategorie": "Verhalten",
+      "kurz": "Das System ist immer in genau einem Zustand. Ereignisse lösen definierte Übergänge aus.",
+      "problem": "Mehrere `bool`-Flags ergeben Kombinationen, die es nicht geben darf, und das Verhalten ist über viele `if` verteilt.",
+      "wann": [
+        "Das Verhalten hängt stark davon ab, in welcher Phase sich das System befindet (Start, Betrieb, Fehler)",
+        "Protokolle, Bedienabläufe, Gerätesteuerung",
+        "Übergänge sollen reviewbar und testbar sein"
+      ],
+      "nichtWann": [
+        "Es gibt nur zwei Zustände und keinen Übergangscode: Ein `bool` genügt",
+        "Sehr viele Zustände mit gemeinsamem Verhalten: Dann eine hierarchische Zustandsmaschine (HSM) verwenden"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "geraet.cpp",
+        "zeilen": [
+          "enum class Zustand { Aus, Startet, Bereit, Fehler };",
+          "",
+          "Zustand naechster(Zustand z, Ereignis e) {",
+          "    switch (z) {   // kein default: -Wswitch meldet Lücken",
+          "    case Zustand::Aus:",
+          "        return e == Ereignis::Einschalten ? Zustand::Startet : z;",
+          "    // ... weitere Zustände",
+          "    }",
+          "    return z;",
+          "}"
+        ]
+      },
+      "kosten": "Bei vielen Zuständen wird ein flacher `switch` unübersichtlich. Zustände mit eigenen Daten brauchen `std::variant` oder Klassen.",
+      "verwandt": [
+        "variant",
+        "observer",
+        "starke-typen"
+      ],
+      "lektionen": [
+        "p10-m4-l1",
+        "p11-m2-l2"
+      ]
+    },
+    {
+      "id": "observer",
+      "name": "Observer",
+      "kategorie": "Verhalten",
+      "kurz": "Ein Subjekt benachrichtigt registrierte Beobachter über Änderungen, ohne deren konkrete Typen zu kennen.",
+      "problem": "Der Sensor ruft direkt Anzeige, Logger und Regler auf. Jeder neue Interessent ändert den Sensor-Code.",
+      "wann": [
+        "Mehrere, wechselnde Empfänger interessieren sich für dasselbe Ereignis",
+        "Der Sender soll die Empfänger nicht kennen (Entkopplung)",
+        "Ereignisse innerhalb eines Prozesses; über Prozesse hinweg: Publish-Subscribe"
+      ],
+      "nichtWann": [
+        "Es gibt genau einen Empfänger: Ein direkter Aufruf oder Callback ist klarer",
+        "Die Reihenfolge der Benachrichtigungen ist fachlich wichtig",
+        "Die Lebenszeit der Beobachter ist unklar (hängende Referenzen)"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "sensor.h",
+        "zeilen": [
+          "class Sensor {",
+          "public:",
+          "    using Beobachter = std::function<void(double)>;",
+          "    void abonniere(Beobachter b) { beobachter_.push_back(std::move(b)); }",
+          "    void messwert(double w) { for (auto& b : beobachter_) b(w); }",
+          "private:",
+          "    std::vector<Beobachter> beobachter_;",
+          "};"
+        ]
+      },
+      "kosten": "Der Kontrollfluss ist schwerer nachzuvollziehen. Abmelden und Lebenszeiten müssen sauber geregelt sein; in Embedded oft ohne Heap mit fester Kapazität.",
+      "verwandt": [
+        "strategy",
+        "state-machine"
+      ],
+      "lektionen": [
+        "p10-m4-l2",
+        "p11-m2-l1"
+      ]
+    },
+    {
+      "id": "strategy",
+      "name": "Strategy",
+      "kategorie": "Verhalten",
+      "kurz": "Ein austauschbarer Algorithmus wird hinter einer Schnittstelle versteckt und von aussen hineingegeben.",
+      "problem": "Ein `switch` über Filter- oder Regelverfahren wächst mit jeder Variante, und alle Varianten hängen in einer Klasse.",
+      "wann": [
+        "Es gibt mehrere Varianten eines Algorithmus, die zur Laufzeit oder per Konfiguration gewählt werden",
+        "Varianten sollen einzeln testbar sein",
+        "Zur Kompilierzeit bekannt? Dann als Template-Parameter (Policy)"
+      ],
+      "nichtWann": [
+        "Es gibt nur eine Variante und keine absehbare zweite",
+        "Die Varianten unterscheiden sich nur durch einen Parameter: Dann genügt ein Wert"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "filter.h",
+        "zeilen": [
+          "class Filter {",
+          "public:",
+          "    virtual ~Filter() = default;",
+          "    virtual double anwenden(double x) = 0;",
+          "};",
+          "",
+          "class Messkette {",
+          "public:",
+          "    explicit Messkette(Filter& f) : filter_(f) {}",
+          "private:",
+          "    Filter& filter_;",
+          "};"
+        ]
+      },
+      "kosten": "Eine Schnittstelle und ein indirekter Aufruf pro Anwendung. Als Template (Policy) ohne Laufzeitkosten, aber nicht zur Laufzeit wechselbar.",
+      "verwandt": [
+        "virtual",
+        "template-concept",
+        "dependency-injection",
+        "komposition"
+      ],
+      "lektionen": [
+        "p10-m4-l2"
+      ]
+    },
+    {
+      "id": "adapter",
+      "name": "Adapter",
+      "kategorie": "Struktur",
+      "kurz": "Übersetzt eine vorhandene Schnittstelle in die Schnittstelle, die dein Code erwartet.",
+      "problem": "Eine fremde Bibliothek oder ein Hersteller-Treiber passt nicht zu deinen Schnittstellen, und du willst ihre Eigenheiten nicht im ganzen Code verteilen.",
+      "wann": [
+        "Du bindest eine Fremdbibliothek oder Legacy-Code an deine eigene Schnittstelle an",
+        "Ein Port (Ports & Adapters) braucht eine konkrete Umsetzung",
+        "Du willst eine Abhängigkeit später austauschen können"
+      ],
+      "nichtWann": [
+        "Du kontrollierst beide Seiten: Dann passe die Schnittstelle direkt an",
+        "Der Adapter wird so dick, dass er eigene Fachlogik enthält"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "hersteller_adapter.h",
+        "zeilen": [
+          "// Hersteller-API: int HAL_ADC_Read(int kanal);",
+          "class HerstellerAdc : public Temperaturquelle {",
+          "public:",
+          "    double celsius() override {",
+          "        return umrechnen(HAL_ADC_Read(kanal_));",
+          "    }",
+          "private:",
+          "    int kanal_ = 3;",
+          "};"
+        ]
+      },
+      "kosten": "Eine zusätzliche Klasse und eventuell Datenkopien bei der Übersetzung.",
+      "verwandt": [
+        "facade",
+        "ports-adapters",
+        "hal"
+      ],
+      "lektionen": [
+        "p10-m4-l3",
+        "p10-m3-l1"
+      ]
+    },
+    {
+      "id": "facade",
+      "name": "Facade",
+      "kategorie": "Struktur",
+      "kurz": "Eine einfache Schnittstelle vor einem komplizierten Teilsystem. Die häufigen Fälle werden einfach, die seltenen bleiben möglich.",
+      "problem": "Wer ein Teilsystem nutzt, muss zehn Klassen in der richtigen Reihenfolge initialisieren und aufrufen.",
+      "wann": [
+        "Ein Teilsystem hat viele Klassen, die meisten Aufrufer brauchen aber nur wenige Abläufe",
+        "Du willst die Kopplung zu einem Teilsystem auf eine Stelle beschränken",
+        "Als öffentliche API einer Bibliothek"
+      ],
+      "nichtWann": [
+        "Die Facade wird zur Gott-Klasse, die alles kann",
+        "Aufrufer brauchen regelmässig die Details: Dann versteckt die Facade zu viel"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "update.h",
+        "zeilen": [
+          "class FirmwareUpdate {        // Facade",
+          "public:",
+          "    Ergebnis ausfuehren(std::span<const std::byte> bild);",
+          "private:",
+          "    Flash& flash_;",
+          "    Signaturpruefung& pruefung_;",
+          "    Bootloader& bootloader_;",
+          "};"
+        ]
+      },
+      "kosten": "Eine weitere Schicht, die gepflegt werden muss. Gefahr, dass sie wächst, bis sie alles enthält.",
+      "verwandt": [
+        "adapter",
+        "schichten",
+        "pimpl"
+      ],
+      "lektionen": [
+        "p10-m4-l3"
+      ]
+    },
+    {
+      "id": "virtual",
+      "name": "Virtuelle Funktionen",
+      "kategorie": "Polymorphie",
+      "kurz": "Dynamische Polymorphie: Der Aufruf wird zur Laufzeit über die vtable an die passende Implementierung geleitet.",
+      "problem": "Code soll mit Typen arbeiten, die beim Kompilieren noch nicht feststehen.",
+      "wann": [
+        "Die Typmenge ist offen: Plugins, Shared Libraries, Erweiterungen durch Dritte",
+        "Implementierungen sollen zur Laufzeit getauscht werden (Mocks im Test, Konfiguration)",
+        "Stabile binäre Schnittstellen zwischen Bibliotheken"
+      ],
+      "nichtWann": [
+        "In einer heissen inneren Schleife, wo Inlining zählt",
+        "Die Typen sind fest und bekannt: Dann passt `std::variant` oder ein Template",
+        "Objekte sollen als Werte in Containern liegen, ohne Heap"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "sensor.h",
+        "zeilen": [
+          "class ISensor {",
+          "public:",
+          "    virtual ~ISensor() = default;   // virtueller Destruktor!",
+          "    virtual double lies() = 0;",
+          "};",
+          "",
+          "double mittel(ISensor& s, int n);  // ein Code für alle Sensoren"
+        ]
+      },
+      "kosten": "Ein vptr pro Objekt, ein indirekter Aufruf, meist kein Inlining. Objekte oft auf dem Heap und nur über Zeiger oder Referenz nutzbar.",
+      "verwandt": [
+        "template-concept",
+        "variant",
+        "crtp",
+        "strategy"
+      ],
+      "lektionen": [
+        "p10-m5-l1",
+        "p2-m4-l1"
+      ]
+    },
+    {
+      "id": "template-concept",
+      "name": "Template + Concept",
+      "kategorie": "Polymorphie",
+      "kurz": "Statische Polymorphie: Der Compiler erzeugt pro Typ eigenen Code. Ein Concept (C++20) beschreibt, was der Typ können muss.",
+      "problem": "Abstraktion soll nichts kosten, und der Typ steht beim Bauen fest.",
+      "wann": [
+        "Der Typ steht zur Kompilierzeit fest (z. B. pro Board-Variante)",
+        "Performance zählt: Inlining, keine Indirektion, kein Heap",
+        "Generische Bibliotheken und Algorithmen"
+      ],
+      "nichtWann": [
+        "Der Typ wird erst zur Laufzeit gewählt",
+        "Die Schnittstelle soll über eine binäre Grenze (Shared Library) gehen",
+        "Kompilierzeit und Codegrösse sind bereits ein Problem"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "mittel.h",
+        "zeilen": [
+          "template <typename T>",
+          "concept Sensor = requires(T s) {",
+          "    { s.lies() } -> std::convertible_to<double>;",
+          "};",
+          "",
+          "template <Sensor S>",
+          "double mittel(S& s, int n);"
+        ]
+      },
+      "kosten": "Code pro instanziiertem Typ (Codegrösse), längere Kompilierzeit, Implementierung im Header. Fehlermeldungen ohne Concepts sind lang.",
+      "verwandt": [
+        "virtual",
+        "variant",
+        "crtp",
+        "hal"
+      ],
+      "lektionen": [
+        "p10-m5-l1",
+        "p3-m1-l3"
+      ]
+    },
+    {
+      "id": "variant",
+      "name": "std::variant",
+      "kategorie": "Polymorphie",
+      "kurz": "Ein Wert, der genau einen Typ aus einer festen Liste enthält. `std::visit` behandelt jeden Typ.",
+      "problem": "Eine feste Menge von Nachrichten- oder Zustandstypen soll als Wert gespeichert werden, ohne Heap und ohne Klassenhierarchie.",
+      "wann": [
+        "Die Typmenge ist geschlossen und klein (Nachrichten, Befehle, Zustände mit Daten)",
+        "Werte sollen kopierbar sein und in Containern ohne Heap liegen",
+        "Der Compiler soll prüfen, dass jeder Typ behandelt wird"
+      ],
+      "nichtWann": [
+        "Dritte sollen neue Typen hinzufügen können",
+        "Die Typen sind sehr unterschiedlich gross: Jeder Wert ist so gross wie der grösste Typ",
+        "Es gibt Dutzende Typen"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "nachricht.h",
+        "zeilen": [
+          "struct Can { std::uint32_t id; };",
+          "struct Lin { std::uint8_t id; };",
+          "using Nachricht = std::variant<Can, Lin>;",
+          "",
+          "std::visit([](const auto& n) { senden(n); }, nachricht);"
+        ]
+      },
+      "kosten": "Grösse des grössten Typs plus Diskriminator. Neuer Typ heisst: Liste ändern und alle Besucher neu kompilieren.",
+      "verwandt": [
+        "virtual",
+        "template-concept",
+        "state-machine"
+      ],
+      "lektionen": [
+        "p10-m5-l1",
+        "p3-m4-l2"
+      ]
+    },
+    {
+      "id": "crtp",
+      "name": "CRTP",
+      "kategorie": "Polymorphie",
+      "kurz": "Curiously Recurring Template Pattern: Eine Basisklasse bekommt die abgeleitete Klasse als Template-Parameter und ruft sie statisch auf. Seit C++23 oft durch *deducing this* ersetzbar.",
+      "problem": "Gemeinsames Verhalten soll in einer Basisklasse stehen, aber ohne vtable und ohne Laufzeitkosten.",
+      "wann": [
+        "Statische Schnittstellen und Mixins (z. B. Vergleichsoperatoren, Zähler)",
+        "Embedded-Code ohne vtable, bei dem Typen zur Kompilierzeit feststehen"
+      ],
+      "nichtWann": [
+        "Ein Concept drückt die Anforderung einfacher aus",
+        "Objekte verschiedener Typen sollen in einem Container liegen",
+        "Das Team kennt das Muster nicht: Es ist schwer zu lesen"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "crtp.h",
+        "zeilen": [
+          "template <typename Abgeleitet>",
+          "class Treiber {",
+          "public:",
+          "    void start() { static_cast<Abgeleitet&>(*this).init(); }",
+          "};",
+          "",
+          "class Spi : public Treiber<Spi> {",
+          "public:",
+          "    void init();",
+          "};"
+        ]
+      },
+      "kosten": "Schwer lesbar, jede Ableitung ist ein eigener Basistyp, keine gemeinsame Laufzeit-Schnittstelle.",
+      "verwandt": [
+        "template-concept",
+        "virtual"
+      ],
+      "lektionen": [
+        "p10-m5-l2"
+      ]
+    },
+    {
+      "id": "pimpl",
+      "name": "PIMPL",
+      "kategorie": "Kapselung",
+      "kurz": "Pointer to Implementation: Die private Implementierung liegt in einer eigenen Klasse in der `.cpp`-Datei. Der Header enthält nur einen Zeiger darauf.",
+      "problem": "Jede Änderung an privaten Membern zwingt alle Nutzer des Headers zum Neukompilieren und kann die ABI einer Bibliothek brechen.",
+      "wann": [
+        "Stabile ABI einer Bibliothek über Versionen hinweg",
+        "Schwere Includes (Hersteller-Header, Plattform-APIs) sollen nicht in den Header durchsickern",
+        "Kompilierzeiten grosser Projekte senken"
+      ],
+      "nichtWann": [
+        "Kleine Werttypen, die häufig kopiert werden",
+        "Heisse Pfade, in denen die Indirektion zählt",
+        "Systeme ohne Heap (dann Fast-PIMPL mit festem Puffer erwägen)"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "kamera.h",
+        "zeilen": [
+          "class Kamera {",
+          "public:",
+          "    Kamera();",
+          "    ~Kamera();                  // in der .cpp definieren!",
+          "    void aufnehmen();",
+          "private:",
+          "    struct Impl;",
+          "    std::unique_ptr<Impl> impl_;",
+          "};"
+        ]
+      },
+      "kosten": "Eine Heap-Allokation pro Objekt, eine Indirektion pro Aufruf, mehr Boilerplate (Destruktor, Move in der `.cpp`).",
+      "verwandt": [
+        "facade",
+        "starke-typen"
+      ],
+      "lektionen": [
+        "p10-m6-l1",
+        "p9-m2-l2",
+        "p9-m2-l3"
+      ]
+    },
+    {
+      "id": "starke-typen",
+      "name": "Starke Typen und enum class",
+      "kategorie": "Kapselung",
+      "kurz": "Eigene, kleine Typen für Einheiten und IDs (`Millisekunden`, `KanalId`) statt nackter `int` und `double`.",
+      "problem": "`warte(500, 3)`: Ist das Millisekunden und Kanal, oder umgekehrt? Der Compiler kann es nicht prüfen.",
+      "wann": [
+        "Funktionen haben mehrere Parameter desselben Grundtyps",
+        "Einheiten und physikalische Grössen (Zeit, Spannung, Frequenz)",
+        "Aufzählungen: immer `enum class` statt `enum`"
+      ],
+      "nichtWann": [
+        "Rein lokale Zwischenwerte in einer kurzen Funktion",
+        "Wenn ein vorhandener Standardtyp passt, z. B. `std::chrono::milliseconds`"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "einheiten.h",
+        "zeilen": [
+          "struct KanalId { std::uint8_t wert; };",
+          "enum class Richtung { Ein, Aus };",
+          "",
+          "void konfiguriere(KanalId k, Richtung r,",
+          "                  std::chrono::milliseconds timeout);",
+          "",
+          "konfiguriere(KanalId{3}, Richtung::Aus, 500ms);"
+        ]
+      },
+      "kosten": "Etwas Schreibaufwand für die Typen. Zur Laufzeit in der Regel null, weil der Compiler die Hülle wegoptimiert.",
+      "verwandt": [
+        "state-machine",
+        "pimpl"
+      ],
+      "lektionen": [
+        "p10-m6-l2"
+      ]
+    },
+    {
+      "id": "komposition",
+      "name": "Komposition statt Vererbung",
+      "kategorie": "Struktur",
+      "kurz": "Verhalten durch **Enthalten** zusammensetzen (hat-ein) statt durch Erben (ist-ein).",
+      "problem": "Tiefe Vererbungshierarchien: Jede Unterklasse erbt Verhalten, das sie nicht braucht, und Kombinationen führen zu einer Explosion von Klassen.",
+      "wann": [
+        "Du willst Verhalten wiederverwenden, nicht eine Ist-ein-Beziehung ausdrücken",
+        "Eigenschaften sollen frei kombinierbar sein (Logger + Puffer + Filter)",
+        "Das Verhalten soll zur Laufzeit getauscht werden (Strategy)"
+      ],
+      "nichtWann": [
+        "Es gibt eine echte Ist-ein-Beziehung und Liskov ist erfüllt",
+        "Eine Schnittstelle (abstrakte Basisklasse) soll implementiert werden: Das ist Vererbung der Schnittstelle, nicht der Implementierung"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "motor.h",
+        "zeilen": [
+          "class Motor {",
+          "public:",
+          "    Motor(Pwm& pwm, Strommessung& strom) : pwm_(pwm), strom_(strom) {}",
+          "private:",
+          "    Pwm& pwm_;                 // hat ein PWM",
+          "    Strommessung& strom_;      // hat eine Strommessung",
+          "};"
+        ]
+      },
+      "kosten": "Etwas Weiterleitungscode, weil Aufrufe nicht automatisch geerbt werden.",
+      "verwandt": [
+        "strategy",
+        "dependency-injection",
+        "virtual"
+      ],
+      "lektionen": [
+        "p10-m1-l3"
+      ]
+    },
+    {
+      "id": "singleton",
+      "name": "Singleton (Warnung)",
+      "kategorie": "Warnung",
+      "kurz": "Eine Klasse mit genau einer, global erreichbaren Instanz. Meist ein **Anti-Pattern**: In der Regel besser eine Instanz in `main` erzeugen und per Dependency Injection weitergeben.",
+      "problem": "Scheinbar: „Es gibt nur einen UART, also überall direkt darauf zugreifen.“ Tatsächlich entsteht versteckter globaler Zustand.",
+      "wann": [
+        "Echte, prozessweit einzigartige Ressourcen, bei denen eine zweite Instanz ein Fehler wäre, und auch dann nur am Rand des Systems",
+        "Als Composition Root: eine Instanz, die in `main` lebt, nicht global erreichbar"
+      ],
+      "nichtWann": [
+        "Als bequemer Zugriff von überall: versteckte Abhängigkeiten",
+        "Wenn Code testbar sein soll: Ein Singleton lässt sich kaum durch einen Fake ersetzen",
+        "Bei Nebenläufigkeit und unklarer Initialisierungsreihenfolge (Static Initialization Order Fiasco)"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "besser.cpp",
+        "zeilen": [
+          "// statt Uart::instanz().sende(...) überall:",
+          "int main() {",
+          "    Uart uart{UART1};          // genau eine Instanz",
+          "    Protokoll protokoll{uart}; // explizit weitergegeben",
+          "    protokoll.laufen();",
+          "}"
+        ]
+      },
+      "kosten": "Globaler Zustand, versteckte Kopplung, schwer testbar, Probleme mit Initialisierungsreihenfolge und Threads.",
+      "verwandt": [
+        "dependency-injection"
+      ],
+      "lektionen": [
+        "p10-m4-l4"
+      ]
+    }
+  ]
+}

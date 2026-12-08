@@ -9,6 +9,43 @@
     "SOLID als Heuristik statt als Dogma einsetzen"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Code, der sich leicht schreiben lässt, lässt sich nicht automatisch leicht ändern. Robert C. Martin hat um das Jahr 2000 fünf Prinzipien zusammengetragen, die erklären, warum manche Klassen bei jeder neuen Anforderung mitgeändert werden müssen und andere nicht. Das Kürzel SOLID stammt von Michael Feathers.",
+    "kern": "SOLID beschreibt, wie man **Gründe für Änderungen** im Code verteilt:\n\n- **S**ingle Responsibility: eine Klasse, ein Grund zur Änderung\n- **O**pen/Closed: Neues durch Hinzufügen statt durch Ändern\n- **L**iskov Substitution: Eine Unterklasse hält jedes Versprechen der Basisklasse\n- **I**nterface Segregation: mehrere kleine Schnittstellen statt einer grossen\n- **D**ependency Inversion: Fachlogik hängt von Abstraktionen ab, nicht von Details\n\nDie Prinzipien sind **Diagnosewerkzeuge**, keine Bauvorschrift. Du greifst zu ihnen, wenn Code schwer zu ändern oder zu testen ist. Die Tabelle zeigt, an welchen Symptomen du einen Verstoss erkennst.",
+    "tabelle": {
+      "kopf": [
+        "Symptom im Code",
+        "Verletztes Prinzip"
+      ],
+      "zeilen": [
+        [
+          "Eine Klasse ändert sich wegen Protokoll, Dateiformat **und** Fachlogik",
+          "Single Responsibility"
+        ],
+        [
+          "Ein neuer Typ heisst: neuer `case` in vielen `switch`-Anweisungen",
+          "Open/Closed"
+        ],
+        [
+          "Eine Unterklasse ändert Verhalten, auf das sich Aufrufer verlassen (z. B. `Quadrat::setzeBreite` setzt auch die Höhe)",
+          "Liskov Substitution"
+        ],
+        [
+          "Eine Implementierung wirft „nicht unterstützt“ für Methoden, die sie gar nicht braucht",
+          "Interface Segregation"
+        ],
+        [
+          "Die Fachlogik erzeugt selbst `UartTreiber` oder `SqlDatenbank` und lässt sich ohne Hardware nicht testen",
+          "Dependency Inversion"
+        ]
+      ]
+    },
+    "merksatz": "SOLID fragt nicht „Ist das schön?“, sondern „Wie viele Stellen muss ich anfassen, wenn sich etwas ändert?“",
+    "spickzettel": [
+      "prinzipien",
+      "architekturmuster"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",

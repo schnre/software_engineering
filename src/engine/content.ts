@@ -1,7 +1,7 @@
 // Lädt Curriculum und Lektionen. Neue Lektionen werden über den Glob automatisch gefunden,
 // es braucht dafür keine Code-Änderung – nur eine JSON-Datei und einen Eintrag im Curriculum.
 import curriculumJson from '../../content/curriculum.json';
-import type { Curriculum, Lektion, Modul, Phase, Schritt } from '../types';
+import type { Curriculum, Lektion, Modul, Phase, Schritt, Spickzettel } from '../types';
 import { istInteraktiv } from '../types';
 
 const dateien = import.meta.glob<Lektion>('../../content/phase-*/*.json', {
@@ -69,4 +69,21 @@ export function uebung(schluessel: string): UebungsReferenz | undefined {
 export function uebungenVon(lektionIds: Iterable<string>): UebungsReferenz[] {
   const ids = new Set(lektionIds);
   return [...uebungNachSchluessel.values()].filter((u) => ids.has(u.lektion.id));
+}
+
+// --- Spickzettel (Nachschlagekarten), ebenfalls automatisch über den Glob gefunden.
+const spickzettelDateien = import.meta.glob<Spickzettel>('../../content/spickzettel/*.json', {
+  eager: true,
+  import: 'default',
+});
+
+/** Alle Spickzettel, sortiert nach der ersten Phase und dann nach Titel. */
+export const spickzettelListe: Spickzettel[] = Object.values(spickzettelDateien).sort(
+  (a, b) => (a.phasen?.[0] ?? 99) - (b.phasen?.[0] ?? 99) || a.titel.localeCompare(b.titel, 'de-CH'),
+);
+
+const spickzettelNachId = new Map(spickzettelListe.map((s) => [s.id, s]));
+
+export function spickzettel(id: string): Spickzettel | undefined {
+  return spickzettelNachId.get(id);
 }

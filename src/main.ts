@@ -13,6 +13,7 @@ import { icon, type IconName } from './ui/icons';
 import { lektionAnsicht } from './ui/lektion';
 import { pfadAnsicht } from './ui/pfad';
 import { profilAnsicht } from './ui/profil';
+import { spickzettelAnsicht, spickzettelUebersicht } from './ui/spickzettel';
 import { wiederholenAnsicht } from './ui/wiederholen';
 
 const app = document.getElementById('app')!;
@@ -32,6 +33,7 @@ const kopf = h('header', { class: 'app-kopf' }, marke(), h('div', { class: 'kopf
 const NAV: { href: string; name: string; icon: IconName; route: string }[] = [
   { href: '#/', name: 'Lernpfad', icon: 'pfad', route: '' },
   { href: '#/wiederholen', name: 'Wiederholen', icon: 'wiederholen', route: 'wiederholen' },
+  { href: '#/spickzettel', name: 'Spickzettel', icon: 'spickzettel', route: 'spickzettel' },
   { href: '#/glossar', name: 'Glossar', icon: 'buch', route: 'glossar' },
   { href: '#/profil', name: 'Profil', icon: 'person', route: 'profil' },
 ];
@@ -79,7 +81,7 @@ function kopfAktualisieren() {
 
 function route() {
   const pfad = location.hash.replace(/^#\/?/, '').split('?')[0];
-  const [teil, param] = pfad.split('/');
+  const [teil, param, param2] = pfad.split('/');
   for (const l of navLinks) {
     if (l.dataset.route === (teil ?? '')) l.setAttribute('aria-current', 'page');
     else l.removeAttribute('aria-current');
@@ -94,6 +96,14 @@ function route() {
     case 'wiederholen':
       wiederholenAnsicht(inhalt);
       document.title = 'Wiederholen · Engineering Academy';
+      break;
+    case 'spickzettel':
+      if (param) {
+        spickzettelAnsicht(decodeURIComponent(param), param2 ? decodeURIComponent(param2) : undefined, inhalt);
+      } else {
+        inhalt.append(spickzettelUebersicht());
+        document.title = 'Spickzettel · Engineering Academy';
+      }
       break;
     case 'glossar':
       inhalt.append(glossarAnsicht());
