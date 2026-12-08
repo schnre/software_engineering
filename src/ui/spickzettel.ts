@@ -78,8 +78,8 @@ export function spickzettelAnsicht(id: string, anker: string | undefined, ziel: 
   suche.addEventListener('input', filtern);
 
   const ansicht = h('div', { class: 'ansicht spickzettel', style: `--hue:${farbeVonPhase(z.phasen?.[0])}` },
-    h('a', { class: 'zurueck', href: '#/spickzettel' }, icon('pfeilLinks'), 'Spickzettel'),
-    h('section', { class: 'lektion-hero spick-hero', 'data-symbol': '' },
+    h('a', { class: 'zurueck', href: '#/spickzettel' }, icon('pfeilLinks'), 'Alle Spickzettel'),
+    h('section', { class: 'lektion-hero spick-hero', 'data-symbol': '📋' },
       h('p', { class: 'phase-nr' }, ['Spickzettel', phasenText(z.phasen)].filter(Boolean).join(' · ')),
       h('h1', {}, z.titel),
       z.untertitel ? h('p', { class: 'spick-untertitel' }, z.untertitel) : null),
@@ -126,11 +126,10 @@ function aufleuchten(karte: HTMLElement): void {
 function entscheidungsKarte(z: Spickzettel): HTMLElement {
   const e = z.entscheidung!;
   return h('section', { class: 'karte spick-entscheidung' },
-    h('div', { class: 'karten-kopf' }, h('span', { class: 'karten-symbol' }, icon('ziel')), h('h2', {}, 'Entscheidungshilfe')),
-    h('div', { class: 'frage', html: md(e.frage) }),
+    h('div', { class: 'karten-kopf' }, h('span', { class: 'karten-symbol' }, icon('ziel')), h('h2', { html: inline(e.frage) })),
     h('div', { class: 'tabelle-rahmen', tabindex: 0 },
       h('table', {},
-        h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Wenn du …'), h('th', { scope: 'col' }, '→ dann'))),
+        h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Wenn du …'), h('th', { scope: 'col' }, 'Dann'))),
         h('tbody', {}, e.zeilen.map((zeile) => h('tr', {},
           h('th', { scope: 'row', html: inline(zeile.wenn) }),
           h('td', {}, zeile.eintrag
@@ -147,7 +146,7 @@ function eintragKarte(z: Spickzettel, e: SpickzettelEintrag, nachId: Map<string,
       e.kategorie ? h('span', { class: 'etikett etikett-akzent' }, e.kategorie) : null),
     h('div', { class: 'text spick-kurz', html: md(e.kurz) }),
     e.problem ? h('div', { class: 'spick-problem' },
-      h('span', { class: 'label' }, 'Löst das Problem'),
+      h('span', { class: 'label' }, icon('lampe'), 'Löst das Problem'),
       h('div', { class: 'text', html: md(e.problem) })) : null,
     e.wann?.length || e.nichtWann?.length ? h('div', { class: 'spick-wann-raster' },
       e.wann?.length ? h('div', { class: 'spick-wann' },

@@ -2,7 +2,7 @@
   "$schema": "../../schema/spickzettel.schema.json",
   "id": "architekturmuster",
   "titel": "Architektur- und Entwurfsmuster in C++",
-  "untertitel": "Welches Muster wann passt, was es kostet und wo du es übst",
+  "untertitel": "Welches Muster wann – und wann lieber nicht",
   "phasen": [
     9,
     10,
@@ -10,7 +10,7 @@
   ],
   "einleitung": "Muster sind **benannte Lösungen für wiederkehrende Probleme**. Sie helfen nur, wenn das Problem tatsächlich vorliegt. Lies deshalb bei jedem Eintrag zuerst *Löst das Problem* und *Lieber nicht, wenn …*.\n\nDie Entscheidungshilfe führt vom Symptom zum Muster. Jeder Eintrag zeigt ein Code-Skelett, den Preis und die Lektionen, in denen du es übst.",
   "entscheidung": {
-    "frage": "Was willst du erreichen?",
+    "frage": "Welches Problem hast du?",
     "zeilen": [
       {
         "wenn": "ein Teilsystem eine einfache, schmale Schnittstelle bekommen soll",
@@ -38,7 +38,7 @@
         "eintrag": "hal"
       },
       {
-        "wenn": "Verhalten stark vom aktuellen Betriebszustand abhängt",
+        "wenn": "einen Ablauf über mehrere `bool`-Flags steuerst",
         "dann": "Zustandsmaschine",
         "eintrag": "state-machine"
       },
