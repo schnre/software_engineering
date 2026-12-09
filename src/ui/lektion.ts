@@ -50,7 +50,7 @@ export function lektionAnsicht(id: string, ziel: HTMLElement): void {
         l.labor ? h('span', { class: 'etikett' }, icon('labor'), 'mit Labor') : null)),
     h('section', { class: 'karte' },
       h('div', { class: 'karten-kopf' }, h('span', { class: 'karten-symbol' }, icon('ziel')), h('h2', {}, 'Das kannst du danach')),
-      h('ul', { class: 'lernziele' }, l.lernziele.map((z) => h('li', { html: inline(z) })))),
+      h('ul', { class: 'lernziele' }, l.lernziele.map((z) => h('li', {}, h('span', { html: inline(z) }))))),
     h('div', { class: 'start-leiste' }, start),
   ));
   start.focus();
