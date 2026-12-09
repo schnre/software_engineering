@@ -86,6 +86,16 @@
           "class Messung      { /* messen */ };",
           "class JsonFormat   { /* formatieren */ };",
           "class Protokollablage { /* speichern */ };"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 2,
+            "text": "Drei Gründe für Änderungen in einer Klasse: Messverfahren, Ausgabeformat und Speicherort."
+          },
+          {
+            "zeile": 5,
+            "text": "Jede Klasse hat jetzt genau einen Grund zur Änderung. Ein neues Format betrifft nur `JsonFormat`."
+          }
         ]
       },
       "kosten": "Mehr, dafür kleinere Klassen. Wer zu fein schneidet, verliert die Übersicht.",
@@ -123,6 +133,16 @@
           "};",
           "// neuer Sensor = neue Klasse, kein bestehender Code ändert sich",
           "class I2cSensor : public Sensor { double lies() override; };"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Die Abstraktion ist der Erweiterungspunkt. Code, der `Sensor&` nutzt, bleibt unverändert."
+          },
+          {
+            "zeile": 7,
+            "text": "Erweitern durch Hinzufügen: eine neue Klasse statt eines neuen `case` in vielen `switch`-Anweisungen."
+          }
         ]
       },
       "kosten": "Abstraktion und Indirektion. Für die falsche Achse geöffnet, hilft es nichts und kostet trotzdem.",
@@ -158,6 +178,20 @@
           "    r.setzeBreite(r.breite() * 2);",
           "    assert(r.flaeche() == 2 * alt);   // bricht mit Quadrat",
           "}"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Die Funktion verlässt sich auf eine Zusage von `Rechteck`: Breite und Höhe sind unabhängig."
+          },
+          {
+            "zeile": 3,
+            "text": "Bei einem `Quadrat` ändert `setzeBreite` auch die Höhe …"
+          },
+          {
+            "zeile": 4,
+            "text": "… die Fläche vervierfacht sich, und das `assert` schlägt fehl. Das `Quadrat` ist kein austauschbares `Rechteck`."
+          }
         ]
       },
       "kosten": "Manche intuitive Ist-ein-Beziehung („ein Quadrat ist ein Rechteck“) muss man aufgeben.",
@@ -193,6 +227,20 @@
           "",
           "class Temperaturfuehler : public Lesbar { /* nur lesen */ };",
           "class Ventil : public Lesbar, public Schreibbar { /* beides */ };"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Kleine Schnittstellen: Jede beschreibt genau eine Fähigkeit."
+          },
+          {
+            "zeile": 4,
+            "text": "Der Fühler implementiert nur, was er kann. Kein `schreibe`, das „nicht unterstützt“ wirft."
+          },
+          {
+            "zeile": 5,
+            "text": "Wer mehr kann, implementiert mehrere Schnittstellen. Aufrufer hängen nur von dem ab, was sie brauchen."
+          }
         ]
       },
       "kosten": "Mehr Schnittstellen. Klassen implementieren eventuell mehrere davon.",
@@ -233,6 +281,16 @@
           "public:",
           "    explicit Regler(Temperaturquelle& q);   // bekommt die Abhängigkeit",
           "};"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Die Schnittstelle liegt bei der Fachlogik, nicht beim Treiber. Dadurch dreht sich die Abhängigkeitsrichtung um."
+          },
+          {
+            "zeile": 8,
+            "text": "Der Regler kennt nur die Abstraktion. Der Treiber hängt jetzt von der Fachlogik ab, nicht umgekehrt."
+          }
         ]
       },
       "kosten": "Schnittstellen und eine Stelle, an der alles zusammengesteckt wird (meist `main`).",
@@ -262,12 +320,26 @@
         "Als Vorwand, Module so zu zerlegen, dass jeder Ablauf zehn Module braucht"
       ],
       "code": {
-        "sprache": "cpp",
+        "sprache": "text",
         "datei": "module.txt",
         "zeilen": [
           "sensorik/   messen, filtern, kalibrieren    (hohe Kohäsion)",
           "anzeige/    -> sensorik/  nur über Messwert-Schnittstelle",
           "// keine Abhängigkeit zurück: sensorik/ kennt anzeige/ nicht"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Hohe Kohäsion: Alles zum Thema Messen steckt in einem Modul."
+          },
+          {
+            "zeile": 2,
+            "text": "Lose Kopplung: Die Anzeige nutzt nur eine schmale Schnittstelle, keine Interna."
+          },
+          {
+            "zeile": 3,
+            "text": "Abhängigkeiten zeigen in eine Richtung. Zyklen zwischen Modulen verhindern getrenntes Bauen und Testen."
+          }
         ]
       },
       "kosten": "Grenzen brauchen Schnittstellen und Pflege. Falsch gezogene Grenzen sind teuer zu verschieben.",
@@ -306,6 +378,16 @@
           "",
           "// tell: die Anlage entscheidet selbst",
           "anlage.begrenzeTemperatur(90);"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 2,
+            "text": "Der Aufrufer kennt Kessel, Sensor und Heizung. Jede interne Umstrukturierung der Anlage bricht diesen Code."
+          },
+          {
+            "zeile": 5,
+            "text": "Tell, don't ask: Die Anlage bekommt den Auftrag und entscheidet selbst, wie sie ihn umsetzt."
+          }
         ]
       },
       "kosten": "Mehr kleine Methoden in den Klassen, die weiterleiten. Zu viele davon blähen Schnittstellen auf.",
@@ -338,6 +420,16 @@
           "inline constexpr Celsius maxKessel{90.0};   // eine Stelle",
           "",
           "if (t > maxKessel) abschalten();"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Das Wissen „maximal 90 °C“ steht genau an einer Stelle. `constexpr` macht es zur Kompilierzeit bekannt, ohne Laufzeitkosten."
+          },
+          {
+            "zeile": 3,
+            "text": "Alle Verwendungen verweisen auf die Konstante. Eine Änderung wirkt überall gleichzeitig."
+          }
         ]
       },
       "kosten": "Gemeinsame Stellen koppeln die Nutzer. Falsch angewendet entsteht eine Abstraktion mit vielen Sonderfällen.",
@@ -374,6 +466,16 @@
           "",
           "// erst wenn ein zweiter Fall wirklich da ist: verallgemeinern",
           "template <std::ranges::range R> double mittel(R&& werte);"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 2,
+            "text": "Für den heutigen Fall genügt `std::span`. Leicht zu lesen, leicht zu testen."
+          },
+          {
+            "zeile": 5,
+            "text": "Erst wenn wirklich ein zweiter Containertyp gebraucht wird, lohnt sich die allgemeinere Template-Version."
+          }
         ]
       },
       "kosten": "Später kann ein Umbau nötig werden. Das ist meist billiger als eine falsche Vorab-Abstraktion.",

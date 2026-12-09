@@ -106,13 +106,23 @@
         "Die Fachlogik soll ganz ohne Infrastruktur testbar sein: Dann passt Ports & Adapters besser"
       ],
       "code": {
-        "sprache": "cpp",
+        "sprache": "text",
         "datei": "abhaengigkeiten.txt",
         "zeilen": [
           "app/        -> dienste/",
           "dienste/    -> treiber/",
           "treiber/    -> hal/",
           "// nie umgekehrt, nie über Schichten hinweg nach oben"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Ein Pfeil heisst „darf verwenden“: Die Anwendung ruft Dienste auf, nicht direkt Treiber."
+          },
+          {
+            "zeile": 4,
+            "text": "Ruft ein Treiber die Anwendung auf, ist die Schichtung gebrochen. Rückmeldungen laufen über Callbacks oder Ereignisse."
+          }
         ]
       },
       "kosten": "Indirektionen und Durchreich-Code. Regeln müssen geprüft werden, z. B. mit CMake-Targets oder Include-Prüfungen in der CI.",
@@ -156,6 +166,28 @@
           "// oder statisch, ohne vtable:",
           "template <typename Pin>",
           "concept GpioPin = requires(Pin p) { p.setze(true); };"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Die Schnittstelle beschreibt, *was* ein Pin kann, nicht *welches* Register dahintersteht."
+          },
+          {
+            "zeile": 3,
+            "text": "Virtueller Destruktor: Nötig, sobald Objekte über einen `Gpio*` gelöscht werden könnten."
+          },
+          {
+            "zeile": 4,
+            "text": "`= 0`: rein virtuell. Jede Board-Variante liefert ihre eigene Umsetzung, im Test ein Fake."
+          },
+          {
+            "zeile": 9,
+            "text": "Statische Variante: Der Pin-Typ steht beim Bauen fest, der Compiler kann alles inlinen."
+          },
+          {
+            "zeile": 10,
+            "text": "Das Concept prüft beim Kompilieren, dass der Typ `setze(bool)` anbietet."
+          }
         ]
       },
       "kosten": "Eine Schnittstelle mehr. Mit `virtual` ein indirekter Aufruf pro Zugriff; mit Templates fallen die Kosten weg, dafür steigt die Kompilierzeit.",
@@ -198,6 +230,24 @@
           "// Adapter: aussen, kennt die Hardware",
           "class Ntc : public Temperaturquelle { /* ADC lesen */ };",
           "class FakeQuelle : public Temperaturquelle { /* für Tests */ };"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 2,
+            "text": "Der Port gehört zur Fachlogik und spricht ihre Sprache (`celsius`), nicht die der Hardware (`adcWert`)."
+          },
+          {
+            "zeile": 5,
+            "text": "Die Fachlogik ruft nur diese Funktion auf und weiss nicht, woher der Wert kommt."
+          },
+          {
+            "zeile": 9,
+            "text": "Adapter für die echte Hardware: liest den ADC und rechnet in °C um."
+          },
+          {
+            "zeile": 10,
+            "text": "Adapter für Tests: liefert vorgegebene Werte, so läuft die Fachlogik ohne Hardware auf dem PC."
+          }
         ]
       },
       "kosten": "Mehr Schnittstellen und Klassen. Anfängern ist zuerst unklar, wo welcher Code hingehört.",
@@ -240,6 +290,24 @@
           "// main.cpp: hier wird alles zusammengesteckt",
           "Ntc ntc{adc};",
           "Regler regler{ntc};"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 3,
+            "text": "Die Abhängigkeit kommt über den Konstruktor: Sie ist sichtbar und muss angegeben werden."
+          },
+          {
+            "zeile": 5,
+            "text": "Eine Referenz statt eines Besitzes: Wer `Regler` baut, sorgt dafür, dass die Quelle länger lebt."
+          },
+          {
+            "zeile": 8,
+            "text": "Composition Root: die einzige Stelle, die konkrete Klassen kennt und zusammensteckt."
+          },
+          {
+            "zeile": 10,
+            "text": "Im Test steht hier stattdessen `FakeQuelle fake; Regler regler{fake};`."
+          }
         ]
       },
       "kosten": "Die Verdrahtung wandert an eine Stelle (Composition Root, meist `main`). Lebenszeiten müssen dort bewusst geplant werden.",
@@ -282,6 +350,28 @@
           "    }",
           "    return z;",
           "}"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Genau ein Zustand zur Zeit. Unmögliche Kombinationen wie „bereit und fehlerhaft“ gibt es nicht."
+          },
+          {
+            "zeile": 3,
+            "text": "Eine reine Funktion: alter Zustand plus Ereignis ergibt den neuen Zustand. Gut testbar."
+          },
+          {
+            "zeile": 4,
+            "text": "Ohne `default` warnt `-Wswitch` (in `-Wall`), wenn ein neuer Zustand hier fehlt."
+          },
+          {
+            "zeile": 6,
+            "text": "Pro Zustand nur die Ereignisse behandeln, die einen Übergang auslösen."
+          },
+          {
+            "zeile": 9,
+            "text": "Alle anderen Ereignisse ändern nichts: Der Zustand bleibt."
+          }
         ]
       },
       "kosten": "Bei vielen Zuständen wird ein flacher `switch` unübersichtlich. Zustände mit eigenen Daten brauchen `std::variant` oder Klassen.",
@@ -323,6 +413,24 @@
           "private:",
           "    std::vector<Beobachter> beobachter_;",
           "};"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 3,
+            "text": "`std::function` nimmt Lambdas, Funktionen und Funktoren an. Der Sensor kennt die Typen der Empfänger nicht."
+          },
+          {
+            "zeile": 4,
+            "text": "Abonnieren: Neue Interessenten kommen dazu, ohne dass sich der Sensor-Code ändert."
+          },
+          {
+            "zeile": 5,
+            "text": "Benachrichtigen: Jeder Beobachter bekommt den neuen Wert, in der Reihenfolge des Abonnierens."
+          },
+          {
+            "zeile": 7,
+            "text": "In Embedded oft durch ein Array fester Grösse ersetzt (kein Heap). Abmelden nicht vergessen, sonst hängende Referenzen."
+          }
         ]
       },
       "kosten": "Der Kontrollfluss ist schwerer nachzuvollziehen. Abmelden und Lebenszeiten müssen sauber geregelt sein; in Embedded oft ohne Heap mit fester Kapazität.",
@@ -366,6 +474,24 @@
           "private:",
           "    Filter& filter_;",
           "};"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Die Strategie-Schnittstelle: ein Algorithmus, mehrere austauschbare Umsetzungen (Mittelwert, Median, Tiefpass)."
+          },
+          {
+            "zeile": 4,
+            "text": "Die Messkette ruft nur `anwenden` auf und weiss nicht, welcher Filter dahintersteht."
+          },
+          {
+            "zeile": 9,
+            "text": "Der Filter wird von aussen hineingegeben, ganz wie bei Dependency Injection."
+          },
+          {
+            "zeile": 11,
+            "text": "Zur Kompilierzeit bekannt? Dann `template <typename Filter> class Messkette` (Policy) ohne vtable."
+          }
         ]
       },
       "kosten": "Eine Schnittstelle und ein indirekter Aufruf pro Anwendung. Als Template (Policy) ohne Laufzeitkosten, aber nicht zur Laufzeit wechselbar.",
@@ -407,6 +533,24 @@
           "private:",
           "    int kanal_ = 3;",
           "};"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Die fremde API: liefert Rohwerte, kennt deine Schnittstelle nicht und lässt sich nicht ändern."
+          },
+          {
+            "zeile": 2,
+            "text": "Der Adapter implementiert *deine* Schnittstelle …"
+          },
+          {
+            "zeile": 5,
+            "text": "… und übersetzt intern auf die fremde API. Rohwerte werden in °C umgerechnet."
+          },
+          {
+            "zeile": 8,
+            "text": "Eigenheiten der Fremd-API (Kanalnummern, Einheiten) bleiben im Adapter eingeschlossen."
+          }
         ]
       },
       "kosten": "Eine zusätzliche Klasse und eventuell Datenkopien bei der Übersetzung.",
@@ -447,6 +591,20 @@
           "    Signaturpruefung& pruefung_;",
           "    Bootloader& bootloader_;",
           "};"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Eine Klasse als Eingang für das ganze Teilsystem „Firmware-Update“."
+          },
+          {
+            "zeile": 3,
+            "text": "Ein Aufruf für den häufigsten Fall. Die richtige Reihenfolge (prüfen, schreiben, umschalten) steckt in der Facade."
+          },
+          {
+            "zeile": 5,
+            "text": "Die Einzelteile bleiben eigenständig und für Spezialfälle direkt nutzbar."
+          }
         ]
       },
       "kosten": "Eine weitere Schicht, die gepflegt werden muss. Gefahr, dass sie wächst, bis sie alles enthält.",
@@ -486,6 +644,24 @@
           "};",
           "",
           "double mittel(ISensor& s, int n);  // ein Code für alle Sensoren"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Abstrakte Basisklasse als Schnittstelle. Konvention: Präfix `I` für reine Schnittstellen."
+          },
+          {
+            "zeile": 3,
+            "text": "Ohne virtuellen Destruktor ist `delete` über einen `ISensor*` Undefined Behavior."
+          },
+          {
+            "zeile": 4,
+            "text": "Der Aufruf geht zur Laufzeit über die vtable an die Implementierung des echten Typs."
+          },
+          {
+            "zeile": 7,
+            "text": "`mittel` wird einmal kompiliert und funktioniert mit jedem Sensor, auch mit später hinzugefügten."
+          }
         ]
       },
       "kosten": "Ein vptr pro Objekt, ein indirekter Aufruf, meist kein Inlining. Objekte oft auf dem Heap und nur über Zeiger oder Referenz nutzbar.",
@@ -527,6 +703,24 @@
           "",
           "template <Sensor S>",
           "double mittel(S& s, int n);"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 2,
+            "text": "Das Concept benennt die Anforderung: Ein `Sensor` ist alles, was `lies()` anbietet."
+          },
+          {
+            "zeile": 3,
+            "text": "Das Ergebnis von `lies()` muss sich in `double` umwandeln lassen."
+          },
+          {
+            "zeile": 6,
+            "text": "`Sensor S` statt `typename S`: Passt ein Typ nicht, nennt die Fehlermeldung das Concept statt einer langen Template-Kaskade."
+          },
+          {
+            "zeile": 7,
+            "text": "Pro Sensortyp entsteht eigener Code, der Aufruf von `lies()` kann inline werden."
+          }
         ]
       },
       "kosten": "Code pro instanziiertem Typ (Codegrösse), längere Kompilierzeit, Implementierung im Header. Fehlermeldungen ohne Concepts sind lang.",
@@ -566,6 +760,20 @@
           "using Nachricht = std::variant<Can, Lin>;",
           "",
           "std::visit([](const auto& n) { senden(n); }, nachricht);"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Die Typen brauchen keine gemeinsame Basisklasse, es sind einfache Werte."
+          },
+          {
+            "zeile": 3,
+            "text": "Die Typliste ist geschlossen. Eine `Nachricht` ist genau eines davon und so gross wie der grösste Typ."
+          },
+          {
+            "zeile": 5,
+            "text": "`std::visit` ruft das Lambda mit dem tatsächlich enthaltenen Typ auf. Für jeden Typ muss ein passendes `senden` existieren, sonst gibt es einen Compilerfehler."
+          }
         ]
       },
       "kosten": "Grösse des grössten Typs plus Diskriminator. Neuer Typ heisst: Liste ändern und alle Besucher neu kompilieren.",
@@ -608,6 +816,24 @@
           "public:",
           "    void init();",
           "};"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Die Basisklasse bekommt die abgeleitete Klasse als Template-Parameter."
+          },
+          {
+            "zeile": 4,
+            "text": "`static_cast` auf den abgeleiteten Typ: Der Aufruf von `init` wird beim Kompilieren aufgelöst, ohne vtable."
+          },
+          {
+            "zeile": 7,
+            "text": "Die Klasse übergibt sich selbst als Argument, daher „curiously recurring“."
+          },
+          {
+            "zeile": 9,
+            "text": "Fehlt `init`, meldet der Compiler das erst, wenn `start()` instanziiert wird."
+          }
         ]
       },
       "kosten": "Schwer lesbar, jede Ableitung ist ein eigener Basistyp, keine gemeinsame Laufzeit-Schnittstelle.",
@@ -648,6 +874,20 @@
           "    struct Impl;",
           "    std::unique_ptr<Impl> impl_;",
           "};"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 4,
+            "text": "Der Destruktor muss in der `.cpp` stehen, wo `Impl` vollständig bekannt ist. Sonst kann `unique_ptr` `Impl` nicht löschen."
+          },
+          {
+            "zeile": 7,
+            "text": "Nur vorwärts deklariert: Der Header verrät nichts über die privaten Member."
+          },
+          {
+            "zeile": 8,
+            "text": "Ändern sich die privaten Member, bleibt der Header gleich. Nutzer müssen nicht neu kompilieren, die ABI bleibt stabil."
+          }
         ]
       },
       "kosten": "Eine Heap-Allokation pro Objekt, eine Indirektion pro Aufruf, mehr Boilerplate (Destruktor, Move in der `.cpp`).",
@@ -687,6 +927,24 @@
           "                  std::chrono::milliseconds timeout);",
           "",
           "konfiguriere(KanalId{3}, Richtung::Aus, 500ms);"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Ein eigener Typ für eine ID. Eine `KanalId` lässt sich nicht mit einer anderen Zahl verwechseln."
+          },
+          {
+            "zeile": 2,
+            "text": "`enum class` statt `enum`: kein impliziter Wechsel zu `int`, keine Namenskollisionen."
+          },
+          {
+            "zeile": 5,
+            "text": "Für Zeit gibt es fertige starke Typen in `std::chrono`, die auch Einheiten umrechnen."
+          },
+          {
+            "zeile": 7,
+            "text": "Der Aufruf liest sich selbst. `500ms` braucht `using namespace std::chrono_literals;`."
+          }
         ]
       },
       "kosten": "Etwas Schreibaufwand für die Typen. Zur Laufzeit in der Regel null, weil der Compiler die Hülle wegoptimiert.",
@@ -724,6 +982,20 @@
           "    Pwm& pwm_;                 // hat ein PWM",
           "    Strommessung& strom_;      // hat eine Strommessung",
           "};"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "`Motor` erbt nichts, er *hat* seine Teile."
+          },
+          {
+            "zeile": 3,
+            "text": "Die Teile kommen von aussen und sind damit im Test durch Fakes ersetzbar."
+          },
+          {
+            "zeile": 5,
+            "text": "Ein anderes PWM oder eine andere Strommessung lässt sich ohne neue Unterklasse kombinieren."
+          }
         ]
       },
       "kosten": "Etwas Weiterleitungscode, weil Aufrufe nicht automatisch geerbt werden.",
@@ -761,6 +1033,20 @@
           "    Protokoll protokoll{uart}; // explizit weitergegeben",
           "    protokoll.laufen();",
           "}"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Ein globaler Zugriff versteckt die Abhängigkeit: Man sieht nicht, wer den UART benutzt."
+          },
+          {
+            "zeile": 3,
+            "text": "Trotzdem nur eine Instanz, aber lokal in `main` und mit klarer Lebenszeit."
+          },
+          {
+            "zeile": 4,
+            "text": "Die Abhängigkeit wird ausdrücklich weitergegeben. Im Test bekommt `Protokoll` einen Fake-UART."
+          }
         ]
       },
       "kosten": "Globaler Zustand, versteckte Kopplung, schwer testbar, Probleme mit Initialisierungsreihenfolge und Threads.",
