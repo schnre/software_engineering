@@ -13,6 +13,7 @@ import { ergebnisAnsicht } from './ergebnis';
 import { icon } from './icons';
 import { inline, md } from './markdown';
 import { sitzungAnsicht } from './sitzung';
+import { theorieDialogOeffnen, theorieSeite } from './theorie';
 
 export function lektionAnsicht(id: string, ziel: HTMLElement): void {
   const e = eintrag(id);
@@ -45,16 +46,32 @@ export function lektionAnsicht(id: string, ziel: HTMLElement): void {
         h('span', { class: 'etikett' }, icon('uhr'), `ca. ${l.dauerMinuten} Min.`),
         h('span', { class: 'etikett' }, icon('liste'), `${l.schritte.length} Schritte`),
         h('span', { class: 'etikett' }, icon('ziel'), `${anzahlUebungen} Übungen`),
+        l.theorie ? h('span', { class: 'etikett' }, icon('buch'), 'mit Theorie') : null,
         l.labor ? h('span', { class: 'etikett' }, icon('labor'), 'mit Labor') : null)),
     h('section', { class: 'karte' },
       h('div', { class: 'karten-kopf' }, h('span', { class: 'karten-symbol' }, icon('ziel')), h('h2', {}, 'Das kannst du danach')),
-      h('ul', { class: 'lernziele' }, l.lernziele.map((z) => h('li', { html: inline(z) })))),
+      h('ul', { class: 'lernziele' }, l.lernziele.map((z) => h('li', {}, h('span', { html: inline(z) }))))),
     h('div', { class: 'start-leiste' }, start),
   ));
   start.focus();
 
+  // Erst die Theorie (falls vorhanden), danach die Sitzung.
   function starten() {
     leeren(ziel);
+    if (!l.theorie) {
+      sitzungStarten();
+      return;
+    }
+    ziel.append(theorieSeite(l.theorie, l.titel, e!.phase.farbe, () => {
+      leeren(ziel);
+      window.scrollTo({ top: 0 });
+      sitzungStarten();
+    }));
+    window.scrollTo({ top: 0 });
+  }
+
+  function sitzungStarten() {
+    const theorie = l.theorie;
     const elemente = l.schritte.map((schritt, i) => ({ schritt, schluessel: schrittSchluessel(l.id, schritt, i) }));
     ziel.append(sitzungAnsicht({
       titel: l.titel,
@@ -62,6 +79,7 @@ export function lektionAnsicht(id: string, ziel: HTMLElement): void {
       maxWiederholungen: 1,
       farbe: e!.phase.farbe,
       abbrechen: () => { location.hash = '#/'; },
+      theorie: theorie ? () => theorieDialogOeffnen(theorie, l.titel, e!.phase.farbe) : undefined,
       abschluss: (antworten, buehne) => {
         const vorher = aktuelleAbzeichen();
         let ergebnis!: ReturnType<typeof lektionAbschliessen>;

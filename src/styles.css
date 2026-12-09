@@ -131,11 +131,13 @@
   --phase-dunkel: hsl(var(--hue) 70% 42%);
   --phase-hell: hsl(var(--hue) 90% 96%);
   --phase-verlauf: linear-gradient(135deg, hsl(var(--hue) 80% 58%) 0%, hsl(calc(var(--hue) + 38) 78% 54%) 100%);
+  /* Text in Phasenfarbe auf hellem bzw. dunklem Grund (lesbar in beiden Modi) */
+  --phase-text: hsl(var(--hue) 70% 40%);
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) [style*='--hue'] { --phase-hell: hsl(var(--hue) 45% 16%); }
+  :root:not([data-theme='light']) [style*='--hue'] { --phase-hell: hsl(var(--hue) 45% 16%); --phase-text: hsl(var(--hue) 90% 76%); }
 }
-:root[data-theme='dark'] [style*='--hue'] { --phase-hell: hsl(var(--hue) 45% 16%); }
+:root[data-theme='dark'] [style*='--hue'] { --phase-hell: hsl(var(--hue) 45% 16%); --phase-text: hsl(var(--hue) 90% 76%); }
 
 /* ----- Grundlagen ----- */
 *, *::before, *::after { box-sizing: border-box; }
@@ -215,6 +217,12 @@ button { font: inherit; color: inherit; }
   color: var(--text-2); text-decoration: none; transition: background 0.2s, color 0.2s;
 }
 .nav-link .icon { width: 22px; height: 22px; }
+.nav-link > span:not(.nav-badge):not(.icon-rahmen) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+@media (max-width: 440px) {
+  .app-nav { left: 8px; right: 8px; padding: 5px; gap: 2px; }
+  .nav-links { gap: 2px; }
+  .nav-link { font-size: 0.64rem; padding: 6px 2px; letter-spacing: -0.01em; }
+}
 .nav-link:hover { background: var(--flaeche-2); }
 .nav-link[aria-current='page'] { color: var(--akzent); background: var(--akzent-weich); }
 .nav-badge {
@@ -730,3 +738,84 @@ tbody tr:hover { background: color-mix(in srgb, var(--akzent-weich) 40%, transpa
 .aktivitaet .stufe-3 { background: var(--akzent); }
 .aktivitaet figcaption { font-size: 0.85rem; color: var(--text-2); margin-top: 8px; }
 @media (max-width: 380px) { .aktivitaet .tag { width: 11px; height: 11px; } }
+
+/* ----- Theorie ----- */
+.theorie { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.theorie > * { min-width: 0; }
+.theorie .text > :last-child { margin-bottom: 0; }
+.theorie-ueberschrift { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.07em; font-weight: 850; color: var(--phase-text, var(--akzent)); margin: 0 0 8px; }
+.theorie-ueberschrift .icon { width: 18px; height: 18px; }
+.theorie-warum { padding: 14px 16px; border-radius: var(--radius-s); background: var(--phase-hell, var(--akzent-weich)); border-left: 5px solid var(--phase, var(--akzent)); }
+.theorie-kern .tabelle-rahmen table { min-width: 520px; }
+.theorie-kern .tabelle-rahmen th, .theorie-kern .tabelle-rahmen td { overflow-wrap: normal; }
+.theorie-merksatz { position: relative; padding: 16px 18px 14px; border: 2px dashed var(--phase, var(--akzent)); border-radius: var(--radius-s); background: var(--flaeche); }
+.theorie-merksatz p { margin: 0; font-weight: 700; font-size: 1.05rem; line-height: 1.45; }
+.theorie-merksatz-titel { position: absolute; top: -11px; left: 14px; padding: 0 8px; background: var(--flaeche); font-size: 0.72rem; font-weight: 850; text-transform: uppercase; letter-spacing: 0.08em; color: var(--phase-text, var(--akzent)); }
+.theorie-spickzettel { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.spick-link { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: var(--akzent-weich); color: var(--akzent); font-weight: 700; font-size: 0.88rem; text-decoration: none; }
+.spick-link:hover { text-decoration: underline; }
+.spick-link .icon { width: 16px; height: 16px; }
+.theorie-seite { padding-top: 12px; }
+.theorie-karte h1 { margin: 0; font-size: clamp(1.35rem, 1.15rem + 0.8vw, 1.7rem); }
+.theorie-karte .karten-symbol { background: var(--phase-hell, var(--akzent-weich)); color: var(--phase-text, var(--akzent)); }
+.sitzung-kopf .knopf-theorie { color: var(--phase-text, var(--text-2)); }
+.theorie-dialog {
+  width: min(720px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); padding: 0; border: 1px solid var(--rand);
+  border-radius: var(--radius-l); background: var(--flaeche); color: var(--text); box-shadow: var(--schatten-3);
+}
+.theorie-dialog::backdrop { background: rgb(10 12 22 / 0.55); backdrop-filter: blur(3px); }
+.theorie-dialog[open] { animation: einblenden 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.theorie-dialog-innen { padding: 18px 20px 22px; }
+.theorie-dialog-kopf { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.theorie-dialog-kopf h2 { margin: 0; }
+
+/* ----- Spickzettel ----- */
+.spick-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; margin-top: 18px; }
+.spick-kachel {
+  display: flex; flex-direction: column; gap: 8px; padding: 18px; border-radius: var(--radius); text-decoration: none; color: var(--text);
+  background: var(--flaeche); border: 1px solid var(--rand); box-shadow: var(--schatten-2); position: relative; overflow: hidden;
+  transition: transform 0.15s, border-color 0.15s;
+}
+.spick-kachel::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 6px; background: var(--phase-verlauf, var(--verlauf)); }
+.spick-kachel:hover { transform: translateY(-2px); border-color: var(--phase, var(--akzent)); }
+.spick-kachel-symbol { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; background: var(--phase-hell); color: var(--phase-text); }
+.spick-kachel-titel { font-weight: 800; font-size: 1.08rem; line-height: 1.3; }
+.spick-kachel-text { color: var(--text-2); font-size: 0.9rem; }
+.spick-kachel-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 4px; }
+.spick-hero .spick-untertitel { position: relative; z-index: 1; margin: 0; opacity: 0.92; }
+.spick-entscheidung tbody th { font-weight: 600; text-transform: none; letter-spacing: 0; }
+.spick-entscheidung td a { font-weight: 750; text-decoration: underline; text-underline-offset: 3px; }
+.spick-entscheidung thead th:last-child { width: 32%; }
+.spick-inhalt { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
+.spick-chip { display: inline-flex; align-items: center; padding: 4px 11px; border-radius: 999px; font-size: 0.82rem; font-weight: 700; text-decoration: none; color: var(--phase-text, var(--akzent)); background: var(--phase-hell, var(--akzent-weich)); border: 1px solid color-mix(in srgb, var(--phase, var(--akzent)) 30%, transparent); }
+.spick-chip:hover { border-color: var(--phase, var(--akzent)); }
+.spick-eintraege { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.spick-eintrag > * { min-width: 0; }
+.spick-eintrag { scroll-margin-top: 170px; outline: none; border-left: 5px solid var(--phase, var(--akzent)); }
+@media (min-width: 960px) { .spick-eintrag { scroll-margin-top: 90px; } }
+.spick-eintrag.aufleuchten { animation: aufleuchten 1.6s ease-out; }
+@keyframes aufleuchten {
+  0%, 25% { box-shadow: 0 0 0 4px var(--phase, var(--akzent)), var(--schatten-2); }
+  100% { box-shadow: var(--schatten-2); }
+}
+.spick-eintrag-kopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.spick-eintrag-kopf h2 { margin: 0; }
+.spick-kurz { font-size: 1.1rem; font-weight: 700; line-height: 1.45; }
+.spick-problem .label { margin-top: 0; display: flex; align-items: center; gap: 6px; }
+.spick-problem .label .icon { width: 18px; height: 18px; }
+.spick-wann-raster { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin: 12px 0; }
+.spick-wann, .spick-nicht-wann { padding: 12px 14px; border-radius: var(--radius-s); }
+.spick-wann { background: var(--richtig-weich); border: 1px solid color-mix(in srgb, var(--richtig) 35%, transparent); }
+.spick-nicht-wann { background: var(--falsch-weich); border: 1px solid color-mix(in srgb, var(--falsch) 35%, transparent); }
+.spick-wann h3, .spick-nicht-wann h3 { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 850; margin: 0 0 6px; }
+.spick-wann h3 { color: var(--richtig-dunkel); }
+.spick-nicht-wann h3 { color: var(--falsch-dunkel); }
+.spick-wann ul, .spick-nicht-wann ul { margin: 0; padding-left: 20px; font-size: 0.92rem; }
+.spick-wann li + li, .spick-nicht-wann li + li { margin-top: 4px; }
+.spick-kosten { margin: 12px 0 0; padding: 10px 14px; border-radius: var(--radius-s); background: var(--warnung-weich); }
+.spick-kosten strong { color: var(--warnung); }
+.spick-verwandt, .spick-lektionen { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; }
+.spick-lektionen ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.spick-lektionen a { display: inline-flex; align-items: center; gap: 4px; font-weight: 650; font-size: 0.9rem; text-decoration: none; }
+.spick-lektionen a:hover { text-decoration: underline; }
+.spick-lektionen .icon { width: 14px; height: 14px; }

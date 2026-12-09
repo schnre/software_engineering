@@ -1,16 +1,20 @@
-// Prüft alle Lektionen gegen schema/lesson.schema.json und führt inhaltliche Prüfungen durch,
+// Prüft alle Lektionen gegen schema/lesson.schema.json und alle Spickzettel gegen
+// schema/spickzettel.schema.json und führt inhaltliche Prüfungen durch,
 // die ein JSON-Schema nicht ausdrücken kann. Beendet sich mit Code 1 bei Fehlern (CI schlägt fehl).
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, relative, basename } from 'node:path';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, relative, basename, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Ajv from 'ajv';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const CONTENT = join(ROOT, 'content');
+const SPICKZETTEL = join(CONTENT, 'spickzettel');
 const schema = JSON.parse(readFileSync(join(ROOT, 'schema', 'lesson.schema.json'), 'utf8'));
+const spickSchema = JSON.parse(readFileSync(join(ROOT, 'schema', 'spickzettel.schema.json'), 'utf8'));
 
 const ajv = new Ajv({ allErrors: true, strict: false });
 const validate = ajv.compile(schema);
+const validateSpick = ajv.compile(spickSchema);
 
 const fehler = [];
 const warnungen = [];
@@ -35,6 +39,19 @@ function texte(x, out = []) {
 }
 
 const MARKE = '{{?}}';
+const woerter = (...t) => t.filter(Boolean).join(' ').split(/\s+/).filter(Boolean).length;
+
+function schemaFehler(datei, fehlerListe) {
+  for (const e of fehlerListe ?? []) {
+    if (e.keyword === 'if') continue; // Folgefehler der Typ-Unterscheidung
+    melde(datei, `Schema: ${e.instancePath || '/'} ${e.message}${e.params?.additionalProperty ? ` (${e.params.additionalProperty})` : ''}`);
+  }
+}
+
+function pruefeCode(datei, ort, code) {
+  if (!code?.anmerkungen) return;
+  for (const a of code.anmerkungen) if (a.zeile > code.zeilen.length) melde(datei, `${ort}: Anmerkung für Zeile ${a.zeile}, der Code hat nur ${code.zeilen.length} Zeilen`);
+}
 const zaehle = (s, t) => s.split(t).length - 1;
 
 function pruefeSchritt(datei, s, i) {
@@ -48,9 +65,7 @@ function pruefeSchritt(datei, s, i) {
     }
     if (k.length === s.optionen.length) melde(datei, `${ort}: alle Optionen sind korrekt – das ist keine Übung`);
   }
-  if (s.code?.anmerkungen) {
-    for (const a of s.code.anmerkungen) if (a.zeile > s.code.zeilen.length) melde(datei, `${ort}: Anmerkung für Zeile ${a.zeile}, der Code hat nur ${s.code.zeilen.length} Zeilen`);
-  }
+  pruefeCode(datei, ort, s.code);
   if (s.typ === 'fehler-finden' && s.fehlerZeile > s.code.zeilen.length) {
     melde(datei, `${ort}: fehlerZeile ${s.fehlerZeile} existiert nicht (Code hat ${s.code.zeilen.length} Zeilen)`);
   }
@@ -82,10 +97,7 @@ function pruefeLektion(pfad) {
   const l = lesen(pfad);
   if (!l) return undefined;
   if (!validate(l)) {
-    for (const e of validate.errors ?? []) {
-      if (e.keyword === 'if') continue; // Folgefehler der Typ-Unterscheidung
-      melde(datei, `Schema: ${e.instancePath || '/'} ${e.message}${e.params?.additionalProperty ? ` (${e.params.additionalProperty})` : ''}`);
-    }
+    schemaFehler(datei, validate.errors);
     return l;
   }
   if (basename(pfad, '.json') !== l.id) melde(datei, `Dateiname muss der id entsprechen (${l.id}.json)`);
@@ -105,6 +117,18 @@ function pruefeLektion(pfad) {
 
   const lang = l.schritte.filter((s) => s.typ === 'erklaerung' && s.text.split(/\s+/).length > 140);
   if (lang.length) warne(datei, `${lang.length} Erklärung(en) mit mehr als 140 Wörtern – kürzer fassen?`);
+
+  if (l.theorie) {
+    const t = l.theorie;
+    pruefeCode(datei, 'theorie', t.code);
+    const n = woerter(t.warum, t.kern, t.merksatz);
+    if (n > 220) warne(datei, `Theorie hat ${n} Wörter (empfohlen: höchstens 220) – kürzer fassen?`);
+    if (t.tabelle) {
+      for (const [j, z] of t.tabelle.zeilen.entries()) {
+        if (z.length !== t.tabelle.kopf.length) melde(datei, `theorie.tabelle: Zeile ${j + 1} hat ${z.length} Zellen, der Kopf ${t.tabelle.kopf.length}`);
+      }
+    }
+  }
   return l;
 }
 
@@ -115,8 +139,9 @@ function alleDateien(dir) {
   });
 }
 
-// --- Lektionen
-const lektionsDateien = alleDateien(CONTENT).filter((p) => p.endsWith('.json') && basename(p) !== 'curriculum.json');
+// --- Lektionen (ohne content/spickzettel)
+const lektionsDateien = alleDateien(CONTENT).filter((p) =>
+  p.endsWith('.json') && basename(p) !== 'curriculum.json' && !p.startsWith(SPICKZETTEL + sep));
 const lektionen = new Map();
 for (const p of lektionsDateien) {
   const l = pruefeLektion(p);
@@ -150,6 +175,49 @@ if (curriculum) {
 }
 for (const id of lektionen.keys()) if (!imCurriculum.has(id)) melde(`${id}.json`, 'ist nicht im Curriculum eingetragen');
 
+// --- Spickzettel
+const spickzettel = new Map();
+const spickDateien = existsSync(SPICKZETTEL) ? alleDateien(SPICKZETTEL).filter((p) => p.endsWith('.json')) : [];
+for (const p of spickDateien) {
+  const datei = relative(ROOT, p);
+  const z = lesen(p);
+  if (!z) continue;
+  if (!validateSpick(z)) {
+    schemaFehler(datei, validateSpick.errors);
+    continue;
+  }
+  if (basename(p, '.json') !== z.id) melde(datei, `Dateiname muss der id entsprechen (${z.id}.json)`);
+  if (spickzettel.has(z.id)) melde(datei, `doppelte id ${z.id}`);
+  spickzettel.set(z.id, z);
+
+  const ids = z.eintraege.map((e) => e.id);
+  const eintragIds = new Set(ids);
+  for (const id of new Set(ids)) if (ids.filter((x) => x === id).length > 1) melde(datei, `Eintrag-id "${id}" kommt mehrfach vor`);
+  for (const e of z.eintraege) {
+    const ort = `Eintrag "${e.id}"`;
+    pruefeCode(datei, ort, e.code);
+    for (const v of e.verwandt ?? []) {
+      if (!eintragIds.has(v)) melde(datei, `${ort}: verwandt "${v}" gibt es in diesem Spickzettel nicht`);
+      if (v === e.id) melde(datei, `${ort}: ist mit sich selbst verwandt`);
+    }
+    for (const l of e.lektionen ?? []) if (!lektionen.has(l)) melde(datei, `${ort}: Lektion ${l} existiert nicht`);
+  }
+  for (const [j, zeile] of (z.entscheidung?.zeilen ?? []).entries()) {
+    if (zeile.eintrag && !eintragIds.has(zeile.eintrag)) melde(datei, `entscheidung, Zeile ${j + 1}: Eintrag "${zeile.eintrag}" gibt es nicht`);
+  }
+  for (const t of texte(z)) if (t.includes('ß')) melde(datei, `enthält "ß" (Schweizer Rechtschreibung verwendet "ss"): "${t.slice(0, 60)}…"`);
+}
+
+// Verweise aus der Theorie auf Spickzettel
+let mitTheorie = 0;
+for (const l of lektionen.values()) {
+  if (!l.theorie) continue;
+  mitTheorie++;
+  for (const id of l.theorie.spickzettel ?? []) {
+    if (!spickzettel.has(id)) melde(`content/phase-${l.phase}/${l.id}.json`, `theorie.spickzettel: Spickzettel "${id}" existiert nicht (content/spickzettel/${id}.json)`);
+  }
+}
+
 // --- Ausgabe
 for (const w of warnungen) console.warn(`⚠ ${w}`);
 if (fehler.length) {
@@ -157,4 +225,5 @@ if (fehler.length) {
   console.error(`\n${fehler.length} Fehler in den Inhalten.`);
   process.exit(1);
 }
-console.log(`✓ ${lektionen.size} Lektionen und Curriculum sind gültig.`);
+const anzahlEintraege = [...spickzettel.values()].reduce((n, z) => n + z.eintraege.length, 0);
+console.log(`✓ ${lektionen.size} Lektionen (${mitTheorie} mit Theorie), ${spickzettel.size} Spickzettel (${anzahlEintraege} Einträge) und Curriculum sind gültig.`);

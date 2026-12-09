@@ -9,6 +9,46 @@
     "Wissen, warum `default` in solchen `switch`-Anweisungen gefährlich ist"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Geräte, Protokolle und Bedienabläufe verhalten sich je nach Situation verschieden. Wer das mit mehreren `bool`-Flags abbildet, erzeugt Kombinationen, die es nicht geben darf, etwa „bereit und fehlerhaft“. Zustandsautomaten kommen aus der Automatentheorie und sind in Embedded-Software seit Jahrzehnten das Standardwerkzeug dafür.",
+    "kern": "Eine Zustandsmaschine (state machine) hat **genau einen** aktuellen Zustand. Ereignisse lösen Übergänge aus:\n\n- **Zustände**: Aus, Startet, Bereit, Fehler\n- **Ereignisse**: Einschalten, Fertig, Stoerung, Reset\n- **Übergänge**: Im Zustand X führt Ereignis Y zu Zustand Z\n\nUnmögliche Kombinationen gibt es so gar nicht erst. In C++ genügen oft ein `enum class` und eine Funktion mit `switch`.\n\nWichtig: **kein `default` im `switch`**. Fehlt ein Zustand, warnt der Compiler dank `-Wswitch` (in `-Wall` enthalten). Ein `default` würde diese Warnung abschalten, sobald später ein neuer Zustand dazukommt. Brauchen Zustände eigene Daten, etwa einen Fehlercode, hilft `std::variant`.",
+    "code": {
+      "sprache": "cpp",
+      "datei": "geraet.cpp",
+      "zeilen": [
+        "enum class Zustand { Aus, Startet, Bereit, Fehler };",
+        "enum class Ereignis { Einschalten, Fertig, Stoerung, Reset };",
+        "",
+        "Zustand naechster(Zustand z, Ereignis e) {",
+        "    switch (z) {               // kein default!",
+        "    case Zustand::Aus:     /* Übergänge aus Aus */     break;",
+        "    case Zustand::Startet: /* Übergänge aus Startet */ break;",
+        "    case Zustand::Bereit:  /* Übergänge aus Bereit */  break;",
+        "    case Zustand::Fehler:  /* Übergänge aus Fehler */  break;",
+        "    }",
+        "    return z;",
+        "}"
+      ],
+      "anmerkungen": [
+        {
+          "zeile": 1,
+          "text": "Ein `enum class` statt mehrerer `bool`: Es gibt nur gültige Zustände."
+        },
+        {
+          "zeile": 5,
+          "text": "Ohne `default` meldet `-Wswitch` jeden Zustand, der hier fehlt."
+        },
+        {
+          "zeile": 11,
+          "text": "Ereignisse ohne passenden Übergang ändern nichts."
+        }
+      ]
+    },
+    "merksatz": "Ein Zustand als `enum class` statt vieler `bool`, und im `switch` kein `default`, damit der Compiler fehlende Zustände meldet.",
+    "spickzettel": [
+      "architekturmuster"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",

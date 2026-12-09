@@ -22,6 +22,8 @@ export interface SitzungsOptionen {
   /** Wird aufgerufen, wenn alle Schritte erledigt sind. Füllt den Inhaltsbereich selbst. */
   abschluss: (antworten: Antwort[], buehne: HTMLElement) => void;
   abbrechen: () => void;
+  /** Optional: öffnet die Theorie der Lektion (Buch-Knopf in der Kopfzeile). */
+  theorie?: () => void;
 }
 
 const LOB = ['Richtig!', 'Genau!', 'Stark!', 'Sehr gut!', 'Korrekt!', 'Treffer!'];
@@ -43,7 +45,10 @@ export function sitzungAnsicht(opt: SitzungsOptionen): HTMLElement {
       if (sitzung.fertig || confirm('Sitzung wirklich beenden? Der Fortschritt dieser Sitzung geht verloren.')) opt.abbrechen();
     },
   }, icon('kreuz'));
-  const kopf = h('header', { class: 'sitzung-kopf' }, h('div', { class: 'sitzung-kopf-innen' }, schliessen, fortschritt, serienAnzeige));
+  const theorieKnopf = opt.theorie
+    ? h('button', { type: 'button', class: 'knopf-icon knopf-theorie', 'aria-label': 'Theorie nachlesen', title: 'Theorie nachlesen', onClick: () => opt.theorie!() }, icon('buch'))
+    : null;
+  const kopf = h('header', { class: 'sitzung-kopf' }, h('div', { class: 'sitzung-kopf-innen' }, schliessen, fortschritt, serienAnzeige, theorieKnopf));
 
   const buehne = h('div', { class: 'sitzung-buehne', tabindex: -1 });
   const feedback = h('section', { class: 'feedback', role: 'status', 'aria-live': 'polite', hidden: true });
@@ -180,6 +185,7 @@ export function sitzungAnsicht(opt: SitzungsOptionen): HTMLElement {
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey || !instanz) return;
+    if (document.querySelector('dialog[open]')) return; // Theorie-Dialog offen
     const ziel = e.target as HTMLElement;
     const inEingabe = ziel instanceof HTMLInputElement || ziel instanceof HTMLTextAreaElement;
     if (e.key === 'Enter') {

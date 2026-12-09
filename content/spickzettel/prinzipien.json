@@ -1,0 +1,492 @@
+{
+  "$schema": "../../schema/spickzettel.schema.json",
+  "id": "prinzipien",
+  "titel": "Entwurfsprinzipien",
+  "untertitel": "SOLID, Kohäsion und Kopplung, Demeter, DRY, YAGNI und KISS",
+  "phasen": [
+    9,
+    10,
+    13
+  ],
+  "einleitung": "Prinzipien sind **Diagnosewerkzeuge**: Sie erklären, warum sich Code schwer ändern oder testen lässt. Sie sind keine Regeln, die man auf Vorrat überall anwendet.\n\nStarte bei der Entscheidungshilfe mit dem, was dich am Code stört, und springe zum passenden Prinzip. Prinzipien widersprechen sich manchmal, etwa DRY und lose Kopplung. Dann entscheidet, was sich wahrscheinlich gemeinsam ändert.",
+  "entscheidung": {
+    "frage": "Was stört dich am Code?",
+    "zeilen": [
+      {
+        "wenn": "merkst, dass sich eine Klasse aus vielen verschiedenen Gründen ändert",
+        "dann": "Single Responsibility",
+        "eintrag": "srp"
+      },
+      {
+        "wenn": "für einen neuen Typ viele `switch`-Anweisungen anpassen musst",
+        "dann": "Open/Closed",
+        "eintrag": "ocp"
+      },
+      {
+        "wenn": "von einer Unterklasse überrascht wirst, die sich anders verhält als die Basisklasse",
+        "dann": "Liskov Substitution",
+        "eintrag": "lsp"
+      },
+      {
+        "wenn": "Implementierungen siehst, die „nicht unterstützt“ werfen oder leer bleiben",
+        "dann": "Interface Segregation",
+        "eintrag": "isp"
+      },
+      {
+        "wenn": "Fachlogik nicht ohne Hardware oder Datenbank testen kannst",
+        "dann": "Dependency Inversion",
+        "eintrag": "dip"
+      },
+      {
+        "wenn": "für kleine Änderungen viele Module anfassen musst",
+        "dann": "Hohe Kohäsion, lose Kopplung",
+        "eintrag": "kohaesion-kopplung"
+      },
+      {
+        "wenn": "lange Aufrufketten wie `a.b().c().d()` schreibst",
+        "dann": "Law of Demeter, Tell don't ask",
+        "eintrag": "demeter"
+      },
+      {
+        "wenn": "dieselbe Regel oder Konstante an mehreren Stellen findest",
+        "dann": "DRY",
+        "eintrag": "dry"
+      },
+      {
+        "wenn": "Abstraktionen für Fälle baust, die es noch nicht gibt",
+        "dann": "YAGNI und KISS",
+        "eintrag": "yagni-kiss"
+      }
+    ]
+  },
+  "eintraege": [
+    {
+      "id": "srp",
+      "name": "Single Responsibility",
+      "kategorie": "SOLID",
+      "kurz": "Eine Klasse hat **genau einen Grund, sich zu ändern**. Gemeint ist eine Verantwortung gegenüber einer Interessengruppe, nicht „nur eine Funktion“.",
+      "problem": "Eine Klasse liest Sensoren, formatiert JSON und schreibt Logdateien. Jede Änderung an einem dieser Themen riskiert die anderen.",
+      "wann": [
+        "Eine Klasse wird aus mehreren, fachlich unabhängigen Gründen geändert",
+        "Tests einer Klasse brauchen Setup für ganz verschiedene Themen",
+        "Merge-Konflikte entstehen, weil mehrere Teams dieselbe Datei ändern"
+      ],
+      "nichtWann": [
+        "Du zerlegst so fein, dass jede Klasse nur eine Zeile weiterreicht",
+        "Die Teile ändern sich immer gemeinsam: Dann gehören sie zusammen"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "vorher_nachher.h",
+        "zeilen": [
+          "// vorher: ein Grund zu viel",
+          "class Messprotokoll { void messen(); std::string alsJson(); void speichern(); };",
+          "",
+          "// nachher",
+          "class Messung      { /* messen */ };",
+          "class JsonFormat   { /* formatieren */ };",
+          "class Protokollablage { /* speichern */ };"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 2,
+            "text": "Drei Gründe für Änderungen in einer Klasse: Messverfahren, Ausgabeformat und Speicherort."
+          },
+          {
+            "zeile": 5,
+            "text": "Jede Klasse hat jetzt genau einen Grund zur Änderung. Ein neues Format betrifft nur `JsonFormat`."
+          }
+        ]
+      },
+      "kosten": "Mehr, dafür kleinere Klassen. Wer zu fein schneidet, verliert die Übersicht.",
+      "verwandt": [
+        "kohaesion-kopplung",
+        "isp"
+      ],
+      "lektionen": [
+        "p10-m1-l1"
+      ]
+    },
+    {
+      "id": "ocp",
+      "name": "Open/Closed",
+      "kategorie": "SOLID",
+      "kurz": "Offen für Erweiterung, geschlossen für Änderung: Neues Verhalten kommt durch **neuen** Code dazu, nicht durch Ändern von bestehendem.",
+      "problem": "Für jeden neuen Sensortyp musst du sieben `switch`-Anweisungen anpassen und hoffen, keine zu vergessen.",
+      "wann": [
+        "Dieselbe Fallunterscheidung über einen Typ steht an vielen Stellen",
+        "Erweiterungen kommen regelmässig und von verschiedenen Personen",
+        "Erweiterungspunkte sind bekannt (Plugins, Treiber, Formate)"
+      ],
+      "nichtWann": [
+        "Auf Vorrat für Erweiterungen, die vielleicht nie kommen (YAGNI)",
+        "Die Typmenge ist fest und klein: Ein `switch` ohne `default` mit `-Wswitch` ist dann ehrlich und einfach"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "ocp.h",
+        "zeilen": [
+          "class Sensor {",
+          "public:",
+          "    virtual ~Sensor() = default;",
+          "    virtual double lies() = 0;",
+          "};",
+          "// neuer Sensor = neue Klasse, kein bestehender Code ändert sich",
+          "class I2cSensor : public Sensor { double lies() override; };"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Die Abstraktion ist der Erweiterungspunkt. Code, der `Sensor&` nutzt, bleibt unverändert."
+          },
+          {
+            "zeile": 7,
+            "text": "Erweitern durch Hinzufügen: eine neue Klasse statt eines neuen `case` in vielen `switch`-Anweisungen."
+          }
+        ]
+      },
+      "kosten": "Abstraktion und Indirektion. Für die falsche Achse geöffnet, hilft es nichts und kostet trotzdem.",
+      "verwandt": [
+        "lsp",
+        "dip",
+        "yagni-kiss"
+      ],
+      "lektionen": [
+        "p10-m1-l1",
+        "p10-m5-l1"
+      ]
+    },
+    {
+      "id": "lsp",
+      "name": "Liskov Substitution",
+      "kategorie": "SOLID",
+      "kurz": "Eine Unterklasse muss überall funktionieren, wo die Basisklasse erwartet wird. Sie darf Vorbedingungen nicht verschärfen und Zusagen nicht abschwächen.",
+      "problem": "`Quadrat` erbt von `Rechteck`, und `setzeBreite` ändert plötzlich auch die Höhe. Code, der mit Rechtecken korrekt war, bricht.",
+      "wann": [
+        "Beim Entwurf jeder Vererbungsbeziehung: Ist die Unterklasse wirklich in jedem Verhalten austauschbar?",
+        "Wenn Aufrufer `dynamic_cast` oder Typabfragen brauchen, um Sonderfälle zu behandeln"
+      ],
+      "nichtWann": [
+        "Als Begründung für Vererbung: Im Zweifel lieber Komposition"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "lsp.cpp",
+        "zeilen": [
+          "void verdopple(Rechteck& r) {",
+          "    double alt = r.flaeche();",
+          "    r.setzeBreite(r.breite() * 2);",
+          "    assert(r.flaeche() == 2 * alt);   // bricht mit Quadrat",
+          "}"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Die Funktion verlässt sich auf eine Zusage von `Rechteck`: Breite und Höhe sind unabhängig."
+          },
+          {
+            "zeile": 3,
+            "text": "Bei einem `Quadrat` ändert `setzeBreite` auch die Höhe …"
+          },
+          {
+            "zeile": 4,
+            "text": "… die Fläche vervierfacht sich, und das `assert` schlägt fehl. Das `Quadrat` ist kein austauschbares `Rechteck`."
+          }
+        ]
+      },
+      "kosten": "Manche intuitive Ist-ein-Beziehung („ein Quadrat ist ein Rechteck“) muss man aufgeben.",
+      "verwandt": [
+        "ocp",
+        "isp"
+      ],
+      "lektionen": [
+        "p10-m1-l1",
+        "p10-m1-l3"
+      ]
+    },
+    {
+      "id": "isp",
+      "name": "Interface Segregation",
+      "kategorie": "SOLID",
+      "kurz": "Niemand soll von Methoden abhängen, die er nicht braucht. Lieber mehrere kleine Schnittstellen als eine grosse.",
+      "problem": "`IGeraet` verlangt `lies`, `schreibe` und `kalibriere`. Ein Temperaturfühler wirft bei `schreibe` eine Exception „nicht unterstützt“.",
+      "wann": [
+        "Implementierungen werfen „nicht unterstützt“ oder lassen Methoden leer",
+        "Verschiedene Aufrufer nutzen jeweils nur einen Teil einer Schnittstelle",
+        "Mocks werden riesig, weil die Schnittstelle so gross ist"
+      ],
+      "nichtWann": [
+        "Jede Methode bekommt ihre eigene Schnittstelle, obwohl immer alle gemeinsam genutzt werden"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "isp.h",
+        "zeilen": [
+          "class Lesbar     { public: virtual double lies() = 0; virtual ~Lesbar() = default; };",
+          "class Schreibbar { public: virtual void schreibe(double) = 0; virtual ~Schreibbar() = default; };",
+          "",
+          "class Temperaturfuehler : public Lesbar { /* nur lesen */ };",
+          "class Ventil : public Lesbar, public Schreibbar { /* beides */ };"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Kleine Schnittstellen: Jede beschreibt genau eine Fähigkeit."
+          },
+          {
+            "zeile": 4,
+            "text": "Der Fühler implementiert nur, was er kann. Kein `schreibe`, das „nicht unterstützt“ wirft."
+          },
+          {
+            "zeile": 5,
+            "text": "Wer mehr kann, implementiert mehrere Schnittstellen. Aufrufer hängen nur von dem ab, was sie brauchen."
+          }
+        ]
+      },
+      "kosten": "Mehr Schnittstellen. Klassen implementieren eventuell mehrere davon.",
+      "verwandt": [
+        "srp",
+        "lsp",
+        "dip"
+      ],
+      "lektionen": [
+        "p10-m1-l1"
+      ]
+    },
+    {
+      "id": "dip",
+      "name": "Dependency Inversion",
+      "kategorie": "SOLID",
+      "kurz": "Fachlogik hängt von **Abstraktionen** ab, die sie selbst definiert. Die Details (Treiber, Datenbank) implementieren diese Abstraktionen.",
+      "problem": "Der Regler erzeugt selbst einen `AdcTreiber`. Ohne Hardware lässt er sich nicht testen, und ein anderer Sensor bedeutet Änderungen in der Fachlogik.",
+      "wann": [
+        "Fachlogik soll ohne Hardware testbar sein",
+        "Infrastruktur soll austauschbar sein (Board, Simulator, Test)",
+        "Die Abhängigkeitsrichtung zeigt heute von der Fachlogik zur Technik"
+      ],
+      "nichtWann": [
+        "Für stabile Werttypen und die Standardbibliothek",
+        "Eine Abstraktion für jede Klasse auf Vorrat"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "dip.h",
+        "zeilen": [
+          "class Temperaturquelle {            // gehört zur Fachlogik",
+          "public:",
+          "    virtual ~Temperaturquelle() = default;",
+          "    virtual double celsius() = 0;",
+          "};",
+          "class Regler {",
+          "public:",
+          "    explicit Regler(Temperaturquelle& q);   // bekommt die Abhängigkeit",
+          "};"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Die Schnittstelle liegt bei der Fachlogik, nicht beim Treiber. Dadurch dreht sich die Abhängigkeitsrichtung um."
+          },
+          {
+            "zeile": 8,
+            "text": "Der Regler kennt nur die Abstraktion. Der Treiber hängt jetzt von der Fachlogik ab, nicht umgekehrt."
+          }
+        ]
+      },
+      "kosten": "Schnittstellen und eine Stelle, an der alles zusammengesteckt wird (meist `main`).",
+      "verwandt": [
+        "isp",
+        "ocp",
+        "kohaesion-kopplung"
+      ],
+      "lektionen": [
+        "p10-m1-l1",
+        "p9-m3-l1",
+        "p10-m3-l1"
+      ]
+    },
+    {
+      "id": "kohaesion-kopplung",
+      "name": "Hohe Kohäsion, lose Kopplung",
+      "kategorie": "Struktur",
+      "kurz": "Was zusammengehört, steht zusammen (Kohäsion). Zwischen Modulen gibt es möglichst wenige, schmale Abhängigkeiten (Kopplung).",
+      "problem": "Eine kleine Änderung erfordert Anpassungen in vielen Modulen, oder ein Modul enthält bunt gemischte Themen.",
+      "wann": [
+        "Beim Schneiden von Modulen, Bibliotheken und CMake-Targets",
+        "Wenn Änderungen regelmässig über Modulgrenzen hinweg streuen",
+        "Bei zyklischen Abhängigkeiten zwischen Modulen"
+      ],
+      "nichtWann": [
+        "Als Vorwand, Module so zu zerlegen, dass jeder Ablauf zehn Module braucht"
+      ],
+      "code": {
+        "sprache": "text",
+        "datei": "module.txt",
+        "zeilen": [
+          "sensorik/   messen, filtern, kalibrieren    (hohe Kohäsion)",
+          "anzeige/    -> sensorik/  nur über Messwert-Schnittstelle",
+          "// keine Abhängigkeit zurück: sensorik/ kennt anzeige/ nicht"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Hohe Kohäsion: Alles zum Thema Messen steckt in einem Modul."
+          },
+          {
+            "zeile": 2,
+            "text": "Lose Kopplung: Die Anzeige nutzt nur eine schmale Schnittstelle, keine Interna."
+          },
+          {
+            "zeile": 3,
+            "text": "Abhängigkeiten zeigen in eine Richtung. Zyklen zwischen Modulen verhindern getrenntes Bauen und Testen."
+          }
+        ]
+      },
+      "kosten": "Grenzen brauchen Schnittstellen und Pflege. Falsch gezogene Grenzen sind teuer zu verschieben.",
+      "verwandt": [
+        "srp",
+        "dip",
+        "demeter"
+      ],
+      "lektionen": [
+        "p9-m1-l1",
+        "p9-m1-l2",
+        "p9-m3-l2"
+      ]
+    },
+    {
+      "id": "demeter",
+      "name": "Law of Demeter, Tell don't ask",
+      "kategorie": "Struktur",
+      "kurz": "Sprich nur mit deinen direkten Nachbarn. Statt Daten abzufragen und selbst zu entscheiden, **sag dem Objekt, was es tun soll**.",
+      "problem": "`auto t = anlage.kessel().sensor().wert();` bindet den Aufrufer an die innere Struktur von drei Klassen.",
+      "wann": [
+        "Ketten wie `a.b().c().d()` tauchen auf",
+        "Aufrufer holen Daten, entscheiden etwas und schreiben das Ergebnis zurück",
+        "Eine interne Umstrukturierung bricht viele Aufrufer"
+      ],
+      "nichtWann": [
+        "Bei reinen Datenstrukturen und Werttypen (`punkt.x`)",
+        "Bei fluenten Schnittstellen und Ranges, die bewusst verkettet werden"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "demeter.cpp",
+        "zeilen": [
+          "// ask: Aufrufer kennt die Innereien",
+          "if (anlage.kessel().sensor().wert() > 90) anlage.kessel().heizung().aus();",
+          "",
+          "// tell: die Anlage entscheidet selbst",
+          "anlage.begrenzeTemperatur(90);"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 2,
+            "text": "Der Aufrufer kennt Kessel, Sensor und Heizung. Jede interne Umstrukturierung der Anlage bricht diesen Code."
+          },
+          {
+            "zeile": 5,
+            "text": "Tell, don't ask: Die Anlage bekommt den Auftrag und entscheidet selbst, wie sie ihn umsetzt."
+          }
+        ]
+      },
+      "kosten": "Mehr kleine Methoden in den Klassen, die weiterleiten. Zu viele davon blähen Schnittstellen auf.",
+      "verwandt": [
+        "kohaesion-kopplung",
+        "srp"
+      ],
+      "lektionen": [
+        "p10-m1-l2"
+      ]
+    },
+    {
+      "id": "dry",
+      "name": "DRY",
+      "kategorie": "Pragmatik",
+      "kurz": "Don't Repeat Yourself: Jedes **Wissen** (eine Regel, eine Konstante, ein Format) hat genau eine massgebliche Stelle im System.",
+      "problem": "Die maximale Temperatur steht als `90` an fünf Stellen. Eine Änderung vergisst zwei davon.",
+      "wann": [
+        "Dieselbe fachliche Regel oder Konstante steht an mehreren Stellen",
+        "Formate und Protokolle sind doppelt beschrieben (Code und Doku, Sender und Empfänger)"
+      ],
+      "nichtWann": [
+        "Code sieht nur zufällig gleich aus, steht aber für verschiedenes Wissen, das sich unabhängig ändert",
+        "Eine Abstraktion würde zwei einfache Stellen in eine komplizierte verwandeln"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "dry.h",
+        "zeilen": [
+          "inline constexpr Celsius maxKessel{90.0};   // eine Stelle",
+          "",
+          "if (t > maxKessel) abschalten();"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Das Wissen „maximal 90 °C“ steht genau an einer Stelle. `constexpr` macht es zur Kompilierzeit bekannt, ohne Laufzeitkosten."
+          },
+          {
+            "zeile": 3,
+            "text": "Alle Verwendungen verweisen auf die Konstante. Eine Änderung wirkt überall gleichzeitig."
+          }
+        ]
+      },
+      "kosten": "Gemeinsame Stellen koppeln die Nutzer. Falsch angewendet entsteht eine Abstraktion mit vielen Sonderfällen.",
+      "verwandt": [
+        "yagni-kiss",
+        "kohaesion-kopplung"
+      ],
+      "lektionen": [
+        "p13-m1-l1",
+        "p9-m4-l1"
+      ]
+    },
+    {
+      "id": "yagni-kiss",
+      "name": "YAGNI und KISS",
+      "kategorie": "Pragmatik",
+      "kurz": "You Aren't Gonna Need It: Baue nur, was heute gebraucht wird. Keep It Simple: Die einfachste Lösung, die funktioniert, ist meist die beste.",
+      "problem": "Ein Plugin-System, eine Konfigurationssprache und drei Abstraktionsebenen für ein Gerät, das nie eine zweite Variante bekommt.",
+      "wann": [
+        "Du planst Erweiterungspunkte „für später“, ohne konkrete Anforderung",
+        "Eine Lösung braucht eine lange Erklärung, obwohl das Problem klein ist",
+        "Bei unumkehrbaren Entscheidungen: Erst klein beginnen und lernen"
+      ],
+      "nichtWann": [
+        "Bei Dingen, die später sehr teuer nachzurüsten sind: Sicherheit, ABI, Datenformate, Testbarkeit",
+        "Als Ausrede, nicht über Architektur nachzudenken"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "yagni.cpp",
+        "zeilen": [
+          "// zuerst: einfach und konkret",
+          "double mittel(std::span<const double> werte);",
+          "",
+          "// erst wenn ein zweiter Fall wirklich da ist: verallgemeinern",
+          "template <std::ranges::range R> double mittel(R&& werte);"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 2,
+            "text": "Für den heutigen Fall genügt `std::span`. Leicht zu lesen, leicht zu testen."
+          },
+          {
+            "zeile": 5,
+            "text": "Erst wenn wirklich ein zweiter Containertyp gebraucht wird, lohnt sich die allgemeinere Template-Version."
+          }
+        ]
+      },
+      "kosten": "Später kann ein Umbau nötig werden. Das ist meist billiger als eine falsche Vorab-Abstraktion.",
+      "verwandt": [
+        "ocp",
+        "dry"
+      ],
+      "lektionen": [
+        "p13-m2-l1",
+        "p13-m2-l2"
+      ]
+    }
+  ]
+}

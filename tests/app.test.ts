@@ -140,4 +140,78 @@ describe('App', () => {
     }
     expect(document.querySelectorAll('.glossar dt').length).toBe(0); // Profil ist aktiv
   });
+
+  it('zeigt die Theorie vor den Übungen und als Dialog in der Sitzung', async () => {
+    const { aendern } = await import('../src/ui/app');
+    const { eintrag, uebung } = await import('../src/engine/content');
+    aendern((f) => { f.einstellungen.erkunden = true; });
+    const l = eintrag('p10-m1-l1')!.lektion;
+    expect(l.theorie).toBeDefined();
+    // Die Theorie ist kein Schritt: Die Leitner-Schlüssel bleiben an der Schrittposition.
+    expect(uebung(`${l.id}#0`)!.schritt).toBe(l.schritte[0]);
+
+    location.hash = `#/lektion/${l.id}`;
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    await warten();
+    expect($('.lektion-start .chips')!.textContent).toContain('mit Theorie');
+    $<HTMLButtonElement>('.lektion-start .knopf-primaer')!.click();
+
+    const seite = $('.theorie-seite')!;
+    expect(seite.textContent).toContain('Warum gibt es das?');
+    expect(seite.textContent).toContain('Die Kernidee');
+    expect(seite.querySelector('.theorie-merksatz')).not.toBeNull();
+    expect(seite.querySelector('table')).not.toBeNull();
+    expect(seite.querySelector('a.spick-link[href="#/spickzettel/prinzipien"]')).not.toBeNull();
+    expect($('.sitzung')).toBeNull();
+
+    seite.querySelector<HTMLButtonElement>('.knopf-primaer')!.click();
+    expect($('.sitzung')).not.toBeNull();
+    expect($('.sitzung-buehne .frage')!.textContent).toContain('Single Responsibility');
+
+    $<HTMLButtonElement>('.knopf-theorie')!.click();
+    const dialog = $<HTMLDialogElement>('dialog.theorie-dialog')!;
+    expect(dialog.hasAttribute('open')).toBe(true);
+    expect(dialog.textContent).toContain('Merksatz');
+    // Klick auf den Hintergrund schliesst den Dialog
+    dialog.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect($('dialog.theorie-dialog')).toBeNull();
+
+    // hashchange schliesst ihn ebenfalls
+    $<HTMLButtonElement>('.knopf-theorie')!.click();
+    expect($('dialog.theorie-dialog')).not.toBeNull();
+    location.hash = '#/spickzettel';
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    await warten();
+    expect($('dialog.theorie-dialog')).toBeNull();
+  });
+
+  it('zeigt Spickzettel als Raster und einzeln mit Sprung zum Eintrag', async () => {
+    location.hash = '#/spickzettel';
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    await warten();
+    expect($('#inhalt h1')!.textContent).toBe('Spickzettel');
+    expect(document.querySelectorAll('.spick-kachel').length).toBeGreaterThanOrEqual(2);
+    expect($('.nav-link[data-route="spickzettel"]')!.getAttribute('aria-current')).toBe('page');
+
+    location.hash = '#/spickzettel/architekturmuster/variant';
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    await warten();
+    expect($('#inhalt h1')!.textContent).toBe('Architektur- und Entwurfsmuster in C++');
+    expect(document.querySelectorAll('.spick-entscheidung tbody tr').length).toBeGreaterThanOrEqual(12);
+    const karte = $('#eintrag-singleton')!;
+    expect(karte.querySelector('.spick-wann')).not.toBeNull();
+    expect(karte.querySelector('.spick-nicht-wann')).not.toBeNull();
+    expect(karte.textContent).toContain('Preis:');
+
+    $<HTMLAnchorElement>('.spick-entscheidung a[data-eintrag="singleton"]')!.click();
+    expect(karte.classList.contains('aufleuchten')).toBe(true);
+    expect(location.hash).toBe('#/spickzettel/architekturmuster/singleton');
+
+    const suche = $<HTMLInputElement>('.spickzettel .suchfeld')!;
+    suche.value = 'PIMPL';
+    suche.dispatchEvent(new Event('input'));
+    expect($('#eintrag-pimpl')!.hidden).toBe(false);
+    expect($('#eintrag-observer')!.hidden).toBe(true);
+  });
 });
+

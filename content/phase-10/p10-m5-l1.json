@@ -9,6 +9,42 @@
     "Anforderungen an Template-Parameter mit Concepts ausdrücken"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Fast jedes System muss mit Varianten umgehen: verschiedene Sensoren, Nachrichten oder Treiber. C++ bietet dafür drei Werkzeuge mit sehr unterschiedlichen Kosten. Wer immer zur Klassenhierarchie greift, bezahlt oft für Flexibilität, die er nie braucht, oder verbaut sich umgekehrt die Erweiterbarkeit.",
+    "kern": "Die entscheidende Frage lautet: **Wann steht der Typ fest, und wer darf neue Typen hinzufügen?**\n\n- **`virtual`** (dynamische Polymorphie): Der Typ wird zur Laufzeit über die vtable gewählt. Neue Typen kann jeder ergänzen, auch in einer Shared Library.\n- **Template** (statische Polymorphie): Der Compiler erzeugt pro Typ eigenen Code. Es gibt keinen Laufzeit-Overhead, alles kann inline werden. Ein **Concept** beschreibt, was der Typ können muss.\n- **`std::variant`**: eine feste, geschlossene Liste von Typen, gespeichert als Wert ohne Heap. `std::visit` sorgt dafür, dass jeder Typ behandelt wird.",
+    "tabelle": {
+      "kopf": [
+        "Form",
+        "Typ gewählt",
+        "Neue Typen",
+        "Kosten"
+      ],
+      "zeilen": [
+        [
+          "`virtual`",
+          "zur Laufzeit",
+          "offen: jeder kann ableiten",
+          "indirekter Aufruf, meist kein Inlining, Objekte oft auf dem Heap"
+        ],
+        [
+          "Template + Concept",
+          "beim Kompilieren",
+          "offen, aber nur beim Bauen",
+          "Code pro Typ (Codegrösse), längere Kompilierzeit"
+        ],
+        [
+          "`std::variant`",
+          "zur Laufzeit, aus fester Liste",
+          "geschlossen: Liste im Code ändern",
+          "Grösse des grössten Typs, kein Heap"
+        ]
+      ]
+    },
+    "merksatz": "Offene Typmenge zur Laufzeit → `virtual`. Typ beim Bauen bekannt → Template. Feste, kleine Typmenge als Wert → `std::variant`.",
+    "spickzettel": [
+      "architekturmuster"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",

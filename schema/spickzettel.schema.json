@@ -1,0 +1,65 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://schnre.github.io/software_engineering/schema/spickzettel.schema.json",
+  "title": "Spickzettel der Engineering Academy",
+  "description": "Nachschlagekarten zu einem Thema, z. B. welches Architekturmuster man wann einsetzt.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "titel", "einleitung", "eintraege"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+    "titel": { "type": "string", "minLength": 3, "maxLength": 90 },
+    "untertitel": { "type": "string" },
+    "phasen": { "type": "array", "items": { "type": "integer", "minimum": 1, "maximum": 20 } },
+    "einleitung": { "$ref": "#/definitions/text" },
+    "entscheidung": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["frage", "zeilen"],
+      "properties": {
+        "frage": { "$ref": "#/definitions/text" },
+        "zeilen": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["wenn", "dann"],
+            "properties": {
+              "wenn": { "$ref": "#/definitions/text" },
+              "dann": { "$ref": "#/definitions/text" },
+              "eintrag": { "$ref": "#/definitions/id" }
+            }
+          }
+        }
+      }
+    },
+    "eintraege": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "kurz"],
+        "properties": {
+          "id": { "$ref": "#/definitions/id" },
+          "name": { "type": "string", "minLength": 1 },
+          "kategorie": { "type": "string" },
+          "kurz": { "$ref": "#/definitions/text" },
+          "problem": { "$ref": "#/definitions/text" },
+          "wann": { "type": "array", "items": { "$ref": "#/definitions/text" } },
+          "nichtWann": { "type": "array", "items": { "$ref": "#/definitions/text" } },
+          "code": { "$ref": "lesson.schema.json#/definitions/code" },
+          "kosten": { "$ref": "#/definitions/text" },
+          "verwandt": { "type": "array", "items": { "$ref": "#/definitions/id" } },
+          "lektionen": { "type": "array", "items": { "type": "string", "pattern": "^p[1-9][0-9]?-m[0-9]{1,2}-l[0-9]{1,2}$" } }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "text": { "type": "string", "minLength": 1 },
+    "id": { "type": "string", "pattern": "^[a-z0-9-]+$" }
+  }
+}

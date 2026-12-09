@@ -11,16 +11,16 @@ function codeblock(zeilen: string[]): string {
 }
 
 export function inline(text: string): string {
-  return text
-    .split('`')
-    .map((teil, i) => {
-      const e = escapeHtml(teil);
-      if (i % 2 === 1) return `<code>${e}</code>`;
-      return e
-        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-        .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>');
-    })
-    .join('');
+  // Code-Abschnitte zuerst durch Platzhalter ersetzen, damit **`code`** fett werden kann,
+  // ohne dass Sternchen innerhalb von Code als Formatierung gelten.
+  const codes: string[] = [];
+  const ohneCode = text
+    .replace(/\u0000/g, '')
+    .replace(/`([^`]*)`/g, (_, c: string) => `\u0000${codes.push(c) - 1}\u0000`);
+  return escapeHtml(ohneCode)
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>')
+    .replace(/\u0000(\d+)\u0000/g, (_, i: string) => `<code>${escapeHtml(codes[Number(i)])}</code>`);
 }
 
 export function md(text: string): string {

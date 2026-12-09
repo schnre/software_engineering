@@ -137,6 +137,24 @@ export interface Link {
   url: string;
 }
 
+/**
+ * Kurzer Theorieteil vor der ersten Übung (Advance Organizer).
+ * Bewusst ein eigenes Feld und kein Schritt: Die Leitner-Schlüssel basieren auf der
+ * Schrittposition und dürfen sich durch Theorie nicht verschieben.
+ */
+export interface Theorie {
+  /** Welches Problem löst das, woher kommt es? 1–3 Sätze. */
+  warum: string;
+  /** Kernidee in Markdown, höchstens etwa 150 Wörter. */
+  kern: string;
+  code?: CodeBlock;
+  tabelle?: Tabelle;
+  /** Ein Satz zum Mitnehmen. */
+  merksatz: string;
+  /** ids von Spickzetteln unter content/spickzettel. */
+  spickzettel?: string[];
+}
+
 export interface Lektion {
   id: string;
   phase: number;
@@ -146,9 +164,44 @@ export interface Lektion {
   dauerMinuten: number;
   schritte: Schritt[];
   praxis: string;
+  theorie?: Theorie;
   labor?: Labor;
   begriffe?: Begriff[];
   weiterlesen?: Link[];
+}
+
+export interface EntscheidungsZeile {
+  wenn: string;
+  dann: string;
+  /** id eines Eintrags desselben Spickzettels. */
+  eintrag?: string;
+}
+
+export interface SpickzettelEintrag {
+  id: string;
+  name: string;
+  kategorie?: string;
+  kurz: string;
+  problem?: string;
+  wann?: string[];
+  nichtWann?: string[];
+  code?: CodeBlock;
+  kosten?: string;
+  /** ids anderer Einträge desselben Spickzettels. */
+  verwandt?: string[];
+  /** Lektions-ids. */
+  lektionen?: string[];
+}
+
+/** Nachschlagekarten zu einem Thema. Spiegelt schema/spickzettel.schema.json. */
+export interface Spickzettel {
+  id: string;
+  titel: string;
+  untertitel?: string;
+  phasen?: number[];
+  einleitung: string;
+  entscheidung?: { frage: string; zeilen: EntscheidungsZeile[] };
+  eintraege: SpickzettelEintrag[];
 }
 
 export interface Modul {
