@@ -32,8 +32,7 @@ Gelten für Lektionen und, wo sinnvoll, für Spickzettel nicht. Jede Regel hat e
 | `Q-LAENGE` | Bei Einfachauswahl: Die richtige Option ist nicht länger als das 1,4-fache der durchschnittlichen Länge der falschen Optionen (gemessen in Zeichen ohne Markdown-Zeichen) | Rate-Muster B1 |
 | `Q-LAENGE-LEKTION` | In einer Lektion ist die richtige Option höchstens in der Hälfte der Auswahl-Übungen die längste | Rate-Muster B1 über die Lektion |
 | `Q-FEST` | Haben in einer Lektion mindestens zwei Übungen `fest: true`, stehen die richtigen Optionen nicht alle an derselben Position. Phasenweit: höchstens 50 % der `fest`-Übungen haben `korrekt: 0` | Rate-Muster B2 |
-| `Q-BEGRUENDUNG` | Die Begründung jeder richtigen Option hat mindestens 8 Wörter und ist nicht nur „Richtig.“ | B3: Warum ist es richtig? |
-| `Q-OPTIONEN` | Höchstens 60 % der Einfachauswahl-Übungen einer Lektion haben nur 3 Optionen | B4: Ratechance senken |
+| `Q-BEGRUENDUNG` | Die Begründung jeder richtigen Option hat mindestens 8 Wörter und ist nicht nur „Richtig.“ | B3: Erklärendes Feedback wirkt deutlich stärker als nur „richtig“ ([forschung.md](forschung.md)) |
 | `Q-THEORIE` | Die Lektion hat `theorie` | B7 |
 | `Q-TIPP` | Jede Übung vom Typ `code-lesen`, `fehler-finden`, `lueckentext` und `erklaeren` hat einen `hinweis` | B8 |
 | `Q-ERKLAEREN` | Die Lektion hat mindestens eine Übung vom Typ `erklaeren` (kommt mit Auftrag 3; bis dahin wird die Regel übersprungen, wenn der Typ im Schema fehlt) | B4 |
@@ -45,13 +44,14 @@ Schwellen und Strikt-Liste stehen in `scripts/lernqualitaet.json`:
 {
   "laengeFaktor": 1.4,
   "begruendungMinWoerter": 8,
-  "anteilDreiOptionenMax": 0.6,
   "strikt": [],
   "ausnahmen": [{ "lektion": "p1-m1-l1", "schritt": 3, "regel": "Q-FEST", "grund": "Zahlenwerte, natürliche Reihenfolge" }]
 }
 ```
 
 `ausnahmen` braucht immer einen `grund`. Der Bericht listet Ausnahmen separat, damit sie sichtbar bleiben.
+
+Keine Regel zur Anzahl der Optionen: Drei plausible Optionen sind laut Forschung in den meisten Fällen optimal (Rodriguez, 2005, siehe [forschung.md](forschung.md)). Die Schwellenwerte oben sind eigene Faustregeln, das im ADR so benennen.
 
 ### 3. Rate-Quoten
 

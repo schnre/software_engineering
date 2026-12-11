@@ -32,7 +32,7 @@ Hat die Übung schon eine Karte, wird sie bei einer schlechteren Antwort herunte
 
 ### 3. Abstände für das Langzeitgedächtnis
 
-- Neue Abstände: Box 1 → 1 Tag, Box 2 → 3, Box 3 → 7, Box 4 → 16, Box 5 → 35 Tage.
+- Neue Abstände: Box 1 → 1 Tag, Box 2 → 3, Box 3 → 7, Box 4 → 16, Box 5 → 35 Tage. Das ist eine Heuristik: Langfristig sind wachsende und gleiche Abstände ähnlich wirksam; entscheidend ist, *dass* verteilt wiederholt wird ([forschung.md](forschung.md)). Die Werte als Konstanten an einer Stelle halten.
 - Eine Karte in Box 5, die richtig und sicher beantwortet wird, gilt als **gemeistert**, wird aber nicht gelöscht: Sie bekommt ein Kontrolldatum in 90 Tagen (eigenes Feld oder Box 6, deine Entscheidung im ADR). Wird sie dann falsch beantwortet, fällt sie in Box 1. Die Zahl „gemeistert“ im Profil bleibt korrekt.
 - Pro Wiederholungssitzung weiterhin höchstens 12 Übungen, mit dem Hinweis „noch N fällig“. Reihenfolge: zuerst niedrige Boxen, innerhalb davon gemischt, nicht zwei Übungen derselben Lektion direkt hintereinander, wenn es sich vermeiden lässt (Interleaving).
 
@@ -61,7 +61,7 @@ Hat die Übung schon eine Karte, wird sie bei einer schlechteren Antwort herunte
 ### 8. Doku
 
 - README: Lernmechaniken aktualisieren.
-- ADR 0010 „Verteiltes Wiederholen aller Übungen mit Selbsteinschätzung“ (ergänzt ADR 0005).
+- ADR 0010 „Verteiltes Wiederholen aller Übungen mit Selbsteinschätzung“ (ergänzt ADR 0005). Mit Belegen aus [forschung.md](forschung.md); dass „richtig geraten“ wie falsch geplant wird, als begründete Annahme kennzeichnen, nicht als Forschungsergebnis.
 
 ## Nicht tun
 

@@ -18,6 +18,10 @@ Wissen bleibt heute in einzelnen Lektionen stecken (B9). Niemand prüft am Ende 
 - In der Leitner-Wiederholung und im Mischtraining: Buch-Knopf in der Kopfzeile, der die Theorie der Lektion des **aktuellen** Schritts öffnet (die Option `theorie()` der Sitzung muss dafür pro Element funktionieren; erweitere `SitzungsElement` um die Lektions-id oder eine Theorie-Funktion).
 - Im Feedback einer **falsch** beantworteten Übung, deren Lektion Theorie hat: Link „Theorie dazu nachlesen“ (öffnet den Dialog).
 
+### 1b. Vorab-Frage auf der Theorieseite
+
+Fragen **vor** dem Lernstoff verbessern das Lernen, auch wenn man sie falsch beantwortet (Pretesting, siehe [forschung.md](forschung.md)). Die Theorieseite vor einer Lektion zeigt deshalb ganz oben einen Kasten „Denk kurz darüber nach“ mit der **Frage** der ersten Übung (nur der Fragetext, ohne Optionen, ohne Bewertung) und dem Hinweis „Die Antwort findest du gleich in der Theorie und in den Übungen“. Nur auf der Seite vor der Sitzung, nicht im Dialog. ADR 0009 um diesen Punkt ergänzen (Abschnitt in ADR 0012 mit Verweis).
+
 ### 2. Modul-Check
 
 - Sobald alle Lektionen eines Moduls abgeschlossen sind, zeigt der Lernpfad am Ende des Moduls einen Knoten **„Modul-Check“** (eigene Gestaltung, z. B. Pokal-Icon).

@@ -3,6 +3,7 @@
 - Stand: 2026-12-10, nach dem Merge von PR #4 (Theorie und Spickzettel)
 - Zweck: Die App soll nicht nur Wissen abfragen, sondern dafür sorgen, dass man die Inhalte **versteht** und **langfristig behält**.
 - Dieses Dokument ist der gemeinsame Rahmen für alle Agents. Jeder Agent liest zuerst diese Datei und danach seinen eigenen Auftrag (`agent-*.md`).
+- Die Forschungsgrundlage mit Quellen und Belastbarkeit jeder Massnahme steht in [forschung.md](forschung.md).
 
 ## 1. Befund
 
@@ -21,7 +22,7 @@ Gemessen über alle 168 Lektionen und 913 Übungen (Skript in Auftrag 1).
 | B1 | Die richtige Option ist die **längste** | 432 von 523 Einfachauswahl-Fragen (83 %); in 108 Lektionen ausnahmslos. Median: richtige Option 2,3-mal so lang wie die falschen | Man kann ohne Wissen richtig raten. Richtige Antworten sagen nichts über Verständnis aus |
 | B2 | Bei fester Reihenfolge (`fest: true`) steht die richtige Option meist an erster Stelle | 58 von 73 | Zweites Rate-Muster: „A nehmen“ |
 | B3 | Die Begründung der **richtigen** Option ist leer oder fast leer („Richtig.“) | 423 von 523 | Wer richtig geraten hat, erfährt nicht, *warum* es richtig ist |
-| B4 | Fast nur Wiedererkennen: 3 Optionen, Bausteine statt Eingabe | 485 von 538 Auswahl-Fragen haben 3 Optionen (33 % Ratechance); alle 105 Lückentexte haben Bausteine; keine einzige Übung verlangt, etwas in eigenen Worten zu erklären | Wiedererkennen ist viel leichter als Abrufen. Das Gefühl „kann ich“ ist trügerisch |
+| B4 | Fast nur Wiedererkennen | Alle 538 Auswahl-Fragen und alle 105 Lückentexte (mit Bausteinen) verlangen nur Wiedererkennen; keine einzige Übung verlangt, etwas selbst zu formulieren | Freier Abruf festigt mehr als Wiedererkennen. Das Gefühl „kann ich“ ist trügerisch |
 | B5 | Wiederholt wird **nur, was falsch war** | Richtig beantwortete (auch richtig geratene) Übungen kommen nie wieder | Was man einmal wusste, wird vergessen, ohne dass die App es merkt |
 | B6 | Wiederholung zeigt immer **dieselbe** Übung | – | Man merkt sich die Antwort auf diese Frage, nicht das Konzept |
 | B7 | Theorie vor den Übungen fehlt fast überall | 3 von 168 Lektionen | Einsteiger raten bei der ersten Frage, statt nachzudenken |
@@ -40,11 +41,13 @@ Eine Lektion ist gut, wenn ein Lernender danach
 
 Daraus folgen die Lernprinzipien für alle Änderungen:
 
+Belege und Grenzen jedes Prinzips: [forschung.md](forschung.md).
+
 | Prinzip | Umsetzung |
 |---|---|
-| Advance Organizer, Elaboration | Theorie mit „Warum gibt es das?“ in jeder Lektion (B7) |
+| Advance Organizer, Elaboration, Pretesting | Theorie mit „Warum gibt es das?“ in jeder Lektion, davor eine kurze Vorab-Frage zum Nachdenken (B7) |
 | Abrufen statt Wiedererkennen (retrieval practice, generation effect) | Selbsterklärung in eigenen Worten, Lückentext ohne Bausteine in der Wiederholung (B4) |
-| Faire Prüfung | Keine Rate-Muster mehr, gemessen und in der CI erzwungen (B1, B2) |
+| Faire Prüfung | Keine Rate-Muster mehr, gemessen und in der CI erzwungen (B1, B2). Drei Optionen genügen, wenn jeder Ablenker plausibel ist |
 | Feedback erklärt den Mechanismus | Begründung auch für die richtige Option (B3) |
 | Verteiltes Wiederholen von allem | Jede Übung kommt in die Leitner-Boxen, „geraten“ zählt wie falsch (B5) |
 | Selbsteinschätzung (Metakognition) | „Sicher gewusst / eher geraten“ nach richtigen Antworten (B5) |

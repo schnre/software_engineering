@@ -59,7 +59,7 @@ Für jede `multiple-choice`, `code-lesen`, `terminal-deuten`:
 
 - **Länge angleichen.** Die richtige Option darf nicht die einzige ausführliche sein. Entweder die richtige kürzen (das Detail gehört in die Begründung) oder die falschen genauso präzise formulieren.
 - **Ablenker aus echten Fehlvorstellungen.** Jede falsche Option soll etwas sein, das ein Lernender tatsächlich glauben könnte („`std::move` verschiebt sofort“, „`volatile` macht Zugriffe atomar“). Keine offensichtlich absurden Optionen.
-- **Vier statt drei Optionen**, wo es eine vierte plausible Fehlvorstellung gibt (Regel `Q-OPTIONEN`). Dann `begruendungen` ergänzen und `korrekt` prüfen.
+- **Drei Optionen genügen**, wenn beide Ablenker plausibel sind; das ist laut Forschung meist optimal ([forschung.md](forschung.md)). Ein schwacher Ablenker wird ersetzt, nicht durch einen vierten ergänzt. Eine vierte Option nur, wenn es eine weitere *echte* Fehlvorstellung gibt; dann `begruendungen` ergänzen und `korrekt` prüfen.
 - **Begründung der richtigen Option** erklärt *warum* (mindestens 8 Wörter), nicht „Richtig.“. Wer richtig geraten hat, soll hier lernen.
 - **`fest: true`** nur bei natürlicher Reihenfolge (Zahlen, Ja/Nein, Kompiliert/Compilerfehler/Linkerfehler). Die richtige Option soll dabei nicht systematisch an erster Stelle stehen; wenn nötig, die Reihenfolge der Optionen ändern und `korrekt` und `begruendungen` anpassen.
 
@@ -76,11 +76,10 @@ nachher
   A (richtig) `b` übernimmt den Speicherblock von `a`, `a` bleibt leer zurück
   B           `b` bekommt Kopien der Texte, danach wird `a` gelöscht
   C           `b` wird zu einem zweiten Namen (Referenz) für `a`
-  D           `a` und `b` teilen sich den Speicherblock, bis einer schreibt
   Begründung A: "Ein Vektor besteht intern aus Zeiger, Grösse und Kapazität. Verschieben kopiert nur diese drei Werte und setzt sie in `a` zurück, deshalb kostet es konstante Zeit."
 ```
 
-B und D sind echte Fehlvorstellungen (Kopieren mit Aufräumen, Copy-on-Write), alle Optionen sind ähnlich lang.
+B und C sind jetzt echte Fehlvorstellungen (Kopieren mit Aufräumen, Referenz), alle Optionen sind ähnlich lang. Drei Optionen genügen.
 
 ### Schritt 3: Lückentexte
 
@@ -95,6 +94,7 @@ Für `code-lesen`, `fehler-finden`, `lueckentext`, `erklaeren`: ein Satz, der ei
 
 Eine `erklaeren`-Übung **am Ende** von `schritte`, mit `id`. Sie fragt nach dem **Warum** oder nach einer **Entscheidung in einer neuen Situation** (Transfer), nicht nach einer Definition. 2–4 Kernpunkte, Musterantwort 2–5 Sätze, Tipp.
 
+- Kernpunkte so konkret, dass man eindeutig sagen kann, ob die eigene Antwort sie enthält. Lernende überschätzen sich beim Selbstbewerten; Punkt-für-Punkt-Checklisten senken das ([forschung.md](forschung.md)). Schlecht: „versteht das Konzept“. Gut: „nennt die starke Ausnahmegarantie“.
 - Gut: „Ein Kollege entfernt `noexcept` vom Move-Konstruktor einer Klasse. Danach wird `std::vector<Klasse>` beim Wachsen deutlich langsamer, obwohl das Ergebnis gleich bleibt. Warum?“
 - Schlecht: „Was ist ein Move-Konstruktor?“
 
