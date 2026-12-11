@@ -1,5 +1,6 @@
 // Lückentext in Fliesstext oder Code. Lücken werden mit {{?}} markiert.
 // Mit "auswahl" füllt man Lücken per Antippen von Wortbausteinen, sonst per Texteingabe.
+// In der Wiederholung ab Box 3 (Option ohneBausteine) immer per Texteingabe: freier Abruf statt Wiedererkennen.
 import type { Lueckentext } from '../types';
 import { escapeHtml, h, mischen } from '../ui/dom';
 import { fragmenteHervorheben } from '../ui/highlight';
@@ -25,12 +26,13 @@ interface Slot {
   chip?: HTMLButtonElement;
 }
 
-export const lueckentext: Renderer<Lueckentext> = (s, aenderung) => {
+export const lueckentext: Renderer<Lueckentext> = (s, aenderung, optionen) => {
   const imCode = !!s.code;
   const slots: Slot[] = [];
   let aktiv = 0;
   let gesperrt = false;
-  const mitAuswahl = !!s.auswahl?.length;
+  const mitAuswahl = !!s.auswahl?.length && !optionen?.ohneBausteine;
+  const bausteineWeggelassen = !!s.auswahl?.length && !mitAuswahl;
 
   function slotErzeugen(): HTMLElement {
     const nr = slots.length;
@@ -135,7 +137,9 @@ export const lueckentext: Renderer<Lueckentext> = (s, aenderung) => {
   markiereAktiv();
   const element = h('div', { class: 'uebung lueckentext-uebung' },
     frageAnzeige(s.frage), inhalt, bank,
-    mitAuswahl ? null : h('p', { class: 'hinweis-klein' }, 'Tippe die fehlenden Begriffe in die Felder.'),
+    mitAuswahl ? null : h('p', { class: 'hinweis-klein' }, bausteineWeggelassen
+      ? 'Diesmal ohne Bausteine: Tippe die fehlenden Begriffe selbst ein.'
+      : 'Tippe die fehlenden Begriffe in die Felder.'),
   );
 
   return {

@@ -1,11 +1,24 @@
 // Zentraler App-Zustand: Fortschritt im Speicher halten und nach Änderungen speichern.
-import { curriculum, lernpfad } from '../engine/content';
+import { curriculum, lernpfad, schrittSchluessel } from '../engine/content';
 import { erreichteAbzeichen, type AbzeichenKontext } from '../progress/abzeichen';
 import { statusListe, type LektionsStatus } from '../engine/freischaltung';
 import { laden, speichern } from '../progress/speicher';
-import type { Fortschritt } from '../progress/zustand';
+import { heute } from '../progress/datum';
+import type { Fortschritt, MigrationsKontext } from '../progress/zustand';
+import { istInteraktiv } from '../types';
 
-let fortschritt: Fortschritt = laden();
+/** Lernpfad und heutiger Tag für die Migration älterer Fortschritte (beim Laden und beim Import). */
+export function migrationsKontext(): MigrationsKontext {
+  return {
+    heute: heute(),
+    lernpfad: lernpfad.map(({ lektion }) => ({
+      lektionId: lektion.id,
+      schluessel: lektion.schritte.flatMap((s, i) => (istInteraktiv(s) ? [schrittSchluessel(lektion.id, s, i)] : [])),
+    })),
+  };
+}
+
+let fortschritt: Fortschritt = laden(migrationsKontext());
 const beobachter = new Set<() => void>();
 
 export function zustand(): Fortschritt {

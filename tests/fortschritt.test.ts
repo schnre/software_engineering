@@ -1,12 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { erreichteAbzeichen, neueAbzeichen } from '../src/progress/abzeichen';
 import { lektionAbschliessen, wiederholungAbschliessen } from '../src/progress/aktionen';
 import { plusTage, tageZwischen } from '../src/progress/datum';
 import { importText, exportText } from '../src/progress/export';
-import { faelligeKarten, wiederholungVerbuchen } from '../src/progress/leitner';
+import {
+  BOXEN, einplanen, faelligeKarten, INTERVALLE, kartenProBox, KONTROLL_BOX, KONTROLLE_TAGE, kontrollKarten,
+  lektionVonSchluessel, neueKarte, sitzungsAuswahl, verschraenken, wiederholungVerbuchen,
+} from '../src/progress/leitner';
 import { streakAktualisieren, streakHeute } from '../src/progress/streak';
 import { levelFuer } from '../src/progress/xp';
-import { leererFortschritt, normalisieren } from '../src/progress/zustand';
+import { leererFortschritt, normalisieren, type MigrationsKontext } from '../src/progress/zustand';
 
 describe('Datum', () => {
   it('rechnet über Monatsgrenzen', () => {
@@ -42,58 +45,166 @@ describe('Level', () => {
   });
 });
 
+const r = (schluessel: string, sicher = true) => ({ schluessel, korrekt: true, sicher });
+const geraten = (schluessel: string) => ({ schluessel, korrekt: true, sicher: false });
+const falsch = (schluessel: string) => ({ schluessel, korrekt: false, sicher: false });
+
 describe('Lektion abschliessen', () => {
   it('vergibt Bonus-XP für fehlerfreie Durchgänge', () => {
     const f = leererFortschritt();
-    const e = lektionAbschliessen(f, 'p1-m1-l1', [{ schluessel: 'a', korrekt: true }], '2026-05-01');
+    const e = lektionAbschliessen(f, 'p1-m1-l1', [r('a')], '2026-05-01');
     expect(e.xp).toBe(15);
     expect(e.fehlerfrei).toBe(true);
     expect(f.lektionen['p1-m1-l1'].durchgaenge).toBe(1);
   });
 
-  it('legt falsche Antworten in Box 1 und gibt bei Wiederholung weniger XP', () => {
+  it('gibt für geratene richtige Antworten gleich viele XP wie für sichere', () => {
+    const a = leererFortschritt();
+    const b = leererFortschritt();
+    expect(lektionAbschliessen(a, 'x', [r('x#1')], '2026-05-01').xp)
+      .toBe(lektionAbschliessen(b, 'x', [geraten('x#1')], '2026-05-01').xp);
+  });
+
+  it('plant jede Übung ein: 1 falsch, 1 geraten, 3 sicher ergibt genau 5 Karten', () => {
     const f = leererFortschritt();
-    lektionAbschliessen(f, 'x', [{ schluessel: 'x#1', korrekt: false }, { schluessel: 'x#2', korrekt: true }], '2026-05-01');
-    expect(f.leitner['x#1']).toEqual({ box: 1, faellig: '2026-05-01' });
-    expect(f.leitner['x#2']).toBeUndefined();
+    const e = lektionAbschliessen(f, 'x', [falsch('x#1'), geraten('x#2'), r('x#3'), r('x#4'), r('x#5')], '2026-05-01');
+    expect(f.leitner).toEqual({
+      'x#1': { box: 1, faellig: '2026-05-01' },
+      'x#2': { box: 1, faellig: '2026-05-02' },
+      'x#3': { box: 2, faellig: '2026-05-04' },
+      'x#4': { box: 2, faellig: '2026-05-04' },
+      'x#5': { box: 2, faellig: '2026-05-04' },
+    });
+    expect(e.einplanung).toEqual({ uebungen: 5, morgen: 2 });
+  });
+
+  it('gibt bei einem weiteren Durchgang weniger XP und behält die beste Genauigkeit', () => {
+    const f = leererFortschritt();
+    lektionAbschliessen(f, 'x', [falsch('x#1'), r('x#2')], '2026-05-01');
     const e = lektionAbschliessen(f, 'x', [], '2026-05-01');
     expect(e.xp).toBe(4);
     expect(f.lektionen.x.besteGenauigkeit).toBe(1);
   });
 });
 
-describe('Leitner', () => {
-  it('befördert bis Box 5 und meistert danach', () => {
+describe('Einplanen ausserhalb der Wiederholung', () => {
+  it('erzeugt neue Karten nach der Tabelle aus dem Auftrag', () => {
+    expect(neueKarte('falsch', '2026-05-01')).toEqual({ box: 1, faellig: '2026-05-01' });
+    expect(neueKarte('geraten', '2026-05-01')).toEqual({ box: 1, faellig: '2026-05-02' });
+    expect(neueKarte('sicher', '2026-05-01')).toEqual({ box: 2, faellig: '2026-05-04' });
+  });
+
+  it('stuft bei einer schlechteren Antwort herunter', () => {
+    const f = leererFortschritt();
+    f.leitner.a = { box: 4, faellig: '2026-06-01' };
+    f.leitner.b = { box: 4, faellig: '2026-06-01' };
+    einplanen(f, 'a', 'falsch', '2026-05-01');
+    einplanen(f, 'b', 'geraten', '2026-05-01');
+    expect(f.leitner.a).toEqual({ box: 1, faellig: '2026-05-01' });
+    expect(f.leitner.b).toEqual({ box: 1, faellig: '2026-05-02' });
+  });
+
+  it('zieht bei einer besseren Antwort nicht vor: Box und Fälligkeit bleiben', () => {
+    const f = leererFortschritt();
+    f.leitner.a = { box: 1, faellig: '2026-05-01' };
+    f.leitner.b = { box: 4, faellig: '2026-06-01' };
+    f.leitner.c = { box: 1, faellig: '2026-05-01' };
+    einplanen(f, 'a', 'sicher', '2026-05-01');
+    einplanen(f, 'b', 'sicher', '2026-05-01');
+    einplanen(f, 'c', 'geraten', '2026-05-01'); // fällig heute bleibt heute
+    expect(f.leitner.a).toEqual({ box: 1, faellig: '2026-05-01' });
+    expect(f.leitner.b).toEqual({ box: 4, faellig: '2026-06-01' });
+    expect(f.leitner.c).toEqual({ box: 1, faellig: '2026-05-01' });
+  });
+
+  it('Mischtraining plant ein und befördert nicht', () => {
+    const f = leererFortschritt();
+    f.leitner.c = { box: 3, faellig: '2026-05-01' };
+    const e = wiederholungAbschliessen(f, [r('a'), falsch('b'), r('c')], '2026-05-01', 'training');
+    expect(f.leitner.a).toEqual({ box: 2, faellig: '2026-05-04' });
+    expect(f.leitner.b).toEqual({ box: 1, faellig: '2026-05-01' });
+    expect(f.leitner.c).toEqual({ box: 3, faellig: '2026-05-01' });
+    expect(e.xp).toBe(2 * 1 + 3);
+    expect(e.einplanung).toEqual({ uebungen: 3, morgen: 2 });
+    expect(f.streak.aktuell).toBe(1);
+  });
+});
+
+describe('Leitner-Wiederholung', () => {
+  it('verwendet die Abstände 1, 3, 7, 16 und 35 Tage', () => {
+    expect(INTERVALLE.slice(1, BOXEN + 1)).toEqual([1, 3, 7, 16, 35]);
+    expect(KONTROLLE_TAGE).toBe(90);
+  });
+
+  it('befördert bis Box 5 und meistert danach, ohne die Karte zu löschen', () => {
     const f = leererFortschritt();
     f.leitner.k = { box: 1, faellig: '2026-05-01' };
     let tag = '2026-05-01';
     for (const box of [2, 3, 4, 5]) {
-      expect(wiederholungVerbuchen(f, 'k', true, tag)).toBe('befoerdert');
+      expect(wiederholungVerbuchen(f, 'k', 'sicher', tag)).toBe('befoerdert');
       expect(f.leitner.k.box).toBe(box);
       tag = f.leitner.k.faellig;
     }
-    expect(f.leitner.k.faellig).toBe(plusTage('2026-05-01', 2 + 4 + 8 + 16));
-    expect(wiederholungVerbuchen(f, 'k', true, tag)).toBe('gemeistert');
-    expect(f.leitner.k).toBeUndefined();
+    expect(f.leitner.k.faellig).toBe(plusTage('2026-05-01', 3 + 7 + 16 + 35));
+    expect(wiederholungVerbuchen(f, 'k', 'sicher', tag)).toBe('gemeistert');
+    expect(f.leitner.k).toEqual({ box: KONTROLL_BOX, faellig: plusTage(tag, 90), gemeistert: true });
+    expect(f.gemeistert).toBe(1);
+    expect(kartenProBox(f)).toEqual([0, 0, 0, 0, 0]);
+    expect(kontrollKarten(f)).toBe(1);
+  });
+
+  it('prüft gemeisterte Karten nach 90 Tagen; falsch fällt in Box 1, ohne doppelt zu zählen', () => {
+    const f = leererFortschritt();
+    f.gemeistert = 1;
+    f.leitner.k = { box: KONTROLL_BOX, faellig: '2026-08-01', gemeistert: true };
+    expect(faelligeKarten(f, '2026-07-31')).toEqual([]);
+    expect(wiederholungVerbuchen(f, 'k', 'sicher', '2026-08-01')).toBe('bestaetigt');
+    expect(f.leitner.k.faellig).toBe(plusTage('2026-08-01', 90));
+    expect(wiederholungVerbuchen(f, 'k', 'falsch', f.leitner.k.faellig)).toBe('zurueck');
+    expect(f.leitner.k.box).toBe(1);
+    for (const tag of ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05']) wiederholungVerbuchen(f, 'k', 'sicher', tag);
+    expect(f.leitner.k.box).toBe(KONTROLL_BOX);
     expect(f.gemeistert).toBe(1);
   });
 
-  it('setzt falsche Antworten zurück in Box 1, fällig am Folgetag', () => {
+  it('setzt falsche und geratene Antworten zurück in Box 1, fällig am Folgetag', () => {
     const f = leererFortschritt();
     f.leitner.k = { box: 4, faellig: '2026-05-01' };
-    wiederholungVerbuchen(f, 'k', false, '2026-05-01');
+    f.leitner.g = { box: 3, faellig: '2026-05-01' };
+    wiederholungVerbuchen(f, 'k', 'falsch', '2026-05-01');
+    wiederholungVerbuchen(f, 'g', 'geraten', '2026-05-01');
     expect(f.leitner.k).toEqual({ box: 1, faellig: '2026-05-02' });
+    expect(f.leitner.g).toEqual({ box: 1, faellig: '2026-05-02' });
     expect(faelligeKarten(f, '2026-05-01')).toEqual([]);
-    expect(faelligeKarten(f, '2026-05-02')).toEqual(['k']);
+    expect(faelligeKarten(f, '2026-05-02').sort()).toEqual(['g', 'k']);
   });
 
-  it('Training befördert nicht, merkt aber Fehler', () => {
+  it('zählt in der Wiederholung "eher geraten" wie falsch, gibt aber XP', () => {
     const f = leererFortschritt();
-    const e = wiederholungAbschliessen(f, [{ schluessel: 'a', korrekt: true }, { schluessel: 'b', korrekt: false }], '2026-05-01', 'training');
-    expect(f.leitner.a).toBeUndefined();
-    expect(f.leitner.b.box).toBe(1);
+    f.leitner.k = { box: 2, faellig: '2026-05-01' };
+    const e = wiederholungAbschliessen(f, [geraten('k')], '2026-05-01', 'leitner');
+    expect(f.leitner.k.box).toBe(1);
     expect(e.xp).toBe(1 + 3);
-    expect(f.streak.aktuell).toBe(1);
+  });
+});
+
+describe('Auswahl einer Wiederholungssitzung', () => {
+  it('nimmt zuerst niedrige Boxen, höchstens max Übungen', () => {
+    const f = leererFortschritt();
+    for (let i = 0; i < 10; i++) f.leitner[`l${i}#0`] = { box: 3, faellig: '2026-05-01' };
+    for (let i = 0; i < 5; i++) f.leitner[`m${i}#0`] = { box: 1, faellig: '2026-05-01' };
+    const auswahl = sitzungsAuswahl(f, faelligeKarten(f, '2026-05-01'), 12);
+    expect(auswahl).toHaveLength(12);
+    expect(auswahl.slice(0, 5).every((s) => s.startsWith('m'))).toBe(true);
+  });
+
+  it('stellt Übungen derselben Lektion nicht direkt hintereinander, wenn es sich vermeiden lässt', () => {
+    expect(verschraenken(['a#1', 'a#2', 'a#3', 'b#1', 'b#2', 'c#1'])).toEqual(['a#1', 'b#1', 'a#2', 'b#2', 'a#3', 'c#1']);
+    expect(verschraenken(['a#1', 'a#2'])).toEqual(['a#1', 'a#2']);
+    const f = leererFortschritt();
+    for (const l of ['a', 'b', 'c']) for (let i = 0; i < 4; i++) f.leitner[`${l}#${i}`] = { box: 1, faellig: '2026-05-01' };
+    const auswahl = sitzungsAuswahl(f, faelligeKarten(f, '2026-05-01'), 12, () => 0);
+    for (let i = 1; i < auswahl.length; i++) expect(lektionVonSchluessel(auswahl[i])).not.toBe(lektionVonSchluessel(auswahl[i - 1]));
   });
 });
 
@@ -103,7 +214,7 @@ describe('Abzeichen', () => {
     const k = { fertigePhasen: new Set<number>(), lektionenGesamt: 3 };
     const vorher = erreichteAbzeichen(f, k);
     expect(vorher.size).toBe(0);
-    lektionAbschliessen(f, 'p1-m1-l1', [{ schluessel: 'a', korrekt: true }], '2026-05-01');
+    lektionAbschliessen(f, 'p1-m1-l1', [r('a')], '2026-05-01');
     const nachher = erreichteAbzeichen(f, { ...k, fertigePhasen: new Set([1]) });
     expect(neueAbzeichen(vorher, nachher).map((a) => a.id)).toEqual(['erste', 'perfekt1', 'phase1']);
     expect(f.perfekt).toBe(1);
@@ -116,23 +227,26 @@ describe('Abzeichen', () => {
 });
 
 describe('Export und Import', () => {
+  const kontext: MigrationsKontext = { heute: '2026-05-02', lernpfad: [{ lektionId: 'p1-m1-l1', schluessel: ['p1-m1-l1#2', 'p1-m1-l1#9'] }] };
+
   it('überträgt den Fortschritt verlustfrei', () => {
     const f = leererFortschritt();
-    lektionAbschliessen(f, 'p1-m1-l1', [{ schluessel: 'p1-m1-l1#2', korrekt: false }], '2026-05-01');
+    lektionAbschliessen(f, 'p1-m1-l1', [falsch('p1-m1-l1#2'), r('p1-m1-l1#3')], '2026-05-01');
+    f.leitner['p1-m1-l1#4'] = { box: KONTROLL_BOX, faellig: '2026-08-01', gemeistert: true };
     f.einstellungen.thema = 'dunkel';
-    expect(importText(exportText(f))).toEqual(f);
+    expect(importText(exportText(f), kontext)).toEqual(f);
   });
 
   it('weist fremde oder kaputte Dateien ab', () => {
-    expect(() => importText('{kein json')).toThrow(/JSON/);
-    expect(() => importText(JSON.stringify({ app: 'andere-app', fortschritt: {} }))).toThrow(/Engineering Academy/);
-    expect(() => importText(JSON.stringify({ version: 99 }))).toThrow();
+    expect(() => importText('{kein json', kontext)).toThrow(/JSON/);
+    expect(() => importText(JSON.stringify({ app: 'andere-app', fortschritt: {} }), kontext)).toThrow(/Engineering Academy/);
+    expect(() => importText(JSON.stringify({ version: 99 }), kontext)).toThrow();
   });
 
   it('bereinigt ungültige Felder', () => {
-    const f = normalisieren({ version: 1, xp: -5, leitner: { a: { box: 9, faellig: '2026-01-01' }, b: { box: 1, faellig: 'gestern' } } });
+    const f = normalisieren({ version: 1, xp: -5, leitner: { a: { box: 9, faellig: '2026-01-01', gemeistert: 'ja' }, b: { box: 1, faellig: 'gestern' } } });
     expect(f.xp).toBe(0);
-    expect(f.leitner).toEqual({ a: { box: 5, faellig: '2026-01-01' } });
+    expect(f.leitner).toEqual({ a: { box: KONTROLL_BOX, faellig: '2026-01-01' } });
   });
 
   it('übernimmt Fortschritt aus Version 1 mit der alten Phasen-Nummerierung', () => {
@@ -142,9 +256,80 @@ describe('Export und Import', () => {
       lektionen: { 'p1-m1-l1': l, 'p3-m2-l1': l, 'p8-m1-l2': l },
       leitner: { 'p5-m3-l1#2': { box: 2, faellig: '2026-10-18' } },
     });
-    expect(f.version).toBe(2);
+    expect(f.version).toBe(3);
     expect(Object.keys(f.lektionen).sort()).toEqual(['p1-m1-l1', 'p13-m1-l2', 'p4-m2-l1']);
     expect(Object.keys(f.leitner)).toEqual(['p8-m3-l1#2']);
     expect(Object.keys(normalisieren({ version: 2, lektionen: { 'p3-m2-l1': l } }).lektionen)).toEqual(['p3-m2-l1']);
+  });
+
+  it('migriert Version 2: Übungen abgeschlossener Lektionen ohne Karte kommen in Box 2, verteilt ab morgen', () => {
+    const l = { abgeschlossenAm: '2026-10-16', besteGenauigkeit: 1, durchgaenge: 1 };
+    const kontext: MigrationsKontext = {
+      heute: '2026-12-11',
+      lernpfad: [
+        { lektionId: 'a', schluessel: Array.from({ length: 10 }, (_, i) => `a#${i}`) },
+        { lektionId: 'nicht-fertig', schluessel: ['nicht-fertig#0'] },
+        { lektionId: 'b', schluessel: Array.from({ length: 10 }, (_, i) => `b#${i}`) },
+        { lektionId: 'c', schluessel: Array.from({ length: 12 }, (_, i) => `c#${i}`) },
+      ],
+    };
+    const export2 = JSON.stringify({
+      app: 'engineering-academy',
+      exportiertAm: '2026-11-01T10:00:00.000Z',
+      fortschritt: {
+        version: 2, xp: 120, gemeistert: 3,
+        lektionen: { a: l, b: l, c: l },
+        leitner: { 'a#3': { box: 4, faellig: '2026-12-20' }, 'b#0': { box: 1, faellig: '2026-11-02' } },
+      },
+    });
+    const f = importText(export2, kontext);
+    expect(f.version).toBe(3);
+    expect(f.gemeistert).toBe(3);
+    // Bestehende Karten behalten Box und Datum
+    expect(f.leitner['a#3']).toEqual({ box: 4, faellig: '2026-12-20' });
+    expect(f.leitner['b#0']).toEqual({ box: 1, faellig: '2026-11-02' });
+    expect(f.leitner['nicht-fertig#0']).toBeUndefined();
+    // 30 neue Karten, alle in Box 2, höchstens 15 pro Tag ab morgen, in der Reihenfolge des Lernpfads
+    const neu = Object.entries(f.leitner).filter(([k]) => k !== 'a#3' && k !== 'b#0');
+    expect(neu).toHaveLength(30);
+    expect(neu.every(([, k]) => k.box === 2)).toBe(true);
+    const proTag = new Map<string, number>();
+    for (const [, k] of neu) proTag.set(k.faellig, (proTag.get(k.faellig) ?? 0) + 1);
+    expect([...proTag.entries()].sort()).toEqual([['2026-12-12', 15], ['2026-12-13', 15]]);
+    expect(f.leitner['a#0'].faellig).toBe('2026-12-12');
+    expect(f.leitner['c#11'].faellig).toBe('2026-12-13');
+    expect(faelligeKarten(f, '2026-12-11')).toEqual(['b#0']);
+  });
+
+  it('migriert Version 1 (alte Phasen-Nummern) ebenso und lässt Version 3 unverändert', () => {
+    const l = { abgeschlossenAm: '2026-10-16', besteGenauigkeit: 1, durchgaenge: 1 };
+    const kontext: MigrationsKontext = { heute: '2026-12-11', lernpfad: [{ lektionId: 'p4-m1-l1', schluessel: ['p4-m1-l1#0', 'p4-m1-l1#1'] }] };
+    const f1 = normalisieren({ version: 1, lektionen: { 'p3-m1-l1': l }, leitner: { 'p3-m1-l1#1': { box: 3, faellig: '2026-12-15' } } }, kontext);
+    expect(f1.leitner).toEqual({ 'p4-m1-l1#0': { box: 2, faellig: '2026-12-12' }, 'p4-m1-l1#1': { box: 3, faellig: '2026-12-15' } });
+    const f3 = normalisieren({ version: 3, lektionen: { 'p4-m1-l1': l }, leitner: {} }, kontext);
+    expect(f3.leitner).toEqual({});
+  });
+});
+
+describe('Laden aus dem Speicher', () => {
+  it('migriert einen gespeicherten Fortschritt der Version 2 und schreibt ihn sofort zurück', async () => {
+    const daten = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => daten.get(k) ?? null,
+      setItem: (k: string, v: string) => void daten.set(k, v),
+      removeItem: (k: string) => void daten.delete(k),
+    });
+    try {
+      const { laden } = await import('../src/progress/speicher');
+      const schluessel = 'engineering-academy:fortschritt:v1';
+      const l = { abgeschlossenAm: '2026-10-16', besteGenauigkeit: 1, durchgaenge: 1 };
+      daten.set(schluessel, JSON.stringify({ version: 2, xp: 50, lektionen: { a: l }, leitner: { 'a#1': { box: 3, faellig: '2026-12-20' } } }));
+      const f = laden({ heute: '2026-12-11', lernpfad: [{ lektionId: 'a', schluessel: ['a#0', 'a#1'] }] });
+      expect(f.xp).toBe(50);
+      expect(f.leitner).toEqual({ 'a#0': { box: 2, faellig: '2026-12-12' }, 'a#1': { box: 3, faellig: '2026-12-20' } });
+      expect(JSON.parse(daten.get(schluessel)!)).toEqual(f);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

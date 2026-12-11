@@ -1,4 +1,5 @@
 // Struktur des gespeicherten Fortschritts und Normalisierung (auch für den Import).
+import { abgeschlosseneEinplanen, KONTROLL_BOX, type LernpfadLektion } from './leitner';
 
 export interface LektionsFortschritt {
   abgeschlossenAm: string;
@@ -7,8 +8,10 @@ export interface LektionsFortschritt {
 }
 
 export interface LeitnerKarte {
-  box: number; // 1..5
+  box: number; // 1..5 Lern-Boxen, 6 = gemeistert (Kontrolle nach 90 Tagen)
   faellig: string; // YYYY-MM-DD
+  /** Wurde schon einmal gemeistert (zählt in `Fortschritt.gemeistert` nur einmal). */
+  gemeistert?: true;
 }
 
 export interface Streak {
@@ -27,8 +30,10 @@ export interface Einstellungen {
 
 export const TAGESZIELE = [10, 20, 35, 50];
 
+export const VERSION = 3;
+
 export interface Fortschritt {
-  version: 2;
+  version: 3;
   xp: number;
   lektionen: Record<string, LektionsFortschritt>;
   streak: Streak;
@@ -41,7 +46,7 @@ export interface Fortschritt {
 
 export function leererFortschritt(): Fortschritt {
   return {
-    version: 2,
+    version: 3,
     xp: 0,
     lektionen: {},
     streak: { aktuell: 0, laengste: 0, letzterTag: null },
@@ -72,9 +77,22 @@ export function idAusVersion1(id: string): string {
   return id.replace(/^p(\d+)-/, (treffer, phase: string) => (PHASEN_V1[phase] ? `p${PHASEN_V1[phase]}-` : treffer));
 }
 
-/** Nimmt beliebige Daten entgegen und liefert einen gültigen Fortschritt (oder wirft). */
-export function normalisieren(roh: unknown): Fortschritt {
-  if (!istObjekt(roh) || (roh.version !== 1 && roh.version !== 2)) throw new Error('Unbekanntes Fortschrittsformat.');
+/** Was die Migration von Version 1 und 2 braucht: den Lernpfad und den heutigen Tag. */
+export interface MigrationsKontext {
+  lernpfad: LernpfadLektion[];
+  heute: string;
+}
+
+/**
+ * Nimmt beliebige Daten entgegen und liefert einen gültigen Fortschritt (oder wirft).
+ * Mit `kontext` werden Daten aus Version 1 und 2 migriert: Bis Version 2 kamen nur falsch
+ * beantwortete Übungen in die Boxen; jetzt bekommen alle Übungen abgeschlossener Lektionen
+ * eine Karte (ADR 0010).
+ */
+export function normalisieren(roh: unknown, kontext?: MigrationsKontext): Fortschritt {
+  if (!istObjekt(roh) || (roh.version !== 1 && roh.version !== 2 && roh.version !== 3)) {
+    throw new Error('Unbekanntes Fortschrittsformat.');
+  }
   const id = roh.version === 1 ? idAusVersion1 : (x: string) => x;
   const f = leererFortschritt();
   f.xp = Math.round(zahl(roh.xp, 0));
@@ -102,7 +120,11 @@ export function normalisieren(roh: unknown): Fortschritt {
   if (istObjekt(roh.leitner)) {
     for (const [k, karte] of Object.entries(roh.leitner)) {
       if (!istObjekt(karte) || typeof karte.faellig !== 'string' || !TAG.test(karte.faellig)) continue;
-      f.leitner[id(k)] = { box: Math.round(zahl(karte.box, 1, 1, 5)), faellig: karte.faellig };
+      f.leitner[id(k)] = {
+        box: Math.round(zahl(karte.box, 1, 1, KONTROLL_BOX)),
+        faellig: karte.faellig,
+        ...(karte.gemeistert === true ? { gemeistert: true as const } : {}),
+      };
     }
   }
   if (istObjekt(roh.aktivitaet)) {
@@ -116,5 +138,6 @@ export function normalisieren(roh: unknown): Fortschritt {
     f.einstellungen.erkunden = e.erkunden === true;
     if (typeof e.tagesziel === 'number' && TAGESZIELE.includes(e.tagesziel)) f.einstellungen.tagesziel = e.tagesziel;
   }
+  if (roh.version !== VERSION && kontext) abgeschlosseneEinplanen(f, kontext.lernpfad, kontext.heute);
   return f;
 }

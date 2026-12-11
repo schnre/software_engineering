@@ -7,7 +7,7 @@ import { lueckentext } from './lueckentext';
 import { multipleChoice } from './multipleChoice';
 import { reihenfolge } from './reihenfolge';
 import { terminalDeuten } from './terminalDeuten';
-import type { Renderer, UebungsInstanz } from './typen';
+import type { Renderer, UebungsInstanz, UebungsOptionen } from './typen';
 import { zuordnen } from './zuordnen';
 
 type Registry = { [T in SchrittTyp]: Renderer<Extract<Schritt, { typ: T }>> };
@@ -34,9 +34,9 @@ export const TYP_NAMEN: Record<SchrittTyp, string> = {
   'terminal-deuten': 'Terminal deuten',
 };
 
-export function uebungErzeugen(schritt: Schritt, aenderung: () => void): UebungsInstanz {
+export function uebungErzeugen(schritt: Schritt, aenderung: () => void, optionen?: UebungsOptionen): UebungsInstanz {
   const renderer = registry[schritt.typ] as Renderer<Schritt>;
-  return renderer(schritt, aenderung);
+  return renderer(schritt, aenderung, optionen);
 }
 
-export type { Pruefung, UebungsInstanz } from './typen';
+export type { Pruefung, UebungsInstanz, UebungsOptionen } from './typen';

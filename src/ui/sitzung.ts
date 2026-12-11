@@ -11,6 +11,8 @@ export interface SitzungsElement {
   schritt: Schritt;
   schluessel: string;
   herkunft?: string; // z. B. Lektionstitel in der Wiederholung
+  /** Schwierigere Darstellung (Wiederholung ab Box 3): Lückentext ohne Bausteine. */
+  schwer?: boolean;
 }
 
 export interface SitzungsOptionen {
@@ -35,6 +37,9 @@ export function sitzungAnsicht(opt: SitzungsOptionen): HTMLElement {
   let instanz: UebungsInstanz | null = null;
   let geprueft = false;
   let serie = 0;
+  /** Selbsteinschätzung je Schritt-Index, nur für richtige erste Versuche. */
+  const sicherheit = new Map<number, boolean>();
+  let sicherheitsWahl: ((sicher: boolean) => void) | null = null;
 
   const balken = h('span', {});
   const fortschritt = h('div', { class: 'balken sitzung-balken', role: 'progressbar', 'aria-label': 'Fortschritt', 'aria-valuemin': 0, 'aria-valuemax': 100 }, balken);
@@ -101,18 +106,22 @@ export function sitzungAnsicht(opt: SitzungsOptionen): HTMLElement {
       const antworten: Antwort[] = [...sitzung.ersterVersuch.entries()].map(([i, korrekt]) => ({
         schluessel: opt.elemente[i].schluessel,
         korrekt,
+        sicher: korrekt && (sicherheit.get(i) ?? true),
       }));
       opt.abschluss(antworten, buehne);
       buehne.focus();
       return;
     }
-    instanz = uebungErzeugen(element.schritt, knopfAktualisieren);
+    sicherheitsWahl = null;
+    instanz = uebungErzeugen(element.schritt, knopfAktualisieren, { ohneBausteine: element.schwer });
     const typ = element.schritt.typ;
     buehne.append(
       h('div', { class: 'schritt-typ' },
         typ === 'erklaerung' ? icon('lampe') : icon('ziel'),
         TYP_NAMEN[typ],
         sitzung.istWiederholung ? h('span', { class: 'etikett etikett-warnung' }, icon('wiederholen'), 'Nochmals') : null,
+        element.schwer && typ === 'lueckentext' && 'auswahl' in element.schritt && element.schritt.auswahl?.length
+          ? h('span', { class: 'etikett' }, icon('blitz'), 'Ohne Bausteine') : null,
         element.herkunft ? h('span', { class: 'etikett' }, element.herkunft) : null),
       instanz.element,
     );
@@ -134,6 +143,8 @@ export function sitzungAnsicht(opt: SitzungsOptionen): HTMLElement {
   function pruefen() {
     if (!instanz || !sitzung.aktuell) return;
     const schritt = sitzung.aktuell.schritt;
+    const index = sitzung.aktuellerIndex!;
+    const ersterVersuch = !sitzung.istWiederholung;
     const ergebnis = instanz.pruefen();
     const wirdWiederholt = !ergebnis.korrekt && !sitzung.istWiederholung && opt.maxWiederholungen > 0;
     sitzung.beantworten(ergebnis.korrekt);
@@ -154,6 +165,7 @@ export function sitzungAnsicht(opt: SitzungsOptionen): HTMLElement {
       h('h2', { class: 'feedback-titel', tabindex: -1 },
         h('span', { class: 'feedback-icon', 'aria-hidden': 'true' }, icon(ergebnis.korrekt ? 'haken' : 'kreuz')),
         ergebnis.korrekt ? zufall(LOB) : zufall(TROST)),
+      ergebnis.korrekt && ersterVersuch ? selbsteinschaetzung(index) : null,
       ergebnis.loesung ? h('div', { class: 'feedback-loesung' }, h('strong', {}, 'Richtig wäre: '), h('div', { html: ergebnis.loesung })) : null,
       erklaerung ? h('div', { class: 'feedback-text', html: md(erklaerung) }) : null,
       ergebnis.details?.length ? h('details', { class: 'feedback-details', open: !ergebnis.korrekt },
@@ -165,6 +177,31 @@ export function sitzungAnsicht(opt: SitzungsOptionen): HTMLElement {
     feedback.scrollTop = 0;
     knopfAktualisieren();
     (feedback.querySelector('.feedback-titel') as HTMLElement).focus({ preventScroll: true });
+  }
+
+  /** „Sicher gewusst“ oder „Eher geraten“ nach einer richtigen Antwort. Plant die Wiederholung, ändert die XP nicht. */
+  function selbsteinschaetzung(index: number): HTMLElement {
+    sicherheit.set(index, true);
+    const knopf = (sicher: boolean, text: string, taste: string) => h('button', {
+      type: 'button',
+      class: 'knopf knopf-klein sicherheit-knopf',
+      'aria-pressed': String(sicher),
+      'aria-keyshortcuts': taste,
+      'data-sicher': String(sicher),
+      onClick: () => { waehlen(sicher); hauptKnopf.focus(); },
+    }, text, h('kbd', { 'aria-hidden': 'true' }, taste));
+    const sicherKnopf = knopf(true, 'Sicher gewusst', 'S');
+    const geratenKnopf = knopf(false, 'Eher geraten', 'G');
+    function waehlen(sicher: boolean) {
+      sicherheit.set(index, sicher);
+      sicherKnopf.setAttribute('aria-pressed', String(sicher));
+      geratenKnopf.setAttribute('aria-pressed', String(!sicher));
+    }
+    sicherheitsWahl = waehlen;
+    return h('div', { class: 'sicherheit', role: 'group', 'aria-labelledby': 'sicherheit-frage' },
+      h('span', { class: 'sicherheit-frage', id: 'sicherheit-frage' }, 'Wie sicher warst du?'),
+      h('div', { class: 'sicherheit-knoepfe' }, sicherKnopf, geratenKnopf),
+      h('p', { class: 'sicherheit-hinweis' }, 'Geratenes kommt früher wieder dran.'));
   }
 
   function hauptAktion() {
@@ -193,6 +230,11 @@ export function sitzungAnsicht(opt: SitzungsOptionen): HTMLElement {
       if (ziel instanceof HTMLAnchorElement || ziel.tagName === 'SUMMARY') return;
       e.preventDefault();
       hauptAktion();
+      return;
+    }
+    if (!inEingabe && geprueft && sicherheitsWahl && (e.key === 's' || e.key === 'S' || e.key === 'g' || e.key === 'G')) {
+      sicherheitsWahl(e.key.toLowerCase() === 's');
+      e.preventDefault();
       return;
     }
     if (!inEingabe && !geprueft && instanz.taste?.(e.key)) e.preventDefault();

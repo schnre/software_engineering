@@ -4,6 +4,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { lernpfad } from '../src/engine/content';
 import { korrekteIndizes } from '../src/exercises/auswahl';
+import { heute, plusTage } from '../src/progress/datum';
 import type { Schritt } from '../src/types';
 import { inline } from '../src/ui/markdown';
 
@@ -77,8 +78,10 @@ describe('App', () => {
     $<HTMLButtonElement>('.lektion-start .knopf-primaer')!.click();
 
     // Schritte in Sitzungsreihenfolge: Die erste Übung wird absichtlich falsch beantwortet
-    // und muss am Ende erneut erscheinen.
-    const ersteUebung = lektion.schritte.findIndex((s) => s.typ !== 'erklaerung');
+    // und muss am Ende erneut erscheinen. Die zweite ist richtig, aber „eher geraten“.
+    const uebungen = [...lektion.schritte.keys()].filter((i) => lektion.schritte[i].typ !== 'erklaerung');
+    const [ersteUebung, zweiteUebung] = uebungen;
+    expect(uebungen.length).toBeGreaterThanOrEqual(3);
     const reihenfolge = [...lektion.schritte.keys(), ersteUebung];
     reihenfolge.forEach((i, n) => {
       const s = lektion.schritte[i];
@@ -89,6 +92,14 @@ describe('App', () => {
         expect(hauptKnopf().disabled).toBe(false);
         hauptKnopf().click();
         expect($('.feedback')!.classList.contains(falsch ? 'feedback-falsch' : 'feedback-richtig')).toBe(true);
+        // Selbsteinschätzung nur nach einer richtigen Antwort im ersten Versuch, „Sicher gewusst“ ist vorausgewählt.
+        const sicherheit = $('.feedback .sicherheit');
+        expect(sicherheit !== null).toBe(!falsch && n < lektion.schritte.length);
+        if (sicherheit) expect($('.sicherheit-knopf[aria-pressed="true"]')!.textContent).toContain('Sicher gewusst');
+        if (i === zweiteUebung && n < lektion.schritte.length) {
+          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', bubbles: true }));
+          expect($('.sicherheit-knopf[aria-pressed="true"]')!.textContent).toContain('Eher geraten');
+        }
       }
       expect(hauptKnopf().textContent).toBe('Weiter');
       hauptKnopf().click();
@@ -99,11 +110,17 @@ describe('App', () => {
     while (!$('.ergebnis')) $<HTMLButtonElement>('.abschluss .knopf-primaer')!.click();
     expect($('.ergebnis h1')!.textContent).toBe('Lektion abgeschlossen!');
     expect($('.ergebnis')!.textContent).toContain('+10');
+    expect($('.ergebnis-einplanung')!.textContent).toBe(`${uebungen.length} Übungen eingeplant, davon 2 bis morgen wieder fällig.`);
 
     const gespeichert = JSON.parse(localStorage.getItem('engineering-academy:fortschritt:v1')!);
     expect(gespeichert.xp).toBe(10);
     expect(gespeichert.lektionen[lektion.id].durchgaenge).toBe(1);
-    expect(Object.keys(gespeichert.leitner)).toEqual([`${lektion.id}#${ersteUebung}`]);
+    // Jede Übung ist eingeplant: falsch → Box 1 heute, geraten → Box 1 morgen, sicher → Box 2 in 3 Tagen.
+    const tag = heute();
+    expect(Object.keys(gespeichert.leitner).sort()).toEqual(uebungen.map((i) => `${lektion.id}#${i}`).sort());
+    expect(gespeichert.leitner[`${lektion.id}#${ersteUebung}`]).toEqual({ box: 1, faellig: tag });
+    expect(gespeichert.leitner[`${lektion.id}#${zweiteUebung}`]).toEqual({ box: 1, faellig: plusTage(tag, 1) });
+    for (const i of uebungen.slice(2)) expect(gespeichert.leitner[`${lektion.id}#${i}`]).toEqual({ box: 2, faellig: plusTage(tag, 3) });
     expect(gespeichert.streak.aktuell).toBe(1);
   });
 
@@ -129,6 +146,39 @@ describe('App', () => {
     expect($('.ergebnis h1')!.textContent).toBe('Wiederholung abgeschlossen!');
     const gespeichert = JSON.parse(localStorage.getItem('engineering-academy:fortschritt:v1')!);
     expect(gespeichert.leitner[`${lektion.id}#${ersteUebung}`].box).toBe(2);
+  });
+
+  it('fragt Lückentexte ab Box 3 ohne Bausteine ab', async () => {
+    const { aendern } = await import('../src/ui/app');
+    const ref = lernpfad.flatMap(({ lektion }) => lektion.schritte.map((schritt, i) => ({ lektion, schritt, i })))
+      .find((x) => x.schritt.typ === 'lueckentext' && !!x.schritt.auswahl?.length)!;
+    const s = ref.schritt as Extract<Schritt, { typ: 'lueckentext' }>;
+    const schluessel = `${ref.lektion.id}#${s.id ?? ref.i}`;
+    aendern((f) => { f.leitner[schluessel] = { box: 3, faellig: heute() }; });
+
+    location.hash = '#/wiederholen?lt';
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    await warten();
+    expect($('.ansicht .knopf-primaer')!.textContent).toContain('1 fällige Übung wiederholen');
+    $<HTMLButtonElement>('.ansicht .knopf-primaer')!.click();
+
+    const uebung = $('.sitzung-buehne .lueckentext-uebung')!;
+    expect(uebung.querySelector('.wortbank')).toBeNull();
+    expect($('.sitzung-buehne .schritt-typ')!.textContent).toContain('Ohne Bausteine');
+    const felder = [...uebung.querySelectorAll<HTMLInputElement>('input.luecke-eingabe')];
+    expect(felder).toHaveLength(s.luecken.length);
+    expect(felder[0].getAttribute('autocapitalize')).toBe('off');
+    expect(felder[0].getAttribute('spellcheck')).toBe('false');
+    felder.forEach((feld, i) => {
+      feld.value = s.luecken[i].loesungen[0];
+      feld.dispatchEvent(new Event('input'));
+    });
+    hauptKnopf().click();
+    expect($('.feedback')!.classList.contains('feedback-richtig')).toBe(true);
+    hauptKnopf().click();
+    expect($('.ergebnis h1')!.textContent).toBe('Wiederholung abgeschlossen!');
+    const gespeichert = JSON.parse(localStorage.getItem('engineering-academy:fortschritt:v1')!);
+    expect(gespeichert.leitner[schluessel].box).toBe(4);
   });
 
   it('rendert Glossar und Profil', async () => {

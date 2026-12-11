@@ -1,5 +1,6 @@
 // Fachliche Aktionen, die den Fortschritt verändern. Rein und testbar: der Aufrufer speichert.
-import { alsFalschMerken, wiederholungVerbuchen } from './leitner';
+import { plusTage } from './datum';
+import { bewertung, einplanen, INTERVALLE, wiederholungVerbuchen } from './leitner';
 import { streakAktualisieren } from './streak';
 import { levelFuer, xpFuerLektion, XP_PRO_RICHTIGER_WIEDERHOLUNG, XP_WIEDERHOLUNG_ABGESCHLOSSEN } from './xp';
 import type { Fortschritt } from './zustand';
@@ -7,6 +8,14 @@ import type { Fortschritt } from './zustand';
 export interface Antwort {
   schluessel: string;
   korrekt: boolean;
+  /** Selbsteinschätzung nach einer richtigen Antwort: sicher gewusst (true) oder eher geraten (false). Bei falschen Antworten false. */
+  sicher: boolean;
+}
+
+/** Wie viele Übungen nach einer Sitzung in den Boxen eingeplant sind und wie viele davon bis morgen fällig werden. */
+export interface Einplanung {
+  uebungen: number;
+  morgen: number;
 }
 
 export interface Ergebnis {
@@ -17,6 +26,7 @@ export interface Ergebnis {
   ersterAbschluss: boolean;
   fehlerfrei: boolean;
   gemeistert: number;
+  einplanung?: Einplanung;
 }
 
 function xpGutschreiben(f: Fortschritt, xp: number, tag: string): string | undefined {
@@ -25,6 +35,17 @@ function xpGutschreiben(f: Fortschritt, xp: number, tag: string): string | undef
   f.aktivitaet[tag] = (f.aktivitaet[tag] ?? 0) + xp;
   const nachher = levelFuer(f.xp);
   return nachher.index > vorher ? nachher.level.name : undefined;
+}
+
+/** Alle Antworten einer Lektion, eines Trainings oder eines Modul-Checks in die Boxen einplanen. */
+export function antwortenEinplanen(f: Fortschritt, antworten: Antwort[], tag: string): Einplanung {
+  const morgen = plusTage(tag, INTERVALLE[1]);
+  let bisMorgen = 0;
+  for (const a of antworten) {
+    einplanen(f, a.schluessel, bewertung(a.korrekt, a.sicher), tag);
+    if (f.leitner[a.schluessel].faellig <= morgen) bisMorgen++;
+  }
+  return { uebungen: antworten.length, morgen: bisMorgen };
 }
 
 function anteilRichtig(antworten: Antwort[]): number {
@@ -37,7 +58,7 @@ export function lektionAbschliessen(f: Fortschritt, lektionId: string, antworten
   const bisher = f.lektionen[lektionId];
   const ersterAbschluss = !bisher;
 
-  for (const a of antworten) if (!a.korrekt) alsFalschMerken(f, a.schluessel, tag);
+  const einplanung = antwortenEinplanen(f, antworten, tag);
   if (fehlerfrei) f.perfekt++;
 
   f.lektionen[lektionId] = {
@@ -49,7 +70,7 @@ export function lektionAbschliessen(f: Fortschritt, lektionId: string, antworten
   const xp = xpFuerLektion(ersterAbschluss, fehlerfrei);
   const levelAufstieg = xpGutschreiben(f, xp, tag);
   f.streak = streakAktualisieren(f.streak, tag);
-  return { xp, genauigkeit, streak: f.streak.aktuell, levelAufstieg, ersterAbschluss, fehlerfrei, gemeistert: 0 };
+  return { xp, genauigkeit, streak: f.streak.aktuell, levelAufstieg, ersterAbschluss, fehlerfrei, gemeistert: 0, einplanung };
 }
 
 export function wiederholungAbschliessen(
@@ -59,12 +80,13 @@ export function wiederholungAbschliessen(
   modus: 'leitner' | 'training',
 ): Ergebnis {
   let gemeistert = 0;
-  for (const a of antworten) {
-    if (modus === 'leitner') {
-      if (wiederholungVerbuchen(f, a.schluessel, a.korrekt, tag) === 'gemeistert') gemeistert++;
-    } else if (!a.korrekt) {
-      alsFalschMerken(f, a.schluessel, tag);
+  let einplanung: Einplanung | undefined;
+  if (modus === 'leitner') {
+    for (const a of antworten) {
+      if (wiederholungVerbuchen(f, a.schluessel, bewertung(a.korrekt, a.sicher), tag) === 'gemeistert') gemeistert++;
     }
+  } else {
+    einplanung = antwortenEinplanen(f, antworten, tag);
   }
   const richtige = antworten.filter((a) => a.korrekt).length;
   const xp = antworten.length ? richtige * XP_PRO_RICHTIGER_WIEDERHOLUNG + XP_WIEDERHOLUNG_ABGESCHLOSSEN : 0;
@@ -78,5 +100,6 @@ export function wiederholungAbschliessen(
     ersterAbschluss: false,
     fehlerfrei: richtige === antworten.length,
     gemeistert,
+    einplanung,
   };
 }

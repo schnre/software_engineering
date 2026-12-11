@@ -13,6 +13,7 @@ Hier sind die wichtigen Architektur-Entscheidungen der Engineering Academy festg
 | [0007](0007-eigener-syntax-highlighter.md) | Eigener Syntax-Highlighter | Angenommen |
 | [0008](0008-embedded-architektur-und-neues-design.md) | Embedded, Systemarchitektur, Sicherheit und neues Design | Angenommen |
 | [0009](0009-theorie-und-spickzettel.md) | Theorieteil pro Lektion und Spickzettel | Angenommen |
+| [0010](0010-wiederholung-aller-uebungen.md) | Verteiltes Wiederholen aller Übungen mit Selbsteinschätzung | Angenommen |
 
 ## Neue ADR anlegen
 
