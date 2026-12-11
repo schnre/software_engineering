@@ -165,6 +165,20 @@
         }
       ],
       "erklaerung": "Eine gute Gewohnheit: Übergang und Aktionen trennen. Die Funktion `naechster` berechnet nur den neuen Zustand. Eine zweite Stelle führt die Aktionen aus, z. B. Relais schalten oder Meldungen senden. So bleibt die Logik testbar."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "default-gefaehrlich",
+      "frage": "Warum ist `default` im `switch` einer Zustandsmaschine gefährlich?",
+      "kernpunkte": [
+        "Ohne `default` warnt der Compiler (`-Wswitch`), wenn ein Zustand fehlt",
+        "Ein `default` schaltet diese Warnung ab",
+        "Ein später ergänzter Zustand landet unbemerkt im `default`-Zweig",
+        "Der Fehler zeigt sich erst zur Laufzeit statt beim Kompilieren"
+      ],
+      "musterantwort": "Fehlt im `switch` über ein `enum class` ein Zustand, warnt der Compiler dank `-Wswitch` (Teil von `-Wall`), aber nur, wenn es kein `default` gibt. Mit `default` gilt jeder Wert als behandelt. Kommt später ein Zustand wie `Wartung` dazu, landet er still im `default`-Zweig und macht dort meist das Falsche. Der Fehler fällt dann erst zur Laufzeit auf statt beim Kompilieren.",
+      "erklaerung": "Ungültige Werte, etwa aus einem `static_cast` von einer Zahl, fängt man **nach** dem `switch` ab, nicht mit `default`. GCC und Clang kennen ausserdem `-Wswitch-enum`: Diese Warnung meldet fehlende Enum-Werte auch dann, wenn es ein `default` gibt.",
+      "hinweis": "Wann meldet der Compiler einen fehlenden Zustand im `switch`, und wann schweigt er?"
     }
   ],
   "praxis": "Wenn du in Code viele `bool`-Flags siehst, die zusammen einen Ablauf steuern, oder verschachtelte `if`-Abfragen wie `if (gestartet && !fehler && bereit)`, steckt dahinter fast immer eine unentdeckte Zustandsmaschine. Sie ausdrücklich zu machen, mit Diagramm, Enum und Tests, ist eine der wirkungsvollsten Aufräumarbeiten in Embedded-Software.",

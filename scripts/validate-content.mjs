@@ -85,6 +85,15 @@ function pruefeSchritt(datei, s, i) {
       }
     }
   }
+  if (s.typ === 'erklaeren') {
+    // Kurz und einzeln prüfbar: Nur so kann sich der Lernende ehrlich Punkt für Punkt bewerten (ADR 0011).
+    for (const [j, k] of s.kernpunkte.entries()) {
+      const n = woerter(k);
+      if (n > 15) melde(datei, `${ort}: Kernpunkt ${j + 1} hat ${n} Wörter (höchstens 15) – in zwei Punkte teilen oder kürzen`);
+    }
+    const n = woerter(s.musterantwort);
+    if (n > 80) melde(datei, `${ort}: Musterantwort hat ${n} Wörter (höchstens 80)`);
+  }
   if (s.typ === 'zuordnen') {
     const rechts = s.paare.map((p) => p.rechts);
     const links = s.paare.map((p) => p.links);

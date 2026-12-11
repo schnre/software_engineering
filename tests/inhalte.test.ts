@@ -56,6 +56,14 @@ function richtigBeantworten(s: Schritt, el: HTMLElement) {
     case 'fehler-finden':
       klick(el.querySelector(`.zeile-knopf[data-nr="${s.fehlerZeile}"]`));
       return;
+    case 'erklaeren': {
+      const feld = el.querySelector<HTMLTextAreaElement>('.erklaeren-feld')!;
+      feld.value = s.musterantwort;
+      feld.dispatchEvent(new Event('input'));
+      klick(el.querySelector('.erklaeren-vergleichen'));
+      el.querySelectorAll<HTMLInputElement>('.kernpunkt-haken').forEach((hk) => klick(hk));
+      return;
+    }
   }
 }
 

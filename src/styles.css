@@ -587,6 +587,39 @@ pre .luecke-knopf.ist-falsch, pre .luecke-eingabe.ist-falsch { background: rgb(2
 .reihen-element > span:nth-child(2) { flex: 1; }
 .reihen-nr { width: 28px; height: 28px; border-radius: 50%; background: var(--akzent); color: var(--akzent-text); display: grid; place-items: center; font-weight: 800; font-size: 0.85rem; flex-shrink: 0; }
 
+/* ----- Erklären (Selbsterklärung) ----- */
+.erklaeren-label { display: block; font-weight: 750; font-size: 0.92rem; color: var(--text-2); margin: 4px 0 6px; }
+.erklaeren-feld { display: block; min-height: 8em; line-height: 1.5; resize: vertical; margin-bottom: 4px; overflow-wrap: anywhere; }
+.erklaeren-feld[readonly] { background: var(--flaeche-2); border-style: dashed; }
+.erklaeren-zaehler { margin: 0 0 10px; font-variant-numeric: tabular-nums; }
+.erklaeren-aktionen { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.erklaeren-aktionen .knopf { min-height: 44px; }
+.erklaeren-vergleich { display: grid; gap: 14px; margin-top: 16px; animation: einblenden 0.3s; }
+.erklaeren-ehrlich { margin: 0; padding: 12px 14px; border-radius: 14px; background: var(--akzent-weich); font-weight: 650; }
+.erklaeren-muster { padding: 14px 16px; border-radius: 16px; background: var(--phase-hell, var(--flaeche-2)); border: 1px solid color-mix(in srgb, var(--phase, var(--akzent)) 30%, transparent); }
+.erklaeren-muster-titel { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--phase-text, var(--text-2)); margin: 0 0 6px; outline: none; }
+.erklaeren-muster .text p:last-child { margin-bottom: 0; }
+.kernpunkte { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; min-width: 0; }
+.kernpunkte-legende { font-weight: 800; padding: 0; margin-bottom: 8px; }
+.kernpunkt {
+  display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 10px 14px; border-radius: 14px; cursor: pointer;
+  background: var(--flaeche); border: 2px solid var(--rand); border-bottom-width: 4px; transition: border-color 0.15s, background 0.15s;
+}
+.kernpunkt:hover { background: var(--flaeche-2); }
+.kernpunkt:has(input:checked) { border-color: var(--akzent); background: var(--akzent-weich); }
+.kernpunkt:has(input:focus-visible) { outline: 3px solid var(--akzent); outline-offset: 2px; }
+.kernpunkt:has(input:disabled) { cursor: default; }
+.kernpunkt-haken { flex-shrink: 0; width: 24px; height: 24px; margin: 0; accent-color: var(--akzent); cursor: inherit; }
+.kernpunkt-haken:focus-visible { outline: none; }
+.kernpunkte.nur-lesen .kernpunkt-haken { display: none; }
+.kernpunkte.nur-lesen .kernpunkt { cursor: default; border-bottom-width: 2px; }
+.kernpunkt-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.kernpunkt-status { flex-shrink: 0; font-size: 0.82rem; font-weight: 750; }
+.kernpunkt-status:empty { display: none; }
+.kernpunkt.ist-richtig .kernpunkt-status { color: var(--richtig-dunkel); }
+.kernpunkt.ist-falsch .kernpunkt-status { color: var(--falsch-dunkel); }
+@media (max-width: 420px) { .kernpunkt { flex-wrap: wrap; } .kernpunkt-status { flex-basis: 100%; padding-left: 36px; } }
+
 .paar-raster { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .paar-spalte { display: grid; gap: 10px; align-content: start; }
 .paar-element {

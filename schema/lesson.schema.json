@@ -118,7 +118,7 @@
     "schritt": {
       "type": "object",
       "required": ["typ"],
-      "properties": { "typ": { "enum": ["erklaerung", "multiple-choice", "lueckentext", "reihenfolge", "zuordnen", "code-lesen", "fehler-finden", "terminal-deuten"] } },
+      "properties": { "typ": { "enum": ["erklaerung", "multiple-choice", "lueckentext", "reihenfolge", "zuordnen", "code-lesen", "fehler-finden", "terminal-deuten", "erklaeren"] } },
       "allOf": [
         { "if": { "properties": { "typ": { "const": "erklaerung" } } }, "then": { "$ref": "#/definitions/erklaerung" } },
         { "if": { "properties": { "typ": { "const": "multiple-choice" } } }, "then": { "$ref": "#/definitions/multipleChoice" } },
@@ -127,7 +127,8 @@
         { "if": { "properties": { "typ": { "const": "zuordnen" } } }, "then": { "$ref": "#/definitions/zuordnen" } },
         { "if": { "properties": { "typ": { "const": "code-lesen" } } }, "then": { "$ref": "#/definitions/codeLesen" } },
         { "if": { "properties": { "typ": { "const": "fehler-finden" } } }, "then": { "$ref": "#/definitions/fehlerFinden" } },
-        { "if": { "properties": { "typ": { "const": "terminal-deuten" } } }, "then": { "$ref": "#/definitions/terminalDeuten" } }
+        { "if": { "properties": { "typ": { "const": "terminal-deuten" } } }, "then": { "$ref": "#/definitions/terminalDeuten" } },
+        { "if": { "properties": { "typ": { "const": "erklaeren" } } }, "then": { "$ref": "#/definitions/erklaeren" } }
       ]
     },
     "erklaerung": {
@@ -289,6 +290,26 @@
         "code": { "$ref": "#/definitions/code" },
         "fehlerZeile": { "type": "integer", "minimum": 1 },
         "erklaerung": { "$ref": "#/definitions/text" }
+      }
+    },
+    "erklaeren": {
+      "description": "Selbsterklärung: eigene Antwort schreiben, mit der Musterantwort vergleichen und die getroffenen Kernpunkte abhaken (ADR 0011).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["typ", "frage", "kernpunkte", "musterantwort"],
+      "properties": {
+        "typ": { "const": "erklaeren" },
+        "id": { "$ref": "#/definitions/basis/id" },
+        "hinweis": { "$ref": "#/definitions/basis/hinweis" },
+        "frage": { "description": "Frage nach dem Warum oder nach einer Entscheidung, nicht nach einer Definition.", "$ref": "#/definitions/text" },
+        "code": { "$ref": "#/definitions/code" },
+        "terminal": { "$ref": "#/definitions/terminal" },
+        "kernpunkte": {
+          "description": "2–4 konkrete, einzeln prüfbare Aussagen (je höchstens etwa 15 Wörter), die der Lernende in seiner Antwort wiedererkennt.",
+          "type": "array", "minItems": 2, "maxItems": 4, "uniqueItems": true, "items": { "$ref": "#/definitions/text" }
+        },
+        "musterantwort": { "description": "Markdown, 2–5 Sätze, höchstens etwa 80 Wörter.", "$ref": "#/definitions/text" },
+        "erklaerung": { "description": "Optionale Vertiefung nach der Selbstbewertung.", "$ref": "#/definitions/text" }
       }
     }
   }
