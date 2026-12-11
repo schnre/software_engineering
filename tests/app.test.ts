@@ -45,6 +45,17 @@ function beantworten(s: Schritt, richtig: boolean) {
     case 'fehler-finden':
       el.querySelector<HTMLElement>(`.zeile-knopf[data-nr="${s.fehlerZeile}"]`)!.click();
       break;
+    case 'erklaeren': {
+      const feld = el.querySelector<HTMLTextAreaElement>('.erklaeren-feld')!;
+      feld.value = s.musterantwort;
+      feld.dispatchEvent(new Event('input'));
+      el.querySelector<HTMLElement>('.erklaeren-vergleichen')!.click();
+      // Richtig: alle Kernpunkte abhaken. Falsch: den ersten weglassen.
+      el.querySelectorAll<HTMLInputElement>('.kernpunkt-haken').forEach((hk, i) => {
+        if (richtig || i > 0) hk.click();
+      });
+      break;
+    }
     case 'erklaerung':
       break;
   }

@@ -1,6 +1,7 @@
 // Registry: Übungstyp -> Renderer. Ein neuer Typ braucht ein Modul hier und im Schema.
 import type { Schritt, SchrittTyp } from '../types';
 import { codeLesen } from './codeLesen';
+import { erklaeren } from './erklaeren';
 import { erklaerung } from './erklaerung';
 import { fehlerFinden } from './fehlerFinden';
 import { lueckentext } from './lueckentext';
@@ -21,6 +22,7 @@ const registry: Registry = {
   'code-lesen': codeLesen,
   'fehler-finden': fehlerFinden,
   'terminal-deuten': terminalDeuten,
+  'erklaeren': erklaeren,
 };
 
 export const TYP_NAMEN: Record<SchrittTyp, string> = {
@@ -32,6 +34,7 @@ export const TYP_NAMEN: Record<SchrittTyp, string> = {
   'code-lesen': 'Code lesen',
   'fehler-finden': 'Fehler finden',
   'terminal-deuten': 'Terminal deuten',
+  'erklaeren': 'Erklären',
 };
 
 export function uebungErzeugen(schritt: Schritt, aenderung: () => void): UebungsInstanz {

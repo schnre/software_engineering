@@ -237,6 +237,20 @@
         "Für offene Erweiterung sind virtuelle Funktionen besser.",
         "Ein `std::variant` kann beliebige Typen enthalten."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "polymorphie-ohne-heap",
+      "frage": "Du sollst einen Regler für drei bekannte Sensortypen bauen, der ohne Heap auskommen muss. Welcher Sensor angeschlossen ist, steht erst beim Start in der Konfiguration. Welche Form der Polymorphie wählst du, und warum nicht die anderen?",
+      "kernpunkte": [
+        "`std::variant` mit den drei Sensortypen, aufgerufen über `std::visit`",
+        "Der Variant speichert den Sensor als Wert, ohne Heap",
+        "Ein Template legt den Typ beim Kompilieren fest, hier entscheidet die Laufzeit",
+        "`virtual` ist für offene Typmengen gedacht, die es hier nicht gibt"
+      ],
+      "musterantwort": "Ich wähle `std::variant<TempSensor, DruckSensor, FeuchteSensor>` mit `std::visit`. Die Typmenge ist fest und klein, der Variant hält den Sensor als Wert ohne Heap, und der Compiler prüft, dass jeder Typ behandelt wird. Ein Template legt den Typ schon beim Kompilieren fest, hier entscheidet aber erst die Konfiguration zur Laufzeit. `virtual` lohnt sich für offene Typmengen. Hier bringt es nur indirekte Aufrufe, und die Objekte müsste man ohne Heap selbst unterbringen.",
+      "erklaerung": "Ein Template wäre richtig, wenn jedes Gerät mit genau einem Sensortyp gebaut wird: Dann steht der Typ beim Kompilieren fest, und `Regler<DruckSensor>` ist am schnellsten. Und `virtual` braucht nicht zwingend den Heap, statisch angelegte Objekte und Referenzen gehen auch. Bei einer festen Liste von drei Typen ist es aber Aufwand ohne Nutzen.",
+      "hinweis": "Wann steht fest, welcher Sensor angeschlossen ist, und ist die Liste der Typen offen oder geschlossen?"
     }
   ],
   "praxis": "Die Wahl der Polymorphie-Form ist eine der häufigsten Design-Entscheidungen in C++-Projekten und eine typische Diskussion im Review. Ein Senior begründet sie mit den Anforderungen: Muss zur Laufzeit gewechselt werden? Gibt es Plugins? Liegt der Code in einer heissen Schleife? Wie wichtig ist Kompilierzeit? Im Zweifel ist die einfachste lesbare Variante richtig, bis eine Messung etwas anderes zeigt.",

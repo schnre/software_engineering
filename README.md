@@ -5,7 +5,7 @@ Software Engineering für C++- und Embedded-Entwickler in kurzen, spielerischen 
 **Live:** https://schnre.github.io/software_engineering/
 
 - Lektionen von 3 bis 7 Minuten, mindestens die Hälfte jeder Lektion sind Übungen
-- 8 Übungstypen, alle per Antippen, Maus oder Tastatur bedienbar
+- 9 Übungstypen, darunter „Erklären“ in eigenen Worten mit Selbstbewertung, alle per Antippen, Maus oder Tastatur bedienbar
 - XP, Tages-Streak, einstellbares Tagesziel, Level (Junior → Mid → Senior → Principal), 17 Abzeichen
 - Wiederholung nach dem Leitner-System (5 Boxen) und Mischtraining über Module hinweg
 - Kurzer Theorieteil vor den Übungen (Warum? Kernidee, Merksatz), während der Lektion jederzeit nachlesbar
@@ -120,11 +120,20 @@ Mit `"$schema"` bekommst du in VS Code Autovervollständigung und Fehlermarkieru
 | `reihenfolge` | `frage`, `elemente` (in **richtiger** Reihenfolge), `erklaerung` | Die App mischt selbst |
 | `zuordnen` | `frage`, `paare` (`links`/`rechts`), `erklaerung` | 3–6 Paare. Die App mischt die rechte Spalte |
 | `fehler-finden` | `frage`, `code`, `fehlerZeile` (1-basiert), `erklaerung` | |
+| `erklaeren` | `frage`, `kernpunkte` (2–4), `musterantwort` | optional `code`, `terminal`, `erklaerung` (Vertiefung nach der Selbstbewertung). Der Lernende schreibt eine eigene Antwort, vergleicht sie mit der Musterantwort und hakt die getroffenen Kernpunkte ab. Richtig, wenn alle abgehakt sind |
 
 Für alle Auswahl-Übungen gilt:
 
 - `begruendungen` hat genau einen Eintrag pro Option und erklärt, warum sie richtig oder falsch ist. Bitte immer angeben.
 - Die App mischt die Optionen. Mit `"fest": true` bleibt die Reihenfolge erhalten, z. B. bei „Ja/Nein“ oder Zahlenwerten.
+
+Für `erklaeren` gilt (Hintergrund: [ADR 0011](docs/adr/0011-selbsterklaerung.md)):
+
+- Nach dem **Warum** oder nach einer **Entscheidung** fragen, nicht nach einer Definition. Gut: „Warum ist `default` im `switch` einer Zustandsmaschine gefährlich?“ Schlecht: „Was ist eine Zustandsmaschine?“
+- Kernpunkte so formulieren, dass man sie in der eigenen Antwort **eindeutig wiedererkennt**: eine konkrete Aussage pro Punkt, höchstens 15 Wörter, keine „und“-Ketten. Gut: „Ein `default` schaltet die Warnung `-Wswitch` ab.“ Schlecht: „Versteht die Rolle des Compilers.“
+- Die Musterantwort enthält jeden Kernpunkt, in 2–5 Sätzen und höchstens 80 Wörtern. Sie ist eine Antwort, wie sie ein guter Lernender schreiben würde, kein Lehrbuchtext.
+- Immer einen `hinweis` angeben, der eine Denkrichtung gibt.
+- Neue `erklaeren`-Schritte nur **am Ende** von `schritte` anhängen und mit `id`, damit sich keine Leitner-Schlüssel verschieben.
 
 Optionale Felder pro Schritt: `hinweis` (Tipp-Knopf) und `id`. Vergib eine `id`, wenn du Schritte später umsortieren willst: Die Wiederholungs-Boxen merken sich Übungen über `id` oder, ohne `id`, über die Position.
 
@@ -212,6 +221,7 @@ Zusätzlich zum Schema prüft `scripts/validate-content.mjs`:
 - mindestens die Hälfte der Schritte sind Übungen
 - `korrekt` und `fehlerZeile` zeigen auf existierende Optionen bzw. Zeilen, `begruendungen` passt zur Anzahl Optionen
 - Anzahl `{{?}}` entspricht der Anzahl `luecken`, jede Lösung kommt in `auswahl` vor
+- `erklaeren`: jeder Kernpunkt höchstens 15 Wörter, Musterantwort höchstens 80 Wörter
 - kein „ß“ (Schweizer Rechtschreibung)
 - `theorie`: Tabellenzeilen passen zum Kopf, `theorie.spickzettel` existiert, Warnung ab 220 Wörtern
 - Spickzettel: Schema, Dateiname = `id`, eindeutige Eintrag-ids, `verwandt`, `entscheidung.eintrag` und `lektionen` zeigen auf Existierendes, kein „ß“
