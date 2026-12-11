@@ -175,6 +175,16 @@ describe('App', () => {
     });
     hauptKnopf().click();
     expect($('.feedback')!.classList.contains('feedback-richtig')).toBe(true);
+    // S/G lösen nicht aus, solange der Fokus in einem Eingabefeld liegt (z. B. Textfeld der „Erklären“-Übung).
+    felder[0].focus();
+    felder[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'g', bubbles: true }));
+    expect($('.sicherheit-knopf[aria-pressed="true"]')!.textContent).toContain('Sicher gewusst');
+    const textfeld = document.createElement('textarea');
+    $('.feedback')!.append(textfeld);
+    textfeld.focus();
+    textfeld.dispatchEvent(new KeyboardEvent('keydown', { key: 'G', bubbles: true }));
+    expect($('.sicherheit-knopf[aria-pressed="true"]')!.textContent).toContain('Sicher gewusst');
+    textfeld.remove();
     hauptKnopf().click();
     expect($('.ergebnis h1')!.textContent).toBe('Wiederholung abgeschlossen!');
     const gespeichert = JSON.parse(localStorage.getItem('engineering-academy:fortschritt:v1')!);
