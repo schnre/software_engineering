@@ -9,21 +9,29 @@
     "Typische Fehler in öffentlichen Headern erkennen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "In einem grossen Projekt liest kaum jemand die Implementierung eines fremden Moduls. Was im öffentlichen Header steht, ist alles, worauf sich Nutzer verlassen können, und jede Zeile dort wird in hunderte Übersetzungseinheiten kopiert.",
+    "kern": "Ein öffentlicher Header ist ein **Vertrag**. Die Signatur sagt, *wie* man aufruft. Ein vollständiger Vertrag sagt auch, was vorher gelten muss (Vorbedingung), was danach gilt (Nachbedingung), wem Objekte gehören (Ownership), ob gleichzeitige Aufrufe erlaubt sind und wie Fehler gemeldet werden.\n\nZwei Mechanismen bestimmen, was in den Header gehört:\n\n- **Der Präprozessor kopiert.** `#include` fügt Text ein. Jedes Include und jede `using`-Direktive im Header landet in jeder Datei, die ihn einbindet.\n- **Der Compiler braucht die Definition nur für Grösse und Member.** Um ein Objekt anzulegen oder auf Member zuzugreifen, muss er den Typ vollständig kennen. Für Zeiger und Referenzen genügt der Name aus einer Vorwärtsdeklaration.\n\nWas sich im Typ ausdrücken lässt (`const&`, `std::unique_ptr`, `[[nodiscard]]`, `noexcept`), prüft der Compiler. Den Rest dokumentiert man als Kommentar direkt an der Deklaration.",
+    "merksatz": "Was im Header steht, steht bei allen Nutzern: so viel, wie der Vertrag braucht, und nichts darüber hinaus.",
+    "spickzettel": [
+      "prinzipien"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Was gehört in einen öffentlichen Header eines Moduls?",
       "optionen": [
-        "Genau das, was Nutzer zum Aufrufen brauchen: Deklarationen, Typen, dokumentierte Zusagen, und möglichst wenige Includes",
-        "Alles, was das Modul intern verwendet, damit Nutzer nichts selbst einbinden müssen",
-        "Nur Makros und Konstanten"
+        "Was Nutzer zum Aufrufen brauchen, mit möglichst wenigen Includes",
+        "Alles, was das Modul intern nutzt, damit Nutzer nichts selbst einbinden",
+        "Nur Deklarationen, die Dokumentation gehört in eine separate Datei"
       ],
       "korrekt": 0,
       "erklaerung": "Jede Zeile im öffentlichen Header wird Teil des Vertrags mit allen Nutzern, und jedes Include darin wird zu einer Abhängigkeit aller Nutzer. Ein schlanker Header hält Kopplung und Kompilierzeit klein.",
       "begruendungen": [
-        "Richtig.",
+        "Jede Zeile im öffentlichen Header wird Teil des Vertrags mit allen Nutzern, und jedes Include darin wird zu ihrer Abhängigkeit.",
         "Dann hängen alle Nutzer von allen Interna ab, und jede interne Änderung kostet einen Neubau bei allen.",
-        "Funktionen und Klassen sind der eigentliche Inhalt einer Schnittstelle."
+        "Vorbedingungen, Ownership und Thread-Sicherheit gehören direkt an die Deklaration, denn dort schauen Nutzer hin. Eine getrennte Datei veraltet leicht."
       ]
     },
     {
@@ -52,7 +60,8 @@
         ]
       },
       "fehlerZeile": 4,
-      "erklaerung": "`using namespace std;` im Header wirkt in **jeder** Datei, die ihn einbindet. Dort können plötzlich eigene Namen mit `std::` kollidieren, z. B. `count`, `distance` oder `data`, oft mit rätselhaften Fehlermeldungen. In Headern immer voll qualifizieren (`std::string`). In `.cpp`-Dateien ist eine gezielte `using`-Deklaration in Ordnung."
+      "erklaerung": "`using namespace std;` im Header wirkt in **jeder** Datei, die ihn einbindet. Dort können plötzlich eigene Namen mit `std::` kollidieren, z. B. `count`, `distance` oder `data`, oft mit rätselhaften Fehlermeldungen. In Headern immer voll qualifizieren (`std::string`). In `.cpp`-Dateien ist eine gezielte `using`-Deklaration in Ordnung.",
+      "hinweis": "Stell dir vor, eine der 300 Dateien hat eine eigene Funktion `count`. Welche Zeile wird ihr gefährlich?"
     },
     {
       "typ": "zuordnen",
@@ -100,17 +109,18 @@
         ]
       },
       "optionen": [
-        "Nein. Für Referenzen und Zeiger genügt die Vorwärtsdeklaration. `anzeige.cpp` bindet `sensor.h` ein",
-        "Ja, sonst kennt der Compiler `Sensor` nicht",
-        "Ja, weil `Sensor` als Parameter vorkommt"
+        "Nein, für Referenzen und Zeiger genügt die Vorwärtsdeklaration",
+        "Ja, sonst kann der Compiler die Grösse von `Anzeige` nicht berechnen",
+        "Ja, weil `Sensor` in einer Memberfunktion als Parameter vorkommt"
       ],
       "korrekt": 0,
       "erklaerung": "Der Compiler muss die Grösse von `Sensor` nur kennen, wenn er ein `Sensor`-Objekt anlegen, kopieren oder auf Member zugreifen muss. Für `Sensor&` und `Sensor*` reicht der Name. So hängen Nutzer von `anzeige.h` nicht von `sensor.h` ab. Ändert sich `sensor.h`, wird nur neu gebaut, was `Sensor` wirklich benutzt. Wäre `Sensor` ein Member als Wert, bräuchte es das Include.",
       "begruendungen": [
-        "Richtig.",
-        "Die Vorwärtsdeklaration macht den Namen bekannt.",
-        "Als Referenzparameter reicht die Deklaration, auch in der Funktionsdeklaration."
-      ]
+        "Der Compiler braucht die vollständige Definition erst, wenn er ein `Sensor`-Objekt anlegt oder auf Member zugreift. Das passiert erst in `anzeige.cpp`.",
+        "`aktiv_` ist ein Zeiger, und ein Zeiger hat immer dieselbe Grösse, egal worauf er zeigt. Die Grösse von `Sensor` spielt dafür keine Rolle.",
+        "Als Referenzparameter in einer Funktionsdeklaration reicht der Name. Die Definition braucht erst, wer die Funktion implementiert."
+      ],
+      "hinweis": "Wann muss der Compiler wissen, wie gross ein `Sensor` ist?"
     },
     {
       "typ": "erklaerung",
@@ -138,7 +148,8 @@
         },
         {
           "loesungen": [
-            "noexcept"
+            "noexcept",
+            "noexcept(true)"
           ]
         }
       ],
@@ -148,7 +159,22 @@
         "deprecated",
         "inline"
       ],
-      "erklaerung": "Was im Typ steht, prüft der Compiler. `[[nodiscard]]` warnt bei ignoriertem Ergebnis, `noexcept` ist eine Zusage, die auch Container für Optimierungen nutzen. Ein Kommentar kann veralten, ein Attribut nicht unbemerkt."
+      "erklaerung": "Was im Typ steht, prüft der Compiler. `[[nodiscard]]` warnt bei ignoriertem Ergebnis, `noexcept` ist eine Zusage, die auch Container für Optimierungen nutzen. Ein Kommentar kann veralten, ein Attribut nicht unbemerkt.",
+      "hinweis": "Die Kommentare nennen zwei Zusagen: Ergebnis prüfen und keine Exceptions. Für beide gibt es eine Schreibweise, die der Compiler versteht."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "member-als-wert-erklaeren",
+      "frage": "In `anzeige.h` wird aus dem Zeiger `const Sensor* aktiv_` ein Member als Wert: `Sensor aktiv_;`. Warum reicht die Vorwärtsdeklaration jetzt nicht mehr, und was bedeutet das für die 300 Dateien, die `anzeige.h` einbinden?",
+      "kernpunkte": [
+        "Für ein Member als Wert muss der Compiler die Grösse von `Sensor` kennen",
+        "`anzeige.h` braucht deshalb die vollständige Definition, also `#include \"sensor.h\"`",
+        "Alle Nutzer von `anzeige.h` binden damit `sensor.h` mit ein und hängen davon ab",
+        "Jede Änderung an `sensor.h` baut nun auch diese 300 Dateien neu"
+      ],
+      "musterantwort": "Ein Member als Wert ist Teil des `Anzeige`-Objekts. Um dessen Grösse und Layout zu berechnen, muss der Compiler `Sensor` vollständig kennen, also braucht `anzeige.h` jetzt `#include \"sensor.h\"`. Damit landet `sensor.h` in allen 300 Dateien, die `anzeige.h` einbinden. Sie hängen nun davon ab und werden bei jeder Änderung an `sensor.h` neu gebaut, obwohl sie `Sensor` selbst nicht benutzen.",
+      "erklaerung": "Wer diese Abhängigkeit vermeiden will, behält den Zeiger oder versteckt die Daten ganz hinter PIMPL (nächste Lektion). Beides kostet eine Indirektion, spart aber Neubauten und Kopplung.",
+      "hinweis": "Was muss der Compiler über `Sensor` wissen, um die Grösse von `Anzeige` zu berechnen?"
     }
   ],
   "praxis": "Öffentliche Header sind die teuersten Zeilen in einem grossen Projekt: Jede Änderung wirkt auf alle Nutzer, beim Kompilieren wie im Verhalten. Im Review prüfst du bei jedem neuen oder geänderten öffentlichen Header: Ist der Vertrag vollständig? Gibt es Includes, die nur die Implementierung braucht? Steht ein `using namespace` im Header?",

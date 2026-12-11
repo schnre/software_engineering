@@ -9,21 +9,29 @@
     "Werkzeuge zur Analyse von Includes und Kompilierzeit einsetzen"
   ],
   "dauerMinuten": 5,
+  "theorie": {
+    "warum": "In grossen C++-Projekten liest der Compiler dieselben Header tausendfach ein. Wer bei jeder kleinen Änderung 20 Minuten wartet, testet seltener und arbeitet in grösseren, riskanteren Schritten.",
+    "kern": "`#include` kopiert Text. Jede `.cpp`-Datei bildet mit allem, was sie direkt und **transitiv** (über andere Header) einbindet, eine Übersetzungseinheit. Daraus folgen zwei Effekte:\n\n- **Kompilierzeit**: Ein grosser Header, etwa eine Header-only-Bibliothek, wird in jeder Übersetzungseinheit neu geparst, die ihn erreicht.\n- **Neubau-Kaskade**: Das Build-System übersetzt jede Einheit neu, die eine geänderte Datei erreicht. Ein häufig eingebundener Header mit einem unnötigen Include bindet so das halbe Projekt an diese Datei.\n\nTransitive Includes sind zudem eine versteckte Abhängigkeit. Wer einen Typ benutzt, dessen Header aber nicht selbst einbindet, verlässt sich auf fremde Interna. Die Regel **Include what you use** verlangt deshalb: Jede Datei bindet genau ein, was sie selbst verwendet.",
+    "merksatz": "Ein Include im Header ist ein Include bei allen Nutzern: Was nur die Implementierung braucht, gehört in die `.cpp`.",
+    "spickzettel": [
+      "prinzipien"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Eine Änderung an `konfig.h` löst einen Neubau von 1800 der 2000 `.cpp`-Dateien aus. Was ist die wahrscheinlichste Ursache?",
       "optionen": [
-        "`konfig.h` wird direkt oder über andere Header fast überall eingebunden, auch dort, wo man es gar nicht braucht",
-        "Das Build-System ist falsch konfiguriert und baut immer alles",
-        "Header-Änderungen erzwingen in C++ immer einen vollständigen Neubau"
+        "`konfig.h` steckt direkt oder über andere Header fast überall drin",
+        "Das Build-System ist falsch eingestellt und baut darum immer alles neu",
+        "Jede Header-Änderung erzwingt in C++ einen fast vollständigen Neubau"
       ],
       "korrekt": 0,
       "erklaerung": "Jede Übersetzungseinheit, die `konfig.h` auch nur indirekt einbindet, muss neu übersetzt werden. Ein einziger häufig verwendeter Header mit einem unnötigen Include kann so die Hälfte des Projekts an sich binden. Typisch für sogenannte „Sammelheader“ wie `common.h` oder `alles.h`.",
       "begruendungen": [
-        "Richtig.",
-        "Das Build-System macht genau das Richtige: Es baut neu, was davon abhängt.",
-        "Nur die Dateien, die den Header einbinden."
+        "Jede Übersetzungseinheit, die `konfig.h` auch nur indirekt einbindet, muss neu übersetzt werden. Ein Sammelheader bindet so schnell das halbe Projekt.",
+        "Das Build-System macht genau das Richtige: Es baut neu, was laut Abhängigkeiten betroffen ist, hier eben 1800 Dateien.",
+        "Neu gebaut werden nur Dateien, die den Header direkt oder indirekt einbinden. Bei 1800 von 2000 sind das eben fast alle."
       ]
     },
     {
@@ -46,17 +54,18 @@
         ]
       },
       "optionen": [
-        "`main.cpp` kompiliert nicht mehr: Es hat sich auf ein transitives Include verlassen",
-        "Nichts, der Compiler findet `<vector>` automatisch",
-        "Nur eine Warnung"
+        "`main.cpp` kompiliert nicht mehr, `std::vector` ist dort unbekannt",
+        "Nichts, die Standardbibliothek wird vom Compiler immer eingebunden",
+        "Es kompiliert, aber der Linker meldet ein fehlendes Symbol"
       ],
       "korrekt": 0,
       "erklaerung": "`main.cpp` benutzt `std::vector`, also muss es `<vector>` selbst einbinden. Solche versteckten Abhängigkeiten machen jedes Aufräumen in Headern riskant. Deshalb behandeln Bibliotheken das Entfernen eines Includes aus einem öffentlichen Header als potenziell inkompatible Änderung.",
       "begruendungen": [
-        "Richtig.",
-        "Der Compiler kennt nur, was eingebunden wurde.",
-        "Ein unbekannter Typ ist ein Fehler."
-      ]
+        "`main.cpp` benutzt `std::vector`, hat `<vector>` aber nie selbst eingebunden. Es hat sich auf ein transitives Include verlassen.",
+        "Der Compiler kennt nur, was eingebunden wurde. Auch Typen der Standardbibliothek brauchen ihren Header.",
+        "Ein unbekannter Typ fällt schon beim Kompilieren auf. Bis zum Linker kommt es gar nicht."
+      ],
+      "hinweis": "Welche Header bindet `main.cpp` selbst ein, und welche Typen benutzt es?"
     },
     {
       "typ": "zuordnen",
@@ -102,7 +111,8 @@
         ]
       },
       "fehlerZeile": 3,
-      "erklaerung": "Die JSON-Bibliothek wird nur zum Einlesen in der Implementierung gebraucht. In der Schnittstelle taucht sie nicht auf. Im Header zwingt sie jeden Nutzer, eine der grössten Header-only-Bibliotheken zu parsen, und koppelt alle an diese Wahl. In `konfig.cpp` ist sie richtig aufgehoben. Ein späterer Wechsel des Formats betrifft dann nur noch eine Datei."
+      "erklaerung": "Die JSON-Bibliothek wird nur zum Einlesen in der Implementierung gebraucht. In der Schnittstelle taucht sie nicht auf. Im Header zwingt sie jeden Nutzer, eine der grössten Header-only-Bibliotheken zu parsen, und koppelt alle an diese Wahl. In `konfig.cpp` ist sie richtig aufgehoben. Ein späterer Wechsel des Formats betrifft dann nur noch eine Datei.",
+      "hinweis": "Welche Typen aus den Includes kommen in den Deklarationen der Klasse tatsächlich vor?"
     },
     {
       "typ": "erklaerung",
@@ -113,17 +123,31 @@
       "typ": "multiple-choice",
       "frage": "Warum gilt das Entfernen eines Includes aus einem öffentlichen Header als heikle Änderung?",
       "optionen": [
-        "Nutzer verlassen sich womöglich unbewusst darauf und kompilieren danach nicht mehr",
-        "Weil der Linker dann Symbole nicht mehr findet",
-        "Weil sich dadurch die ABI ändert"
+        "Nutzer, die sich unbewusst darauf verlassen, kompilieren nicht mehr",
+        "Weil der Linker danach Symbole aus diesem Header nicht mehr findet",
+        "Weil sich dadurch Grösse und Layout der Klassen ändern, also die ABI"
       ],
       "korrekt": 0,
       "erklaerung": "Die API des Headers ist streng genommen gleich geblieben, aber transitive Includes sind faktisch Teil davon geworden. Grosse Bibliotheken kündigen solche Aufräumarbeiten deshalb an und empfehlen Nutzern, selbst *include what you use* zu befolgen.",
       "begruendungen": [
-        "Richtig.",
-        "Es ist ein Kompilier-, kein Linkproblem.",
-        "Includes beeinflussen das Binary nicht, die ABI bleibt gleich."
+        "Transitive Includes sind faktisch Teil der Schnittstelle geworden. Wer etwa `std::string` nur über diesen Header bekam, sieht nun einen Compilerfehler.",
+        "Includes liefern Deklarationen, keine Definitionen aus der Bibliothek. Es ist ein Kompilier-, kein Linkproblem.",
+        "Ein entferntes Include, das der Header nicht brauchte, verändert keine Klassendefinition. Grösse und Layout bleiben gleich."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "sammelheader-erklaeren",
+      "frage": "Fast jede Datei deines Projekts bindet `common.h` ein. Dieser Header bindet `<map>`, `<regex>`, `<nlohmann/json.hpp>` und `konfig.h` ein. Warum schadet das bei Kompilierzeit und Neubauten, und in welcher Reihenfolge räumst du auf, ohne Nutzer zu brechen?",
+      "kernpunkte": [
+        "Jede Datei parst alle diese Header mit, auch wenn sie sie nicht braucht",
+        "Jede Änderung an `konfig.h` baut fast das ganze Projekt neu",
+        "Zuerst bindet jede Datei selbst ein, was sie benutzt (include what you use)",
+        "Erst danach Includes aus `common.h` entfernen, sonst brechen versteckte Abhängigkeiten"
+      ],
+      "musterantwort": "Über `common.h` parst fast jede Übersetzungseinheit `<regex>` und die JSON-Bibliothek mit, auch wenn sie beides nicht braucht. Das kostet bei jedem Build Zeit. Ausserdem hängt fast alles von `konfig.h` ab, jede Änderung daran baut das ganze Projekt neu. Beim Aufräumen bindet zuerst jede Datei selbst ein, was sie benutzt. Erst danach entfernt man Includes aus `common.h`, sonst brechen Dateien, die sich darauf verlassen haben.",
+      "erklaerung": "Vorkompilierte Header (`target_precompile_headers`) senken die Parse-Zeit, lösen aber die Neubau-Kaskade nicht: Ändert sich ein Header im vorkompilierten Header, wird alles neu gebaut, was ihn nutzt. Sie eignen sich deshalb für grosse, selten geänderte Header wie die Standardbibliothek.",
+      "hinweis": "Was passiert mit einer Datei, die `std::map` benutzt, `<map>` aber bisher nur über `common.h` bekam?"
     }
   ],
   "praxis": "In grossen C++-Projekten ist die Kompilierzeit ein echter Kostenfaktor: Wer 20 Minuten auf jeden Build wartet, arbeitet anders, nämlich mit weniger Tests und grösseren Schritten. Aufgeräumte Includes sind eine der billigsten Möglichkeiten, das zu verbessern. Einmal im Quartal einen Blick mit `-ftime-trace` auf die teuersten Header zu werfen, lohnt sich fast immer.",

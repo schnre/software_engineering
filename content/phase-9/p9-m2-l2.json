@@ -9,21 +9,29 @@
     "Wissen, wann ABI-Stabilität wichtig ist und wie man sie prüft"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Eine Bibliothek, die getrennt vom Programm ausgeliefert wird, etwa als Systembibliothek oder SDK, soll sich austauschen lassen, ohne dass alle Nutzer neu bauen. Ob das klappt, entscheidet nicht der Quelltext, sondern das, was der Compiler beim Nutzer schon fest eingebaut hat.",
+    "kern": "Es gibt zwei Verträge:\n\n- Die **API** (application programming interface) gilt auf Quelltext-Ebene: Kompiliert der Code der Nutzer noch?\n- Die **ABI** (application binary interface) gilt auf Maschinenebene: Läuft ein **bereits kompiliertes** Programm noch mit der neuen Bibliothek?\n\nBeim Kompilieren rechnet der Compiler des Nutzers vieles fest ein: die Grösse jeder Klasse und die Lage ihrer Member, die Positionen in der vtable, die gemangelten Symbolnamen. Dazu kommt der Code aus dem Header, also `inline`-Funktionen und Templates. Ändert die neue Bibliothek eines dieser Dinge, passen Programm und Bibliothek nicht mehr zusammen, auch wenn der Quelltext der Nutzer gleich bleibt.\n\nDie ABI zählt nur, wenn Bibliothek und Nutzer **getrennt** gebaut werden. Ein bewusster Bruch heisst: neuer soname, alle Nutzer bauen neu.",
+    "merksatz": "Die API fragt „Kompiliert es noch?“, die ABI fragt „Läuft das alte Binary noch?“. Was beim Nutzer einkompiliert ist, erreicht kein Update.",
+    "spickzettel": [
+      "architekturmuster"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "In Version 1.3 einer Shared Library bekommt die Klasse `Sensor` ein zusätzliches privates Member. An der öffentlichen Schnittstelle ändert sich nichts. Ein Programm, das gegen 1.2 gebaut wurde, läuft nun mit der 1.3-Bibliothek und stürzt ab. Warum?",
       "optionen": [
-        "Das Programm hat beim Kompilieren die alte Grösse und das alte Layout von `Sensor` eingebaut. Die Bibliothek arbeitet mit dem neuen. Die ABI ist gebrochen",
-        "Private Member dürfen in Shared Libraries nicht vorkommen",
-        "Die Bibliothek ist fehlerhaft gebaut"
+        "Programm und Bibliothek rechnen mit unterschiedlicher Grösse von `Sensor`",
+        "Private Member sind in exportierten Klassen von Shared Libraries nicht erlaubt",
+        "Der dynamische Linker findet die Funktion `Sensor::lies` nicht mehr und bricht ab"
       ],
       "korrekt": 0,
       "erklaerung": "Die **API**, also der Quelltext-Vertrag, ist gleich geblieben, neu kompilieren würde funktionieren. Die **ABI**, also der binäre Vertrag, hat sich geändert: Das Programm reserviert für `Sensor` zu wenig Speicher, und die Bibliothek schreibt über das Ende hinaus.",
       "begruendungen": [
-        "Richtig.",
-        "Private Member sind normal, sie gehören aber trotzdem zum Objektlayout.",
-        "Beide Teile sind korrekt gebaut, sie passen nur nicht mehr zusammen."
+        "Das alte Programm hat beim Kompilieren Grösse und Layout von `Sensor` eingebaut und reserviert zu wenig Speicher. Die neue Bibliothek schreibt über das Ende hinaus.",
+        "Private Member sind normal. Sie gehören aber trotzdem zum Objektlayout, auch wenn Nutzer sie nicht ansprechen können.",
+        "Symbolnamen hängen nicht von privaten Membern ab, `Sensor::lies` wird gefunden. Das Problem zeigt sich erst beim Zugriff auf den Speicher."
       ]
     },
     {
@@ -58,16 +66,16 @@
       "typ": "multiple-choice",
       "frage": "Wie kann eine Bibliothek neue Member hinzufügen, ohne die ABI zu brechen?",
       "optionen": [
-        "Mit dem **PIMPL**-Idiom: Die Klasse enthält nur einen Zeiger auf eine private Implementierung, deren Layout niemand sieht",
-        "Indem man die neuen Member `static` macht",
-        "Gar nicht, neue Member brechen immer die ABI"
+        "Mit PIMPL: Die Klasse hält nur einen Zeiger auf die Implementierung",
+        "Indem man die neuen Member `static` macht, dann ändert sich das Layout nicht",
+        "Indem man die neuen Member ans Ende der Klasse setzt statt in die Mitte"
       ],
       "korrekt": 0,
       "erklaerung": "Mit PIMPL (*pointer to implementation*) bleibt die öffentliche Klasse immer genau einen Zeiger gross. Neue Daten kommen in die private Implementierungsklasse in der `.cpp`-Datei. Das kostet eine Heap-Allokation und eine Indirektion pro Zugriff, schützt aber die ABI. Details folgen in Phase 10.",
       "begruendungen": [
-        "Richtig.",
+        "Die öffentliche Klasse bleibt immer genau einen Zeiger gross. Neue Daten landen in der privaten Implementierung in der `.cpp`-Datei, deren Layout niemand sieht.",
         "`static`-Member ändern das Objektlayout nicht, sind aber für alle Objekte gemeinsam. Das ist meist nicht gewollt.",
-        "Mit PIMPL geht es."
+        "Auch am Ende eingefügt wird das Objekt grösser. Alte Programme reservieren weiterhin zu wenig Speicher, etwa auf dem Stack oder mit `new`."
       ]
     },
     {
@@ -91,33 +99,47 @@
         ]
       },
       "optionen": [
-        "Die ABI ist gebrochen, weil `Sensor` grösser wurde. Entweder die Änderung ABI-neutral umsetzen oder den soname erhöhen, sodass alle Nutzer neu bauen",
-        "Nur eine Warnung, die man ignorieren kann",
-        "Die API ist gebrochen, Nutzer müssen ihren Code ändern"
+        "Die ABI ist gebrochen: Alte Programme reservieren zu wenig Speicher",
+        "Nur ein Hinweis, solange keine Funktion entfernt wurde",
+        "Die API ist gebrochen: Nutzer müssen ihren Quelltext anpassen"
       ],
       "korrekt": 0,
       "erklaerung": "Eine Version 1.3 verspricht nach Semantic Versioning Kompatibilität zu 1.2. Dieser Bericht zeigt, dass das nicht stimmt. Viele Projekte lassen `abidiff` deshalb als Quality Gate in der Release-Pipeline laufen.",
       "begruendungen": [
-        "Richtig.",
-        "Ein Grössenwechsel führt bei alten Programmen zu Speicherfehlern.",
-        "Am Quelltext der Nutzer muss nichts geändert werden, nur neu kompiliert."
+        "`Sensor` wächst von 64 auf 96 Bit. Für 1.3 heisst das: die Änderung ABI-neutral umsetzen, etwa mit PIMPL, oder den soname erhöhen und alle Nutzer neu bauen.",
+        "Die Zusammenfassung meldet zwar 0 entfernte Funktionen, aber ein Grössenwechsel führt bei alten Programmen trotzdem zu Speicherfehlern.",
+        "Am Quelltext der Nutzer muss nichts geändert werden, neu kompilieren genügt. Gebrochen ist der binäre Vertrag."
       ]
     },
     {
       "typ": "multiple-choice",
       "frage": "Eine `inline`-Funktion im öffentlichen Header einer Shared Library wird in Version 1.3 korrigiert. Was passiert bei Programmen, die gegen 1.2 gebaut wurden und jetzt mit 1.3 laufen?",
       "optionen": [
-        "Sie benutzen weiterhin die alte, fehlerhafte Version, denn der Code der `inline`-Funktion wurde in sie hineinkompiliert",
-        "Sie benutzen automatisch die korrigierte Version aus der Bibliothek",
-        "Sie stürzen beim Start ab"
+        "Sie behalten die alte Version, weil deren Code in ihnen steckt",
+        "Sie rufen automatisch die korrigierte Version aus der Bibliothek auf",
+        "Sie stürzen beim Start ab, weil das Symbol nicht mehr passt"
       ],
       "korrekt": 0,
       "erklaerung": "Code aus Headern, also `inline`-Funktionen und Templates, landet im Binary des Nutzers. Ein Update der Bibliothek erreicht ihn nicht. Schlimmer: Ruft die neue Bibliothek dieselbe Funktion intern auf, laufen alte und neue Version nebeneinander. Für stabile Schnittstellen hält man deshalb so wenig Logik wie möglich im Header.",
       "begruendungen": [
-        "Richtig.",
-        "Nur nicht-inline Funktionen werden aus der Bibliothek aufgerufen.",
-        "Das Programm startet, verhält sich aber womöglich inkonsistent."
+        "Code aus Headern, also `inline`-Funktionen und Templates, wird beim Nutzer einkompiliert. Ein Update der Bibliothek erreicht diesen Code nicht.",
+        "Nur Funktionen, die in der Bibliothek definiert sind und nicht im Header, werden zur Laufzeit aus ihr aufgerufen.",
+        "Das Programm startet normal. Es verhält sich aber womöglich inkonsistent, weil alte und neue Version nebeneinander laufen."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "vtable-einfuegen-erklaeren",
+      "frage": "Dein Team liefert ein SDK als Shared Library an Kunden aus. Ein Kollege will in Version 2.4 eine neue virtuelle Funktion in die Mitte der öffentlichen Klasse `Geraet` einfügen. Was passiert mit Kundenprogrammen, die gegen 2.3 gebaut wurden, und welche zwei Wege hast du?",
+      "kernpunkte": [
+        "Die vtable-Einträge hinter der neuen Funktion verschieben sich",
+        "Alte Programme rufen über die alten Positionen auf und erwischen die falsche Funktion",
+        "Weg 1: ABI-neutral ändern, etwa mit einer zusätzlichen Schnittstellenklasse",
+        "Weg 2: bewusster Bruch mit neuem soname, alle Kunden bauen neu"
+      ],
+      "musterantwort": "Die vtable-Einträge hinter der neuen Funktion rücken eine Position weiter. Ein Kundenprogramm, das gegen 2.3 gebaut wurde, ruft virtuelle Funktionen über die alten Positionen auf und landet in der falschen Funktion, ohne Fehlermeldung beim Laden. Entweder ändert man ABI-neutral, etwa mit einer zusätzlichen Schnittstellenklasse neben `Geraet`, oder man bricht bewusst: neuer soname, und alle Kunden bauen neu.",
+      "erklaerung": "Solche Brüche sind tückisch, weil nichts abstürzen muss: Es wird einfach die falsche Funktion aufgerufen. Ein `abidiff`-Lauf in der Release-Pipeline meldet geänderte vtable-Positionen, bevor ein Kunde sie findet.",
+      "hinweis": "Wie findet ein bereits kompiliertes Programm die richtige virtuelle Funktion?"
     }
   ],
   "praxis": "Wenn du an einer Bibliothek arbeitest, die andere getrennt einsetzen, z. B. ein SDK, eine Plugin-Schnittstelle oder eine Systembibliothek, ist ABI-Stabilität Teil deiner Verantwortung. Im Review fragst du bei jeder Änderung an einer öffentlichen Klasse: Ändert sich Grösse, Layout oder vtable? Ist das bei dieser Versionsnummer erlaubt? Ein `abidiff`-Lauf in der CI nimmt dir das Prüfen ab.",
