@@ -235,6 +235,10 @@ Die App läuft auf GitHub Pages:
 
 Ein Pull Request mit einer ungültigen Lektion lässt *Validate* fehlschlagen, und *Deploy* läuft nicht.
 
+## Weiterentwicklung
+
+Prüfbericht zur Lernqualität und Arbeitsaufträge für die nächste Ausbaustufe: [docs/lernqualitaet/](docs/lernqualitaet/README.md).
+
 ## Architektur-Entscheidungen
 
 Siehe [docs/adr/](docs/adr/README.md).
