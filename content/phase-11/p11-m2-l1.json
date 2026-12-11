@@ -9,25 +9,34 @@
     "Die Fallstricke bei Reihenfolge, Last und Nachvollziehbarkeit kennen"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Ruft ein Sender jeden Empfänger direkt auf, muss er für jeden neuen Empfänger geändert werden, und seine Tests brauchen alle Abhängigkeiten. In grossen Steuerungen wächst so ein Geflecht, das niemand mehr anfassen will.",
+    "kern": "Bei **Publish-Subscribe** veröffentlicht ein Sender nur ein Ereignis, etwa `BatterieKritisch`. Wer sich dafür interessiert, abonniert den Ereignistyp. Sender und Empfänger kennen einander nicht mehr, nur noch das Ereignis.\n\nEntscheidend ist, **wo** die Empfänger laufen:\n\n- **Synchron**: `veroeffentliche` ruft alle Empfänger sofort nacheinander auf, im Kontext des Senders. Einfach und ohne Puffer, aber der Sender wartet, und ein Empfänger, der selbst veröffentlicht, ruft verschachtelt weiter.\n- **Asynchron**: Das Ereignis landet in Queues, jeder Empfänger verarbeitet es später in seinem eigenen Task.\n\nLose Kopplung hat einen Preis: Wer reagiert, steht nicht mehr im Code des Senders, und der Sender erfährt nicht, ob überhaupt jemand reagiert hat.",
+    "merksatz": "Ein Ereignis sagt, was passiert ist, nicht wer was tun soll.",
+    "spickzettel": [
+      "architekturstile-ipc"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Wenn die Batteriespannung zu tief ist, sollen Display, Logger, Motorsteuerung und Funkmodul reagieren. Der Batteriemonitor ruft heute alle vier direkt auf. Was ist das Problem?",
       "optionen": [
-        "Der Batteriemonitor kennt alle Empfänger. Jeder neue Empfänger erfordert eine Änderung am Sender, und Tests brauchen alle Abhängigkeiten",
-        "Direkte Aufrufe sind zu langsam",
-        "Es gibt kein Problem"
+        "Der Monitor kennt alle Empfänger: Jeder neue heisst Sender ändern, Tests brauchen alle",
+        "Direkte Funktionsaufrufe sind für vier Empfänger zu langsam, ein Event-Bus wäre schneller",
+        "Kein Problem, solange alle vier Aufrufe im selben Task laufen"
       ],
       "korrekt": 0,
       "erklaerung": "Mit **Publish-Subscribe** veröffentlicht der Monitor nur das Ereignis `BatterieKritisch`. Wer sich dafür interessiert, abonniert es. Sender und Empfänger kennen nur den Ereignistyp, nicht einander. Das ist eine Anwendung des Dependency Inversion Principle auf Systemebene.",
       "begruendungen": [
-        "Richtig.",
-        "Direkte Aufrufe sind schnell. Das Problem ist die Kopplung.",
-        "Die Kopplung wächst mit jedem neuen Empfänger."
+        "Die Kopplung wächst mit jedem Empfänger. Mit Publish-Subscribe kennt der Monitor nur noch das Ereignis `BatterieKritisch`.",
+        "Ein direkter Aufruf ist eher schneller als ein Bus. Das Problem ist die Kopplung, nicht die Laufzeit.",
+        "Auch im selben Task bleibt die Abhängigkeit: Der Sender muss für jeden neuen Empfänger geändert werden."
       ]
     },
     {
       "typ": "code-lesen",
+      "hinweis": "Was passiert in der Schleife von `veroeffentliche`, und wird irgendwo ein Ereignis gespeichert?",
       "frage": "Wie funktioniert dieser kleine Event-Bus?",
       "code": {
         "sprache": "cpp",
@@ -50,16 +59,16 @@
         ]
       },
       "optionen": [
-        "Pro Ereignistyp gibt es einen Kanal. Abonnenten tragen sich mit einem Callback ein, `veroeffentliche` ruft sie alle synchron nacheinander auf",
-        "Ereignisse werden in eine Queue gelegt und später verarbeitet",
-        "Jeder Abonnent läuft in einem eigenen Thread"
+        "Ein Kanal pro Ereignistyp; `veroeffentliche` ruft alle Callbacks sofort nacheinander auf",
+        "`veroeffentliche` legt das Ereignis in eine Queue, die Empfänger holen es später ab",
+        "Jeder Abonnent bekommt beim Abonnieren einen eigenen Thread, der seine Ereignisse bearbeitet"
       ],
       "korrekt": 0,
       "erklaerung": "Das ist ein **synchroner** Bus: Der Sender wartet, bis alle Empfänger fertig sind. Einfach und ohne Speicher für Nachrichten, aber ein langsamer Empfänger bremst den Sender, und Empfänger laufen im Kontext des Senders, eventuell in einer ISR. Ein **asynchroner** Bus legt Ereignisse in Queues, und jeder Empfänger verarbeitet sie in seinem eigenen Kontext.",
       "begruendungen": [
-        "Richtig.",
-        "Hier gibt es keine Queue, die Callbacks laufen sofort.",
-        "Alles läuft im Kontext des Aufrufers."
+        "Die Schleife in `veroeffentliche` ruft jeden Delegate direkt auf. Der Sender wartet, bis alle Empfänger fertig sind.",
+        "Die Klasse speichert nur Callbacks in `abos_`, aber keine Ereignisse. Ohne Queue laufen die Empfänger sofort.",
+        "Nirgends wird ein Thread erzeugt. Die Callbacks laufen im Kontext dessen, der `veroeffentliche` aufruft."
       ]
     },
     {
@@ -75,6 +84,7 @@
     },
     {
       "typ": "fehler-finden",
+      "hinweis": "Verfolge, welches Ereignis welche Funktion auslöst. Was macht ein synchroner Bus dabei mit dem Stack?",
       "frage": "Nach dem Umbau auf einen synchronen Event-Bus hängt das System manchmal mit einem Stacküberlauf. Welche Zeile ist die Ursache?",
       "code": {
         "sprache": "cpp",
@@ -103,17 +113,31 @@
       "typ": "multiple-choice",
       "frage": "Wann ist Publish-Subscribe die falsche Wahl?",
       "optionen": [
-        "Wenn der Sender eine Antwort braucht und genau ein bestimmter Empfänger zuständig ist, etwa „lies Konfigurationswert X“",
-        "Wenn mehrere Komponenten auf dasselbe Ereignis reagieren sollen",
-        "Wenn neue Empfänger ohne Änderung am Sender hinzukommen sollen"
+        "Der Sender braucht eine Antwort, und genau ein Empfänger ist zuständig",
+        "Mehrere Komponenten sollen auf dasselbe Ereignis reagieren",
+        "Neue Empfänger sollen ohne Änderung am Sender hinzukommen"
       ],
       "korrekt": 0,
       "erklaerung": "Eine Anfrage an einen bestimmten Dienst über einen Bus zu verschicken, verschleiert die Abhängigkeit, ohne sie zu beseitigen. Der Sender hängt weiterhin davon ab, dass jemand antwortet. Dann ist eine Schnittstelle mit direktem Aufruf ehrlicher.",
       "begruendungen": [
-        "Richtig.",
+        "Eine Anfrage über den Bus verschleiert nur die Abhängigkeit: Der Sender wartet trotzdem auf genau diesen einen Dienst.",
         "Das ist gerade der Kernfall für Publish-Subscribe.",
-        "Auch das spricht für Publish-Subscribe."
+        "Genau diese Erweiterbarkeit ist der Hauptvorteil von Publish-Subscribe."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "sync-bus-isr-erklaeren",
+      "frage": "Nach dem Umbau auf einen **synchronen** Event-Bus dauert die ISR des Batteriemonitors, die `BatterieKritisch` veröffentlicht, plötzlich viel länger. Warum, und was würdest du ändern?",
+      "kernpunkte": [
+        "Ein synchroner Bus ruft alle Empfänger im Kontext des Senders auf",
+        "Alle Empfänger laufen damit in der ISR",
+        "Die ISR dauert so lange wie alle Empfänger zusammen",
+        "Abhilfe: Ereignis nur in eine Queue legen, Empfänger im eigenen Task"
+      ],
+      "musterantwort": "Ein synchroner Bus ruft in `veroeffentliche` alle Empfänger sofort nacheinander auf, im Kontext des Senders. Veröffentlicht die ISR, laufen Display, Logger und Funk also in der ISR, und sie dauert so lange wie alle zusammen. Besser: Die ISR legt das Ereignis nur in eine Queue (asynchroner Bus), und jeder Empfänger verarbeitet es später in seinem eigenen Task.",
+      "erklaerung": "Empfänger in einer ISR sind doppelt gefährlich: Sie verlängern die Sperrzeit für andere Interrupts, und sie dürfen keine blockierenden Funktionen aufrufen, wissen aber oft gar nicht, dass sie in einer ISR laufen.",
+      "hinweis": "In welchem Kontext laufen die Empfänger eines synchronen Busses?"
     }
   ],
   "praxis": "Publish-Subscribe ist in Embedded-Systemen weit verbreitet: uORB in PX4, Zbus in Zephyr, DDS in ROS 2 (Modul 11.5), MQTT im IoT. Gute Systeme beschreiben jedes Ereignis wie eine Schnittstelle: Name, Inhalt, Einheit, Rate, Sender, typische Empfänger. Das ist die Grundlage für Reviews und für das Verständnis neuer Teammitglieder.",

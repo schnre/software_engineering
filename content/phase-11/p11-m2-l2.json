@@ -9,21 +9,30 @@
     "Begründen, warum dieses Paar viele Nebenläufigkeitsfehler verhindert"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Wenn mehrere Threads dieselben Daten bearbeiten, braucht jeder Zugriff einen Mutex, und eine vergessene Sperre führt zu seltenen, kaum reproduzierbaren Fehlern. Ablaufsteuerung mit vielen `bool`-Flags wird zudem schnell unübersichtlich.",
+    "kern": "Ein **Active Object** hat eine eigene Ereignis-Queue und einen eigenen Task. Andere schicken ihm nur Ereignisse, niemand ruft seine Methoden direkt auf oder liest seine Daten. Es verarbeitet ein Ereignis nach dem anderen **bis zum Ende** (*run to completion*), darum braucht es intern keine Mutexe. Daraus folgt eine harte Regel: Jede Behandlung muss kurz sein, sonst bleiben alle weiteren Ereignisse in der Queue liegen.\n\nDas Verhalten beschreibt ein **hierarchischer Zustandsautomat** (HSM). Unterzustände erben die Übergänge ihres Oberzustands: Was ein Zustand nicht behandelt, reicht er nach aussen weiter. Beim Zustandswechsel laufen zuerst die **Exit-Aktionen** der verlassenen Zustände, dann die **Entry-Aktionen** des Ziels.",
+    "merksatz": "Eigene Queue, eigene Daten, kurze Schritte: Dann braucht ein Active Object keinen Mutex.",
+    "spickzettel": [
+      "architekturstile-ipc",
+      "architekturmuster"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Was ist ein **Active Object**?",
       "optionen": [
-        "Ein Objekt mit eigener Ereignis-Queue und eigenem Ausführungskontext, das Ereignisse nacheinander verarbeitet und seinen Zustand mit niemandem teilt",
-        "Ein Objekt, das ständig in einer Schleife rechnet",
-        "Ein Objekt mit vielen öffentlichen Methoden"
+        "Ein Objekt mit eigener Queue und eigenem Task, das Ereignisse einzeln abarbeitet, ohne Daten zu teilen",
+        "Ein Objekt, das in einer Endlosschleife ständig seinen Zustand abfragt und neu berechnet",
+        "Ein Objekt, dessen Methoden mehrere Threads gleichzeitig aufrufen dürfen, geschützt durch einen internen Mutex"
       ],
       "korrekt": 0,
       "erklaerung": "Ein Active Object (auch *Actor*) kapselt Daten, Verhalten und einen eigenen Thread oder Task. Andere sprechen es nur über Ereignisse an, die in seiner Queue landen. Es verarbeitet sie einzeln bis zum Ende (*run to completion*). Weil nur es selbst seine Daten anfasst, braucht es keine Mutexe.",
       "begruendungen": [
-        "Richtig.",
-        "Ein Active Object ist meist blockiert und wartet auf Ereignisse.",
-        "Gerade umgekehrt: Es hat praktisch keine öffentlichen Methoden ausser zum Einreihen von Ereignissen."
+        "Nur der eigene Task fasst die Daten an, und Ereignisse kommen nacheinander dran. Darum gibt es keine Race Conditions und keine Mutexe.",
+        "Ein Active Object wartet meist blockiert auf das nächste Ereignis, es fragt nicht ständig ab.",
+        "Das beschreibt ein Monitor-Objekt. Ein Active Object wird nicht direkt aufgerufen, sondern über Ereignisse in seiner Queue."
       ]
     },
     {
@@ -45,6 +54,7 @@
     },
     {
       "typ": "code-lesen",
+      "hinweis": "Welche Zustände werden beim Übergang verlassen, und welcher davon zuerst?",
       "frage": "Ein Ofen ist in `Betrieb/Aufheizen`. Das Ereignis `Notaus` kommt. Was passiert in diesem HSM?",
       "code": {
         "sprache": "text",
@@ -64,20 +74,21 @@
         ]
       },
       "optionen": [
-        "`Aufheizen` behandelt `Notaus` nicht selbst, der Oberzustand `Betrieb` übernimmt. Ablauf: `heizung.aus()`, `luefter.aus()`, `alarm.ein()`",
-        "Das Ereignis wird ignoriert, weil `Aufheizen` es nicht kennt",
-        "Nur `alarm.ein()` wird ausgeführt, die Heizung bleibt an"
+        "`Betrieb` behandelt `Notaus`: zuerst `heizung.aus()`, dann `luefter.aus()`, dann `alarm.ein()`",
+        "Nichts: `Aufheizen` kennt `Notaus` nicht, darum wird das Ereignis verworfen",
+        "Zuerst `luefter.aus()`, dann `heizung.aus()`, dann `alarm.ein()`, weil der Oberzustand zuerst geht"
       ],
       "korrekt": 0,
       "erklaerung": "Beim Übergang werden zuerst die Exit-Aktionen von innen nach aussen ausgeführt, dann die Entry-Aktionen des Ziels. Weil die Exit-Aktion von `Aufheizen` die Heizung ausschaltet, kann man sie bei keinem Übergang vergessen. Das macht HSMs für sicherheitsrelevantes Verhalten so wertvoll.",
       "begruendungen": [
-        "Richtig.",
-        "Unbehandelte Ereignisse werden an den Oberzustand weitergereicht.",
-        "Die Exit-Aktionen laufen bei jedem Verlassen eines Zustands."
+        "Unbehandelte Ereignisse gehen an den Oberzustand. Beim Verlassen laufen die Exit-Aktionen von innen nach aussen, danach die Entry-Aktion des Ziels.",
+        "Ein HSM reicht ein unbehandeltes Ereignis an den Oberzustand weiter, bevor es verworfen wird.",
+        "Die Reihenfolge ist umgekehrt: Zuerst wird der innerste Zustand verlassen, also läuft `heizung.aus()` vor `luefter.aus()`."
       ]
     },
     {
       "typ": "fehler-finden",
+      "hinweis": "Wie lange dauert diese Behandlung im schlechtesten Fall, und was geschieht in dieser Zeit mit einem `Notaus` in der Queue?",
       "frage": "Diese Ereignisbehandlung eines Active Objects verletzt das Muster. Welche Zeile?",
       "code": {
         "sprache": "cpp",
@@ -98,17 +109,31 @@
       "typ": "multiple-choice",
       "frage": "Warum gilt die Kombination aus Active Objects und Zustandsautomaten als robuste Embedded-Architektur?",
       "optionen": [
-        "Keine geteilten Daten, also keine Race Conditions. Das Verhalten ist explizit modelliert, testbar und oft aus Diagrammen ableitbar",
-        "Weil sie keinen Speicher braucht",
-        "Weil sie ohne Ereignisse auskommt"
+        "Keine geteilten Daten, also keine Race Conditions; das Verhalten ist explizit und testbar",
+        "Sie kommt ohne Speicher für Queues aus und passt deshalb auf jeden Mikrocontroller",
+        "Ereignisse werden parallel auf mehreren Kernen verarbeitet, das macht das System schneller"
       ],
       "korrekt": 0,
       "erklaerung": "Statt Threads, die gemeinsam Daten bearbeiten und Mutexe brauchen, gibt es Objekte, die Nachrichten austauschen. Ein Zustandsautomat lässt sich mit Ereignisfolgen testen, auch auf dem PC. Der Preis: Queues kosten Speicher, und Abläufe sind über Zustände verteilt statt in einer Funktion.",
       "begruendungen": [
-        "Richtig.",
-        "Queues und Zustände brauchen Speicher, aber vorhersehbar.",
-        "Ereignisse sind gerade das zentrale Element."
+        "Jedes Active Object fasst nur eigene Daten an, und das Verhalten steht im Zustandsautomaten, den man mit Ereignisfolgen auf dem PC testen kann.",
+        "Queues und Zustände brauchen Speicher, allerdings statisch und vorhersehbar.",
+        "Robust macht es nicht Parallelität, sondern dass kein Zustand geteilt wird. Ein Active Object arbeitet streng nacheinander."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "ao-mutex-erklaeren",
+      "frage": "Ein Kollege will dem Active Object `Motorsteuerung` eine öffentliche Methode `setzeSoll()` mit Mutex geben, damit die Bedien-Task den Sollwert direkt schreiben kann. Was geht dabei verloren?",
+      "kernpunkte": [
+        "Bisher fasst nur der eigene Task die Daten an, darum ist kein Mutex nötig",
+        "Ein direkter Aufruf aus einer anderen Task macht die Daten wieder geteilt",
+        "Der Aufruf umgeht den Zustandsautomaten, z. B. Sollwert im Zustand `Gestoppt`",
+        "Richtig wäre ein Ereignis `SetzeDrehzahl` in der Queue"
+      ],
+      "musterantwort": "Ein Active Object braucht keinen Mutex, weil nur sein eigener Task seine Daten anfasst und Ereignisse nacheinander verarbeitet. Mit `setzeSoll()` schreibt eine zweite Task direkt, die Daten sind wieder geteilt, und jede vergessene Sperre wird zur Race Condition. Ausserdem umgeht der Aufruf den Zustandsautomaten, etwa im Zustand `Gestoppt`. Richtig ist ein Ereignis `SetzeDrehzahl` in der Queue.",
+      "erklaerung": "Das Muster lebt von einer Regel ohne Ausnahmen: Kommunikation nur über Ereignisse. Jede Abkürzung bringt die Probleme zurück, die es beseitigen sollte.",
+      "hinweis": "Warum braucht ein Active Object normalerweise gar keinen Mutex?"
     }
   ],
   "praxis": "Active Objects passen besonders gut zu Steuerungen mit vielen Betriebsarten: Haushaltsgeräte, Medizingeräte, Ladestationen, Robotik. Zustandsdiagramme dienen dann als gemeinsame Sprache mit Fachexperten und Testern. In C++ gibt es dafür QP/C++, Boost.SML, `etl::hfsm` oder eine eigene kleine Implementierung mit `std::variant`.",
