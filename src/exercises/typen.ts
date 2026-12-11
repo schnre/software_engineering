@@ -19,4 +19,10 @@ export interface UebungsInstanz {
   taste?(key: string): boolean;
 }
 
-export type Renderer<S extends Schritt> = (schritt: S, aenderung: () => void) => UebungsInstanz;
+/** Darstellungs-Optionen, z. B. für die schwierigere Wiederholung. */
+export interface UebungsOptionen {
+  /** Lückentext: Eingabefelder statt Bausteine, auch wenn der Inhalt Bausteine vorsieht. */
+  ohneBausteine?: boolean;
+}
+
+export type Renderer<S extends Schritt> = (schritt: S, aenderung: () => void, optionen?: UebungsOptionen) => UebungsInstanz;

@@ -7,7 +7,7 @@ import { speicherVerfuegbar } from '../progress/speicher';
 import { streakHeute } from '../progress/streak';
 import { LEVELS, levelFuer } from '../progress/xp';
 import { TAGESZIELE, leererFortschritt, type Thema } from '../progress/zustand';
-import { aendern, aktuelleAbzeichen, ersetzen, themaAnwenden, zustand } from './app';
+import { aendern, aktuelleAbzeichen, ersetzen, migrationsKontext, themaAnwenden, zustand } from './app';
 import { h } from './dom';
 import { icon } from './icons';
 import { ring } from './ring';
@@ -58,7 +58,7 @@ export function profilAnsicht(): HTMLElement {
     const file = datei.files?.[0];
     if (!file) return;
     try {
-      const neu = importText(await file.text());
+      const neu = importText(await file.text(), migrationsKontext());
       if (!confirm('Den aktuellen Fortschritt durch die importierte Datei ersetzen?')) return;
       ersetzen(neu);
       themaAnwenden();

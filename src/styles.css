@@ -264,6 +264,8 @@ body:has(.sitzung) .app-inhalt { padding: 0; max-width: none; }
 .karten-symbol { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: var(--akzent-weich); color: var(--akzent); flex-shrink: 0; }
 .einleitung { color: var(--text-2); font-size: 1.02rem; }
 .hinweis-klein { font-size: 0.86rem; color: var(--text-2); }
+.ergebnis-einplanung { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.ergebnis-einplanung .icon { width: 1.1em; height: 1.1em; flex-shrink: 0; }
 .leer-hinweis { color: var(--text-2); }
 .label { display: block; font-weight: 700; font-size: 0.85rem; margin: 10px 0 6px; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.05em; }
 .meta { color: var(--text-2); }
@@ -529,6 +531,20 @@ a.status-abgeschlossen:active .knoten-kreis { box-shadow: 0 1px 0 var(--phase-du
 .feedback-details ul { padding-left: 1.1em; margin: 6px 0 0; }
 .feedback-details li { margin-bottom: 6px; }
 .feedback-hinweis { display: flex; gap: 6px; align-items: center; margin: 12px 0 0; font-size: 0.88rem; font-weight: 700; color: var(--text-2); }
+.sicherheit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 12px; }
+.sicherheit-frage { font-size: 0.9rem; font-weight: 750; color: var(--text-2); }
+.sicherheit-knoepfe { display: flex; gap: 8px; flex-wrap: wrap; }
+.sicherheit-knopf { min-height: 40px; padding: 6px 14px; border-radius: 999px; font-size: 0.9rem; background: var(--flaeche); color: var(--text); box-shadow: inset 0 0 0 2px var(--rand-stark); }
+.sicherheit-knopf:hover { background: var(--flaeche-2); }
+.sicherheit-knopf[aria-pressed='true'] { background: var(--richtig-dunkel); color: #fff; box-shadow: none; }
+.sicherheit-knopf[data-sicher='false'][aria-pressed='true'] { background: var(--warnung); }
+.sicherheit-knopf kbd { font: 700 0.72rem var(--mono); padding: 1px 5px; border-radius: 6px; background: rgb(0 0 0 / 0.08); }
+.sicherheit-knopf[aria-pressed='true'] kbd { background: rgb(255 255 255 / 0.22); }
+.sicherheit-hinweis { flex-basis: 100%; margin: 0; font-size: 0.8rem; color: var(--text-2); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .sicherheit-knopf[aria-pressed='true'] { color: #0b0d1a; } :root:not([data-theme='light']) .sicherheit-knopf[aria-pressed='true'] kbd { background: rgb(0 0 0 / 0.15); } }
+:root[data-theme='dark'] .sicherheit-knopf[aria-pressed='true'] { color: #0b0d1a; }
+:root[data-theme='dark'] .sicherheit-knopf[aria-pressed='true'] kbd { background: rgb(0 0 0 / 0.15); }
+@media (hover: none) { .sicherheit-knopf kbd { display: none; } }
 
 /* ----- Optionen ----- */
 .optionen { display: grid; gap: 10px; }
@@ -722,12 +738,15 @@ tbody tr:hover { background: color-mix(in srgb, var(--akzent-weich) 40%, transpa
 .konfetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 100; }
 
 /* ----- Wiederholen ----- */
-.boxen { list-style: none; padding: 0; margin: 4px 0 14px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; align-items: end; }
+.boxen { list-style: none; padding: 0; margin: 4px 0 14px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; align-items: end; }
 .box { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
 .box-saeule { width: 100%; max-width: 64px; min-height: 10px; border-radius: 12px 12px 6px 6px; background: var(--verlauf); opacity: 0.9; transition: height 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .box-zahl { font-size: 1.15rem; font-weight: 850; }
 .box-name { font-size: 0.74rem; font-weight: 750; color: var(--text-2); }
 .box-intervall { font-size: 0.68rem; color: var(--text-3); }
+.box-kontrolle .box-saeule { background: var(--richtig); opacity: 0.75; }
+.box-kontrolle .box-name { white-space: nowrap; font-size: 0.7rem; }
+.wiederholen-weitere { margin: 8px 0 0; text-align: center; }
 .auswahlfeld, .suchfeld {
   width: 100%; min-height: 50px; padding: 10px 14px; border-radius: 14px; border: 2px solid var(--rand);
   background: var(--flaeche); color: var(--text); font: inherit; margin-bottom: 12px;

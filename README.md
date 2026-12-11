@@ -7,7 +7,7 @@ Software Engineering für C++- und Embedded-Entwickler in kurzen, spielerischen 
 - Lektionen von 3 bis 7 Minuten, mindestens die Hälfte jeder Lektion sind Übungen
 - 9 Übungstypen, darunter „Erklären“ in eigenen Worten mit Selbstbewertung, alle per Antippen, Maus oder Tastatur bedienbar
 - XP, Tages-Streak, einstellbares Tagesziel, Level (Junior → Mid → Senior → Principal), 17 Abzeichen
-- Wiederholung nach dem Leitner-System (5 Boxen) und Mischtraining über Module hinweg
+- Verteiltes Wiederholen **aller** beantworteten Übungen nach dem Leitner-System (5 Boxen plus Kontrolle gemeisterter Übungen), mit Selbsteinschätzung „Sicher gewusst / eher geraten“, und Mischtraining über Module hinweg
 - Kurzer Theorieteil vor den Übungen (Warum? Kernidee, Merksatz), während der Lektion jederzeit nachlesbar
 - Spickzettel zum Nachschlagen, z. B. welches C++-Architekturmuster man wann einsetzt
 - Labor-Aufgaben für den eigenen Rechner, Glossar, Links auf Primärquellen
@@ -34,6 +34,25 @@ Software Engineering für C++- und Embedded-Entwickler in kurzen, spielerischen 
 | 13 Senior-Kompetenzen | Technische Schulden, Legacy-Code, Trade-offs, umkehrbare Entscheidungen, Schätzen, Risiken, Kommunikation, Mentoring | 8 |
 
 Zusammen 168 Lektionen. Neue Lektionen lassen sich jederzeit ergänzen, siehe unten.
+
+### Wie die Wiederholung funktioniert
+
+- Nach jeder **richtigen** Antwort fragt die App kurz: **„Sicher gewusst“** (vorausgewählt, Taste `S`) oder **„Eher geraten“** (Taste `G`). Die XP ändern sich dadurch nicht, nur die Planung der Wiederholung.
+- **Jede** beantwortete Übung kommt in die Wiederholungs-Boxen, auch im Mischtraining:
+
+  | Ergebnis | Neue Karte |
+  |---|---|
+  | falsch | Box 1, heute fällig |
+  | richtig, aber „eher geraten“ | Box 1, morgen fällig |
+  | richtig und „sicher“ | Box 2, in 3 Tagen fällig |
+
+  Hat eine Übung schon eine Karte, stuft eine schlechtere Antwort sie herunter; eine bessere zieht sie nicht vor.
+- In der Wiederholung steigt eine Übung bei „richtig und sicher“ eine Box auf. Falsch oder geraten: zurück in Box 1. Abstände: Box 1 → 1 Tag, Box 2 → 3, Box 3 → 7, Box 4 → 16, Box 5 → 35 Tage.
+- Wer eine Übung in Box 5 sicher weiss, hat sie **gemeistert**. Sie kommt alle 90 Tage zur Kontrolle und fällt bei einem Fehler zurück in Box 1.
+- Ab Box 3 erscheinen Lückentexte **ohne Bausteine**: Man tippt die Begriffe selbst (freier Abruf statt Wiedererkennen).
+- Höchstens 12 Übungen pro Runde, zuerst die niedrigen Boxen, gemischt und möglichst nie zwei Übungen derselben Lektion hintereinander.
+
+Begründung und Belege: [ADR 0010](docs/adr/0010-wiederholung-aller-uebungen.md).
 
 Welche Lernprinzipien die App umsetzt, steht in [ADR 0005](docs/adr/0005-lerndidaktik.md), warum es Theorie und Spickzettel gibt in [ADR 0009](docs/adr/0009-theorie-und-spickzettel.md). Warum Embedded, Systemarchitektur und Sicherheit dazugekommen sind und wie das Design aufgebaut ist, steht in [ADR 0008](docs/adr/0008-embedded-architektur-und-neues-design.md).
 

@@ -46,7 +46,10 @@ export function ergebnisAnsicht(
       h('div', { class: 'balken', role: 'progressbar', 'aria-label': 'Fortschritt zum nächsten Level', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(lvl.anteil * 100) },
         h('span', { style: `width:${lvl.anteil * 100}%` })),
     ),
-    !e.fehlerfrei ? h('p', { class: 'hinweis-klein' }, 'Falsch beantwortete Übungen liegen jetzt in deiner Wiederholungs-Box.') : null,
+    e.einplanung?.uebungen
+      ? h('p', { class: 'hinweis-klein ergebnis-einplanung' }, icon('wiederholen'),
+          `${e.einplanung.uebungen} ${e.einplanung.uebungen === 1 ? 'Übung' : 'Übungen'} eingeplant, davon ${e.einplanung.morgen} bis morgen wieder fällig.`)
+      : null,
     zusatz,
     h('div', { class: 'knopf-reihe' },
       aktionen.map((a) => h('a', { class: `knopf ${a.primaer ? 'knopf-primaer' : 'knopf-sekundaer'} knopf-gross`, href: a.href }, a.text, a.primaer ? icon('pfeilRechts') : null))),
