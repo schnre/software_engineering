@@ -1,0 +1,533 @@
+{
+  "$schema": "../../schema/spickzettel.schema.json",
+  "id": "templates-werkzeuge",
+  "titel": "Welches Template-Werkzeug wann",
+  "untertitel": "Überladung, if constexpr, Concept, SFINAE und Co.",
+  "phasen": [
+    3
+  ],
+  "einleitung": "Generischer Code beantwortet zwei verschiedene Fragen, und für jede gibt es eigene Werkzeuge:\n\n- **Welche Funktion wird aufgerufen?** Das entscheidet die Überladungsauflösung anhand der **Signatur**: Überladung, Concept, früher SFINAE.\n- **Was passiert im Rumpf für diesen Typ?** Das entscheidet `if constexpr`, nachdem die Funktion schon gewählt ist.\n\nWer eine Bedingung an den falschen Ort schreibt, bekommt entweder harte Fehler statt einer Ausweich-Überladung oder doppelten Code. Die Entscheidungshilfe führt vom Ziel zum Werkzeug.",
+  "entscheidung": {
+    "frage": "Was willst du erreichen?",
+    "zeilen": [
+      {
+        "wenn": "zwei, drei bekannte Typen je eigen behandeln willst",
+        "dann": "Gewöhnliche Überladung",
+        "eintrag": "ueberladung"
+      },
+      {
+        "wenn": "denselben Algorithmus für viele Typen schreiben willst",
+        "dann": "Funktions-Template",
+        "eintrag": "funktions-template"
+      },
+      {
+        "wenn": "festlegen willst, welche Typen ein Template überhaupt annimmt",
+        "dann": "Concept in der Signatur",
+        "eintrag": "concept"
+      },
+      {
+        "wenn": "eine eigene Schnittstelle (Methoden, Typen) als Anforderung beschreiben willst",
+        "dann": "Eigenes Concept mit `requires`-Ausdruck",
+        "eintrag": "eigenes-concept"
+      },
+      {
+        "wenn": "im Rumpf je nach Typ anderen Code brauchst",
+        "dann": "`if constexpr`",
+        "eintrag": "if-constexpr"
+      },
+      {
+        "wenn": "eine Eigenschaft eines Typs beim Übersetzen abfragen willst",
+        "dann": "Type Trait",
+        "eintrag": "type-trait"
+      },
+      {
+        "wenn": "für nicht unterstützte Typen eine lesbare Fehlermeldung willst und keine Ausweich-Überladung existiert",
+        "dann": "`static_assert`",
+        "eintrag": "static-assert"
+      },
+      {
+        "wenn": "Code mit `enable_if` oder `void_t` liest oder pflegst",
+        "dann": "SFINAE verstehen, bei Gelegenheit durch Concepts ersetzen",
+        "eintrag": "sfinae"
+      },
+      {
+        "wenn": "beliebig viele Argumente annehmen und auf alle dieselbe Operation anwenden willst",
+        "dann": "Parameter Pack und Fold Expression",
+        "eintrag": "variadisch"
+      },
+      {
+        "wenn": "Argumente unverändert an einen Konstruktor weiterreichen willst",
+        "dann": "Perfect Forwarding",
+        "eintrag": "forwarding"
+      },
+      {
+        "wenn": "zwei Überladungen mit Concepts hast und die speziellere gewinnen soll",
+        "dann": "Concepts aufeinander aufbauen (Subsumption)",
+        "eintrag": "concept"
+      }
+    ]
+  },
+  "eintraege": [
+    {
+      "id": "ueberladung",
+      "name": "Gewöhnliche Überladung",
+      "kategorie": "Auswahl",
+      "kurz": "Mehrere Funktionen mit demselben Namen und verschiedenen Parametertypen. Der Compiler wählt die am besten passende.",
+      "problem": "Für eine Handvoll bekannter Typen braucht es je eigenen Code, ohne Template-Maschinerie.",
+      "wann": [
+        "Es sind wenige, feste Typen",
+        "Der Code pro Typ unterscheidet sich wirklich",
+        "Die Funktion soll in einer `.cpp`-Datei stehen können"
+      ],
+      "nichtWann": [
+        "Der Code ist für alle Typen gleich: Dann wird es kopierter Code",
+        "Implizite Umwandlungen machen die Auswahl unklar, z. B. `int` gegen `long` und `double`"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "void sende(std::uint8_t wert);",
+          "void sende(float wert);",
+          "void sende(std::string_view text);",
+          "",
+          "sende(3.5f);  // wählt die float-Variante"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Jede Überladung ist eine normale Funktion mit eigener Definition."
+          },
+          {
+            "zeile": 5,
+            "text": "Exakte Übereinstimmung schlägt jede Umwandlung."
+          }
+        ]
+      },
+      "kosten": "Keine Laufzeitkosten. Jede neue Variante ist eigener Code, der gepflegt werden muss.",
+      "verwandt": [
+        "funktions-template",
+        "concept"
+      ],
+      "lektionen": [
+        "p3-m1-l2"
+      ]
+    },
+    {
+      "id": "funktions-template",
+      "name": "Funktions-Template",
+      "kategorie": "Grundlage",
+      "kurz": "Ein Bauplan, aus dem der Compiler für jeden benutzten Typ eine eigene Funktion erzeugt.",
+      "problem": "Derselbe Algorithmus soll für `int`, `float` und eigene Typen gelten, ohne ihn zu kopieren.",
+      "wann": [
+        "Der Algorithmus ist für alle Typen gleich",
+        "Die Typen sind beim Übersetzen bekannt"
+      ],
+      "nichtWann": [
+        "Die Typen werden erst zur Laufzeit gewählt (dann `virtual` oder `std::variant`)",
+        "Das Template würde jeden Typ annehmen, obwohl nur wenige passen: dann mit Concept einschränken"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "template <typename T>",
+          "T begrenze(T x, T lo, T hi) {",
+          "    return x < lo ? lo : (hi < x ? hi : x);",
+          "}",
+          "",
+          "begrenze(7, 0, 5);      // T = int",
+          "begrenze(7, 0.0, 5.0);  // Fehler: T int oder double?"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Ohne Einschränkung passt jeder Typ, Fehler zeigen sich erst im Rumpf."
+          },
+          {
+            "zeile": 6,
+            "text": "`T` wird aus den Argumenten abgeleitet."
+          },
+          {
+            "zeile": 7,
+            "text": "Widersprüchliche Ableitung: Das Übersetzen scheitert."
+          }
+        ]
+      },
+      "kosten": "Code steht im Header. Jeder benutzte Typ erzeugt eine eigene Instanz: längere Übersetzung, grösseres Programm.",
+      "verwandt": [
+        "concept",
+        "ueberladung"
+      ],
+      "lektionen": [
+        "p3-m1-l1",
+        "p3-m1-l2"
+      ]
+    },
+    {
+      "id": "concept",
+      "name": "Concept in der Signatur",
+      "kategorie": "Auswahl",
+      "kurz": "Schränkt ein, welche Typen ein Template annimmt. Für andere Typen fällt die Überladung weg.",
+      "problem": "Ein ungeprüftes Template scheitert tief in der Implementierung, mit langen Meldungen, und verdrängt passendere Überladungen.",
+      "wann": [
+        "Ein Template soll nur bestimmte Typen annehmen",
+        "Für andere Typen soll eine andere Überladung greifen",
+        "Die Anforderungen sollen in der Schnittstelle stehen statt im Kommentar"
+      ],
+      "nichtWann": [
+        "Der Code soll für alle Typen gleich bleiben und nur intern verzweigen: dann `if constexpr`",
+        "Der Projektstandard ist älter als C++20"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "template <std::integral T>",
+          "T halbiere(T x) { return x / 2; }",
+          "",
+          "void protokolliere(std::floating_point auto wert);",
+          "",
+          "halbiere(3.5);  // Fehler: integral nicht erfüllt"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Concept statt `typename`: nur ganzzahlige Typen."
+          },
+          {
+            "zeile": 4,
+            "text": "Abgekürzte Schreibweise mit `auto`."
+          },
+          {
+            "zeile": 6,
+            "text": "Die Meldung nennt das verletzte Concept an der Aufrufstelle."
+          }
+        ]
+      },
+      "kosten": "Keine Laufzeitkosten. Etwas längere Übersetzung. Speziellere Concepts gewinnen nur, wenn sie das allgemeinere über `&&` einschliessen.",
+      "verwandt": [
+        "eigenes-concept",
+        "sfinae",
+        "if-constexpr"
+      ],
+      "lektionen": [
+        "p3-m1-l3"
+      ]
+    },
+    {
+      "id": "eigenes-concept",
+      "name": "Eigenes Concept mit `requires`-Ausdruck",
+      "kategorie": "Auswahl",
+      "kurz": "Beschreibt strukturell, welche Ausdrücke und Typen ein Typ bieten muss.",
+      "problem": "Eine Schnittstelle (Sensor, Treiber, Policy) soll beim Übersetzen geprüft werden, ohne Basisklasse und ohne vtable.",
+      "wann": [
+        "Templates erwarten eine bestimmte Schnittstelle",
+        "Fakes für Tests sollen dieselbe Prüfung durchlaufen wie die echten Typen"
+      ],
+      "nichtWann": [
+        "Ein Standard-Concept passt schon (`std::integral`, `std::invocable`, `std::ranges::range`)",
+        "Die Implementierung wird zur Laufzeit gewählt"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "template <typename T>",
+          "concept Sensor = requires(const T s) {",
+          "    { s.lese() } -> std::convertible_to<float>;",
+          "    requires sizeof(T) <= 64;",
+          "};",
+          "static_assert(Sensor<Ntc>);"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 3,
+            "text": "Der Ausdruck muss übersetzbar sein, das Ergebnis in `float` umwandelbar."
+          },
+          {
+            "zeile": 4,
+            "text": "Verschachtelte Anforderung: muss `true` ergeben. Ohne `requires` davor würde nur geprüft, ob sie übersetzt."
+          },
+          {
+            "zeile": 6,
+            "text": "Neben der Implementierung dokumentiert und geprüft."
+          }
+        ]
+      },
+      "kosten": "Keine Laufzeitkosten. Ein Concept prüft nur Syntax, nicht Bedeutung: Ein guter Name ist wichtig.",
+      "verwandt": [
+        "concept",
+        "static-assert"
+      ],
+      "lektionen": [
+        "p3-m1-l3"
+      ]
+    },
+    {
+      "id": "if-constexpr",
+      "name": "`if constexpr`",
+      "kategorie": "Rumpf",
+      "kurz": "Verzweigt beim Übersetzen. Der nicht gewählte Zweig wird für diesen Typ verworfen.",
+      "problem": "Im Rumpf eines Templates braucht ein Typ Code, der für andere Typen gar nicht übersetzbar wäre.",
+      "wann": [
+        "Die Funktion soll für alle Typen gelten und nur im Detail abweichen",
+        "Ein Zweig nutzt Ausdrücke, die es nur für manche Typen gibt"
+      ],
+      "nichtWann": [
+        "Andere Überladungen sollen für manche Typen greifen: `if constexpr` wirkt erst nach der Auswahl",
+        "Die Bedingung steht erst zur Laufzeit fest"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "template <typename T>",
+          "void schreibe(Puffer& p, const T& w) {",
+          "    if constexpr (std::is_enum_v<T>) {",
+          "        schreibe(p, static_cast<std::underlying_type_t<T>>(w));",
+          "    } else {",
+          "        p.schreibeBytes(&w, sizeof w);",
+          "    }",
+          "}"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 3,
+            "text": "Die Bedingung muss ein konstanter Ausdruck sein."
+          },
+          {
+            "zeile": 4,
+            "text": "Wird nur für Enum-Typen übersetzt, sonst wäre `underlying_type_t` ungültig."
+          }
+        ]
+      },
+      "kosten": "Keine Laufzeitkosten. Viele Zweige machen eine Funktion unübersichtlich: Ab drei, vier Fällen lieber getrennte Überladungen.",
+      "verwandt": [
+        "concept",
+        "type-trait",
+        "static-assert"
+      ],
+      "lektionen": [
+        "p3-m1-l2"
+      ]
+    },
+    {
+      "id": "type-trait",
+      "name": "Type Trait",
+      "kategorie": "Abfrage",
+      "kurz": "Ein Template, das eine Frage über einen Typ beantwortet (`_v`) oder einen Typ umformt (`_t`).",
+      "problem": "Concepts, `if constexpr` und `static_assert` brauchen eine Bedingung über Typen.",
+      "wann": [
+        "Für Bedingungen in `if constexpr`, `static_assert` oder Concepts",
+        "Ein eigener Trait: allgemeines Template mit `false`, partielle Spezialisierung mit `true`"
+      ],
+      "nichtWann": [
+        "Es gibt den Trait schon in `<type_traits>`",
+        "Die Frage betrifft Ausdrücke (hat `T` ein `size()`?): Das beschreibt ein `requires`-Ausdruck lesbarer"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "template <typename T> struct istOptional : std::false_type {};",
+          "template <typename T>",
+          "struct istOptional<std::optional<T>> : std::true_type {};",
+          "",
+          "static_assert(istOptional<std::optional<int>>::value);",
+          "static_assert(std::is_same_v<std::remove_cvref_t<const int&>, int>);"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Allgemeiner Fall: `false`."
+          },
+          {
+            "zeile": 3,
+            "text": "Partielle Spezialisierung für jedes `std::optional<T>`."
+          },
+          {
+            "zeile": 6,
+            "text": "Ein umformender Trait aus der Standardbibliothek."
+          }
+        ]
+      },
+      "kosten": "Keine Laufzeitkosten. Eigene Traits sind schwerer zu lesen als ein Concept mit `requires`-Ausdruck.",
+      "verwandt": [
+        "if-constexpr",
+        "eigenes-concept"
+      ],
+      "lektionen": [
+        "p3-m1-l2"
+      ]
+    },
+    {
+      "id": "static-assert",
+      "name": "`static_assert`",
+      "kategorie": "Prüfung",
+      "kurz": "Bricht das Übersetzen mit einer eigenen Meldung ab, wenn eine Bedingung falsch ist.",
+      "problem": "Ein Template würde für unpassende Typen falschen Code erzeugen oder mit einer unverständlichen Meldung scheitern.",
+      "wann": [
+        "Für Typen, die nie unterstützt werden sollen, und es gibt keine Ausweich-Überladung",
+        "Als Prüfung neben einer Implementierung, z. B. `static_assert(Sensor<Ntc>)`"
+      ],
+      "nichtWann": [
+        "Eine andere Überladung soll für diese Typen greifen: Der Rumpf wird erst nach der Auswahl übersetzt, dann ist es zu spät"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "template <typename T>",
+          "void inFlash(const T& wert) {",
+          "    static_assert(std::is_trivially_copyable_v<T>,",
+          "                  \"inFlash braucht einen per memcpy kopierbaren Typ\");",
+          "    // ...",
+          "}"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 3,
+            "text": "Wird bei der Instanziierung für jedes `T` geprüft."
+          },
+          {
+            "zeile": 4,
+            "text": "Die Meldung erscheint wörtlich in der Compiler-Ausgabe."
+          }
+        ]
+      },
+      "kosten": "Keine Laufzeitkosten. Verhindert nicht, dass die Funktion als Kandidat gewählt wird.",
+      "verwandt": [
+        "concept",
+        "if-constexpr"
+      ],
+      "lektionen": [
+        "p3-m1-l2"
+      ]
+    },
+    {
+      "id": "sfinae",
+      "name": "SFINAE (`enable_if`)",
+      "kategorie": "Auswahl, veraltet",
+      "kurz": "Ungültige Typen beim Einsetzen in die Signatur schliessen eine Überladung still aus. Der Vorläufer von Concepts.",
+      "problem": "Vor C++20 gab es keinen anderen Weg, ein Template in der Signatur einzuschränken.",
+      "wann": [
+        "Der Code muss mit C++17 oder älter übersetzen",
+        "Du liest oder pflegst bestehende Bibliotheken"
+      ],
+      "nichtWann": [
+        "Neuer Code mit C++20: Concepts sind lesbarer und liefern bessere Meldungen"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "template <typename T,",
+          "          std::enable_if_t<std::is_integral_v<T>, int> = 0>",
+          "T halbiere(T x) { return x / 2; }",
+          "",
+          "// gleichbedeutend seit C++20:",
+          "// template <std::integral T> T halbiere(T x);"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 2,
+            "text": "Für nicht ganzzahlige `T` gibt es `enable_if_t` nicht, die Überladung fällt weg."
+          },
+          {
+            "zeile": 6,
+            "text": "Dieselbe Einschränkung als Concept."
+          }
+        ]
+      },
+      "kosten": "Keine Laufzeitkosten, aber schwer lesbar und lange Fehlermeldungen.",
+      "verwandt": [
+        "concept",
+        "type-trait"
+      ],
+      "lektionen": [
+        "p3-m1-l2"
+      ]
+    },
+    {
+      "id": "variadisch",
+      "name": "Parameter Pack und Fold Expression",
+      "kategorie": "Argumente",
+      "kurz": "Ein Template für null oder mehr Argumente beliebiger Typen. Eine Fold Expression verknüpft alle mit einem Operator.",
+      "problem": "Log-Funktionen, Fabriken und Tupel brauchen eine beliebige Anzahl typsicherer Argumente.",
+      "wann": [
+        "Die Anzahl der Argumente ist offen",
+        "Auf alle Argumente soll dieselbe Operation angewendet werden"
+      ],
+      "nichtWann": [
+        "Alle Argumente haben denselben Typ und die Anzahl ist zur Laufzeit offen: dann `std::span` oder ein Container",
+        "Ein Operator liefert einen anderen Typ als seine Operanden (`==`, `<`): Ein Fold über das ganze Pack ergibt dann selten, was man meint"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "template <typename... T>",
+          "void logge(const T&... teile) {",
+          "    ((std::clog << teile << ' '), ...);",
+          "    std::clog << '(' << sizeof...(teile) << \")\\n\";",
+          "}"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "`T` ist ein Pack aus null oder mehr Typen."
+          },
+          {
+            "zeile": 3,
+            "text": "Fold über den Kommaoperator: der Reihe nach von links nach rechts."
+          },
+          {
+            "zeile": 4,
+            "text": "`sizeof...` liefert die Anzahl der Elemente."
+          }
+        ]
+      },
+      "kosten": "Jede Kombination von Argumenttypen erzeugt eine eigene Instanz.",
+      "verwandt": [
+        "forwarding",
+        "funktions-template"
+      ],
+      "lektionen": [
+        "p3-m1-l1"
+      ]
+    },
+    {
+      "id": "forwarding",
+      "name": "Perfect Forwarding",
+      "kategorie": "Argumente",
+      "kurz": "Reicht Argumente mit ihrer ursprünglichen Wertkategorie weiter: Temporäre bleiben rvalues, benannte lvalues.",
+      "problem": "Eine Hüllfunktion wie `emplace` oder `make_unique` soll weder unnötig kopieren noch fremde Variablen plündern.",
+      "wann": [
+        "Argumente werden an einen Konstruktor oder eine andere Funktion weitergereicht",
+        "Zusammen mit einem Parameter Pack: `std::forward<A>(args)...`"
+      ],
+      "nichtWann": [
+        "Die Funktion verwendet das Argument selbst mehrmals: Nach dem ersten Weiterreichen kann es verschoben sein",
+        "Der Parameter ist keine Forwarding-Referenz (`T&&` mit abgeleitetem `T`)"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "template <typename... A>",
+          "void Liste::emplace(A&&... args) {",
+          "    elemente_.emplace_back(std::forward<A>(args)...);",
+          "}"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 2,
+            "text": "`A&&` mit abgeleitetem `A` ist eine Forwarding-Referenz."
+          },
+          {
+            "zeile": 3,
+            "text": "Pro Argument ein `std::forward`, das `...` wiederholt das Muster."
+          }
+        ]
+      },
+      "kosten": "Keine Laufzeitkosten. Fehlerquelle: `std::move` statt `std::forward` plündert benannte Argumente des Aufrufers.",
+      "verwandt": [
+        "variadisch"
+      ],
+      "lektionen": [
+        "p3-m1-l1"
+      ]
+    }
+  ]
+}
