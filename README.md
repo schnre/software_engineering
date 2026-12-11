@@ -45,6 +45,7 @@ Voraussetzung: Node.js 20 oder neuer.
 npm install
 npm run dev        # Entwicklungsserver mit Live-Reload
 npm run validate   # alle Lektionen prüfen
+npm run lernqualitaet  # Qualitätsregeln und Rate-Quoten messen (siehe „Qualitätsregeln“)
 npm test           # Logik-Tests und Lösbarkeit aller Übungen
 npm run build      # validieren, Typen prüfen, nach dist/ bauen
 npm run preview    # gebaute Version ansehen
@@ -64,7 +65,7 @@ npm run preview    # gebaute Version ansehen
 │  ├─ phase-1 … phase-13 eine JSON-Datei pro Lektion
 │  └─ spickzettel/      eine JSON-Datei pro Spickzettel
 ├─ schema/         lesson.schema.json, spickzettel.schema.json
-├─ scripts/validate-content.mjs
+├─ scripts/      validate-content.mjs, lernqualitaet.mjs (+ -regeln.mjs, .json)
 ├─ tests/
 ├─ docs/adr/       Architecture Decision Records
 └─ .github/workflows/  validate.yml, deploy.yml
@@ -214,8 +215,48 @@ Zusätzlich zum Schema prüft `scripts/validate-content.mjs`:
 - kein „ß“ (Schweizer Rechtschreibung)
 - `theorie`: Tabellenzeilen passen zum Kopf, `theorie.spickzettel` existiert, Warnung ab 220 Wörtern
 - Spickzettel: Schema, Dateiname = `id`, eindeutige Eintrag-ids, `verwandt`, `entscheidung.eintrag` und `lektionen` zeigen auf Existierendes, kein „ß“
+- Qualitätsregeln (siehe unten): Verstösse in strikten Phasen sind Fehler, sonst eine Warnzeile pro Phase
 
 `tests/inhalte.test.ts` löst zusätzlich jede Übung mit der hinterlegten Lösung.
+
+### Qualitätsregeln
+
+Damit Übungen Verständnis prüfen und sich nicht durch Rate-Muster lösen lassen, misst `npm run lernqualitaet` jede Lektion an diesen Regeln (Logik in `scripts/lernqualitaet-regeln.mjs`, Begründung in [ADR 0013](docs/adr/0013-messbare-qualitaetsregeln.md)):
+
+| Kennung | Regel |
+|---|---|
+| `Q-LAENGE` | Einfachauswahl: Die richtige Option ist höchstens 1,4-mal so lang wie die falschen im Schnitt (Zeichen ohne Markdown) |
+| `Q-LAENGE-LEKTION` | Die richtige Option ist höchstens in der Hälfte der Einfachauswahl-Übungen einer Lektion die (eindeutig) längste; gilt ab zwei solchen Übungen |
+| `Q-FEST` | Mindestens zwei Übungen mit `fest: true` in einer Lektion haben nicht alle dieselbe richtige Position; phasenweit höchstens 50 % mit `korrekt: 0` |
+| `Q-BEGRUENDUNG` | Die Begründung jeder richtigen Option hat mindestens 8 Wörter und ist nicht nur „Richtig.“ |
+| `Q-THEORIE` | Die Lektion hat `theorie` |
+| `Q-TIPP` | `code-lesen`, `fehler-finden`, `lueckentext` und `erklaeren` haben einen `hinweis` |
+| `Q-ERKLAEREN` | Die Lektion hat mindestens eine Übung vom Typ `erklaeren` (übersprungen, solange das Schema den Typ nicht kennt) |
+| `Q-BAUSTEINE` | Lückentexte mit `auswahl` haben mindestens einen Baustein mehr als Lücken |
+
+```bash
+npm run lernqualitaet                         # Übersicht über alle Phasen, Verstösse pro Lektion, Rate-Quoten
+npm run lernqualitaet -- --phase 3            # nur Phase 3
+npm run lernqualitaet -- --json bericht.json  # Bericht zusätzlich als JSON
+npm run lernqualitaet -- --strikt             # Exit-Code 1 bei Verstössen in strikten Phasen
+```
+
+Die Rate-Quoten zeigen, wie viele Einfachauswahl-Übungen man mit reinen Rate-Strategien lösen würde („immer die längste Option“, „bei `fest` immer A“, Zufall). Ziel: „längste Option“ höchstens 10 Prozentpunkte über Zufall.
+
+Schwellen, Strikt-Liste und Ausnahmen stehen in `scripts/lernqualitaet.json`:
+
+```json
+{
+  "laengeFaktor": 1.4,
+  "begruendungMinWoerter": 8,
+  "strikt": [3],
+  "ausnahmen": [{ "lektion": "p1-m1-l1", "schritt": 3, "regel": "Q-FEST", "grund": "Zahlenwerte, natürliche Reihenfolge" }]
+}
+```
+
+**Eine Phase scharf schalten (Ratsche):** Ist eine Phase überarbeitet und meldet `npm run lernqualitaet -- --phase N` keine Verstösse mehr, die Nummer in `strikt` eintragen. Ab dann ist jeder neue Verstoss in dieser Phase ein Fehler in `npm run validate` und damit in der CI. Eine Phase wird nicht wieder aus `strikt` entfernt.
+
+**Ausnahmen** nur für fachlich begründete Fälle, immer mit `grund`. `schritt` ist die Schrittnummer ab 1 (wie im Bericht); ohne `schritt` gilt die Ausnahme für die ganze Lektion. Der Bericht listet alle Ausnahmen separat und markiert solche, die nicht mehr greifen.
 
 ### Inhaltliche Richtlinien
 

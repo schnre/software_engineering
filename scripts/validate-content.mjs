@@ -5,6 +5,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, basename, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Ajv from 'ajv';
+import { bericht as qualitaetsBericht, pruefeKonfig, schrittTypenAusSchema, striktVerstoesse } from './lernqualitaet-regeln.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const CONTENT = join(ROOT, 'content');
@@ -218,6 +219,27 @@ for (const l of lektionen.values()) {
   }
 }
 
+// --- Qualitätsregeln (scripts/lernqualitaet-regeln.mjs, ADR 0013)
+// Strikte Phasen: jeder Verstoss ist ein Fehler. Übrige Phasen: eine Warnzeile pro Phase.
+const QUALITAET_KONFIG = 'scripts/lernqualitaet.json';
+const qualitaetKonfig = lesen(join(ROOT, QUALITAET_KONFIG));
+let striktePhasen = 0;
+if (qualitaetKonfig) {
+  const konfigFehler = pruefeKonfig(qualitaetKonfig);
+  for (const f of konfigFehler) melde(QUALITAET_KONFIG, f);
+  if (!konfigFehler.length) {
+    for (const [i, a] of qualitaetKonfig.ausnahmen.entries()) {
+      if (!lektionen.has(a.lektion)) melde(QUALITAET_KONFIG, `ausnahmen[${i}]: Lektion ${a.lektion} existiert nicht`);
+    }
+    const q = qualitaetsBericht([...lektionen.values()], qualitaetKonfig, { schrittTypen: schrittTypenAusSchema(schema) });
+    striktePhasen = qualitaetKonfig.strikt.length;
+    for (const v of striktVerstoesse(q)) melde('Qualität', v);
+    for (const p of q.phasen) {
+      if (!p.strikt && p.anzahl) warne(`Phase ${p.phase}`, `${p.anzahl} Qualitätshinweise, \`npm run lernqualitaet -- --phase ${p.phase}\``);
+    }
+  }
+}
+
 // --- Ausgabe
 for (const w of warnungen) console.warn(`⚠ ${w}`);
 if (fehler.length) {
@@ -226,4 +248,4 @@ if (fehler.length) {
   process.exit(1);
 }
 const anzahlEintraege = [...spickzettel.values()].reduce((n, z) => n + z.eintraege.length, 0);
-console.log(`✓ ${lektionen.size} Lektionen (${mitTheorie} mit Theorie), ${spickzettel.size} Spickzettel (${anzahlEintraege} Einträge) und Curriculum sind gültig.`);
+console.log(`✓ ${lektionen.size} Lektionen (${mitTheorie} mit Theorie), ${spickzettel.size} Spickzettel (${anzahlEintraege} Einträge) und Curriculum sind gültig, Qualität: ${striktePhasen} ${striktePhasen === 1 ? 'Phase' : 'Phasen'} strikt.`);
