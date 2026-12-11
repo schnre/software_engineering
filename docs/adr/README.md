@@ -14,6 +14,8 @@ Hier sind die wichtigen Architektur-Entscheidungen der Engineering Academy festg
 | [0008](0008-embedded-architektur-und-neues-design.md) | Embedded, Systemarchitektur, Sicherheit und neues Design | Angenommen |
 | [0009](0009-theorie-und-spickzettel.md) | Theorieteil pro Lektion und Spickzettel | Angenommen |
 | [0010](0010-wiederholung-aller-uebungen.md) | Verteiltes Wiederholen aller Übungen mit Selbsteinschätzung | Angenommen |
+| [0011](0011-selbsterklaerung.md) | Selbsterklärung mit Musterantwort und Selbstbewertung | Angenommen |
+| [0013](0013-messbare-qualitaetsregeln.md) | Messbare Qualitätsregeln für Übungen | Angenommen |
 
 ## Neue ADR anlegen
 

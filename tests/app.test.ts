@@ -46,6 +46,17 @@ function beantworten(s: Schritt, richtig: boolean) {
     case 'fehler-finden':
       el.querySelector<HTMLElement>(`.zeile-knopf[data-nr="${s.fehlerZeile}"]`)!.click();
       break;
+    case 'erklaeren': {
+      const feld = el.querySelector<HTMLTextAreaElement>('.erklaeren-feld')!;
+      feld.value = s.musterantwort;
+      feld.dispatchEvent(new Event('input'));
+      el.querySelector<HTMLElement>('.erklaeren-vergleichen')!.click();
+      // Richtig: alle Kernpunkte abhaken. Falsch: den ersten weglassen.
+      el.querySelectorAll<HTMLInputElement>('.kernpunkt-haken').forEach((hk, i) => {
+        if (richtig || i > 0) hk.click();
+      });
+      break;
+    }
     case 'erklaerung':
       break;
   }
@@ -189,6 +200,50 @@ describe('App', () => {
     expect($('.ergebnis h1')!.textContent).toBe('Wiederholung abgeschlossen!');
     const gespeichert = JSON.parse(localStorage.getItem('engineering-academy:fortschritt:v1')!);
     expect(gespeichert.leitner[schluessel].box).toBe(4);
+  });
+
+  it('plant Erklären-Übungen ein: richtig → Box 2, „Ich weiss es nicht“ → Box 1 heute', async () => {
+    const { sitzungAnsicht } = await import('../src/ui/sitzung');
+    const { antwortenEinplanen } = await import('../src/progress/aktionen');
+    const { leererFortschritt } = await import('../src/progress/zustand');
+    type E = Extract<Schritt, { typ: 'erklaeren' }>;
+    const refs = lernpfad.flatMap(({ lektion }) => lektion.schritte.map((schritt, i) => ({ id: lektion.id, schritt, i })))
+      .filter((x): x is { id: string; schritt: E; i: number } => x.schritt.typ === 'erklaeren').slice(0, 2);
+    expect(refs).toHaveLength(2);
+    const elemente = refs.map((r) => ({ schritt: r.schritt as Schritt, schluessel: `${r.id}#${r.schritt.id ?? r.i}` }));
+    let antworten: import('../src/progress/aktionen').Antwort[] = [];
+    const inhalt = $('#inhalt')!;
+    inhalt.replaceChildren(sitzungAnsicht({
+      titel: 'Test', elemente, maxWiederholungen: 0, abbrechen: () => {},
+      abschluss: (a) => { antworten = a; },
+    }));
+
+    // 1. richtig beantwortet (alle Kernpunkte abgehakt); S/G im Textfeld ändern nichts
+    beantworten(refs[0].schritt, true);
+    hauptKnopf().click();
+    expect($('.feedback')!.classList.contains('feedback-richtig')).toBe(true);
+    const feld = $<HTMLTextAreaElement>('.erklaeren-feld')!;
+    feld.focus();
+    feld.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', bubbles: true }));
+    expect($('.sicherheit-knopf[aria-pressed="true"]')!.textContent).toContain('Sicher gewusst');
+    hauptKnopf().click();
+
+    // 2. „Ich weiss es nicht“ → falsch, keine Selbsteinschätzung
+    $<HTMLButtonElement>('.erklaeren-weiss-nicht')!.click();
+    hauptKnopf().click();
+    expect($('.feedback')!.classList.contains('feedback-falsch')).toBe(true);
+    expect($('.feedback .sicherheit')).toBeNull();
+    hauptKnopf().click();
+
+    expect(antworten).toEqual([
+      { schluessel: elemente[0].schluessel, korrekt: true, sicher: true },
+      { schluessel: elemente[1].schluessel, korrekt: false, sicher: false },
+    ]);
+    const f = leererFortschritt();
+    antwortenEinplanen(f, antworten, '2026-05-01');
+    expect(f.leitner[elemente[0].schluessel]).toEqual({ box: 2, faellig: '2026-05-04' });
+    expect(f.leitner[elemente[1].schluessel]).toEqual({ box: 1, faellig: '2026-05-01' });
+    inhalt.replaceChildren();
   });
 
   it('rendert Glossar und Profil', async () => {

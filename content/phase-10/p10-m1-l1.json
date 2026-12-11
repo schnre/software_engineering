@@ -193,6 +193,20 @@
         "Das führt zu Überabstraktion und unnötiger Komplexität.",
         "Die Ideen sind zeitlos, nur nicht als starre Regeln gedacht."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "ocp-switch-erklaeren",
+      "frage": "Erkläre an einem Beispiel, warum ein `switch` über Typen an vielen Stellen das **Open/Closed-Prinzip** verletzt.",
+      "kernpunkte": [
+        "Beispiel: Ein neuer Typ kommt dazu, etwa ein Feuchtesensor",
+        "Jeder `switch` über den Typ braucht dafür einen neuen `case`",
+        "Bestehender, getesteter Code wird geändert statt nur ergänzt",
+        "Jede übersehene Stelle ist ein möglicher Fehler"
+      ],
+      "musterantwort": "Beispiel: `skaliere()`, `einheit()` und `pruefe()` unterscheiden je mit `switch (typ)` zwischen Temperatur- und Drucksensor. Kommt ein Feuchtesensor dazu, braucht **jede** dieser Funktionen einen neuen `case`. Das Open/Closed-Prinzip verlangt aber, Neues durch Hinzufügen zu ergänzen, ohne bestehenden, getesteten Code zu ändern. Hier muss man viele Stellen anfassen, und jede übersehene ist ein möglicher Fehler.",
+      "erklaerung": "Abhilfe: Das typabhängige Verhalten in den Typ selbst verlegen, etwa als virtuelle Funktion einer Schnittstelle `ISensor`. Dann heisst ein neuer Sensor: eine neue Klasse, und die bestehenden bleiben unverändert. Ein einzelner `switch` an genau einer Stelle, zum Beispiel in einer Fabrik, die Objekte erzeugt, ist dagegen kein Problem.",
+      "hinweis": "Was musst du alles anfassen, wenn morgen ein neuer Sensortyp dazukommt?"
     }
   ],
   "praxis": "Im Review hilft SOLID, ein Unbehagen in Worte zu fassen: „Diese Klasse hat zwei Gründe, sich zu ändern“ oder „Diese Unterklasse hält das Versprechen der Basis nicht ein“. Das ist konkreter als „gefällt mir nicht“. Ein Senior erkennt aber auch das Gegenteil: Schnittstellen und Fabriken für Dinge, die es nur einmal gibt, sind kein gutes Design, sondern Aufwand ohne Nutzen.",

@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "vite",
     "validate": "node scripts/validate-content.mjs",
+    "lernqualitaet": "node scripts/lernqualitaet.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "build": "npm run validate && tsc --noEmit && vite build",

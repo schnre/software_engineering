@@ -112,9 +112,26 @@ export interface FehlerFinden extends SchrittBasis {
   erklaerung: string;
 }
 
+/**
+ * Selbsterklärung: Der Lernende formuliert eine Antwort in eigenen Worten, vergleicht sie
+ * mit der Musterantwort und hakt ab, welche Kernpunkte er getroffen hat (ADR 0011).
+ */
+export interface Erklaeren extends SchrittBasis {
+  typ: 'erklaeren';
+  frage: string;
+  code?: CodeBlock;
+  terminal?: Terminal;
+  /** 2–4 konkrete, einzeln prüfbare Aussagen, je höchstens etwa 15 Wörter. */
+  kernpunkte: string[];
+  /** Markdown, 2–5 Sätze, höchstens etwa 80 Wörter. */
+  musterantwort: string;
+  /** Optionale Vertiefung, erscheint nach der Selbstbewertung im Feedback. */
+  erklaerung?: string;
+}
+
 export type Uebung =
   | MultipleChoice | CodeLesen | TerminalDeuten | Lueckentext
-  | Reihenfolge | Zuordnen | FehlerFinden;
+  | Reihenfolge | Zuordnen | FehlerFinden | Erklaeren;
 
 export type Schritt = Erklaerung | Uebung;
 export type SchrittTyp = Schritt['typ'];
