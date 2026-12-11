@@ -9,21 +9,30 @@
     "Ein Modul in CMake mit öffentlicher und interner Seite aufbauen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Wer ein grosses System nach Gefühl in Ordner teilt, merkt oft erst Jahre später, dass jede Änderung trotzdem quer durch alle Ordner geht. David Parnas hat 1972 gezeigt, dass das Kriterium für die Modulgrenzen bestimmt, wie teuer spätere Änderungen werden.",
+    "kern": "Parnas' Kriterium heisst **Information Hiding** (Geheimnisprinzip): Jedes Modul verbirgt eine Entscheidung, die sich wahrscheinlich ändern wird, etwa ein Datenformat, eine Hardware oder ein Protokoll. Die Schnittstelle sagt, *was* das Modul leistet. *Wie* es das tut, bleibt innen. Ändert sich die Entscheidung, ist nur ein Modul betroffen.\n\nEine Grenze lohnt sich also nur, wenn sie etwas verbirgt. Sonst kostet sie bloss Schnittstellenpflege und ein zweites Build-Target. Die Zeilenzahl ist dabei kein Kriterium.\n\nIn C++ setzt du die Grenze im Build durch: Ein Modul ist ein CMake-Target, nur sein Ordner `include/<modul>/` ist `PUBLIC`, interne Header liegen in `src/`. Wer an dieser Grenze vorbei Header einbindet, macht sie wirkungslos.",
+    "merksatz": "Ein Modul verbirgt eine Entscheidung, die sich ändern wird: Was es leistet, steht in der Schnittstelle, wie es das tut, bleibt innen.",
+    "spickzettel": [
+      "prinzipien",
+      "architekturmuster"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Nach welchem Kriterium schneidet man ein grosses System am besten in Module?",
       "optionen": [
-        "Nach fachlichen Aufgaben mit klarer Verantwortung, z. B. Telemetrie, Fahrprofil, Diagnose, die ihre Details hinter einer Schnittstelle verbergen",
+        "Nach fachlichen Aufgaben, die je eine Entscheidung verbergen",
         "Nach Dateityp: alle Header in ein Modul, alle `.cpp` in ein anderes",
-        "So, dass jedes Modul ungefähr gleich viele Zeilen hat"
+        "Nach Grösse, sodass jedes Modul etwa gleich viele Zeilen hat"
       ],
       "korrekt": 0,
       "erklaerung": "Ein gutes Modul hat eine Aufgabe, die man in einem Satz erklären kann, und eine Schnittstelle, die viel kleiner ist als seine Implementierung. Technische Schichten (Treiber, Dienste, Oberfläche) sind eine zweite, ergänzende Achse. Mehr dazu in Phase 10.",
       "begruendungen": [
-        "Richtig.",
-        "Header und Implementierung gehören zusammen zu einem Modul.",
-        "Gleich grosse Module ohne fachliche Grenze haben keine klare Verantwortung."
+        "Eine fachliche Aufgabe wie Telemetrie oder Diagnose lässt sich in einem Satz erklären und hat eine kleine Schnittstelle, hinter der sich Details ändern dürfen.",
+        "Header und Implementierung gehören zusammen zu einem Modul. Nach Dateityp getrennt hat keines der beiden eine eigene Aufgabe.",
+        "Gleich grosse Module ohne fachliche Grenze haben keine klare Verantwortung und verbergen nichts."
       ]
     },
     {
@@ -83,7 +92,7 @@
       "korrekt": 0,
       "erklaerung": "Was gespeichert wird und dass es geht, ist der Zweck des Moduls und gehört in die Schnittstelle. **Wie** gespeichert wird, ist eine Entscheidung, die sich wahrscheinlich ändert: erst JSON, dann aus Leistungsgründen binär, später eine Datenbank. Nutzer sollten davon nichts merken.",
       "begruendungen": [
-        "Richtig.",
+        "Das Format wird sich wahrscheinlich ändern, etwa von JSON zu binär aus Leistungsgründen. Bleibt es verborgen, merken die Nutzer davon nichts.",
         "Das ist der Zweck des Moduls, also Teil der Schnittstelle.",
         "Der Messwert ist der Datentyp, den Nutzer brauchen. Er gehört zur Schnittstelle."
       ]
@@ -99,33 +108,47 @@
         ]
       },
       "optionen": [
-        "Zwei Module greifen über relative Pfade auf interne Header anderer Module zu und umgehen deren Schnittstelle",
-        "Relative Includes sind schneller, das ist eine Optimierung",
-        "Nichts Auffälliges"
+        "Zwei Module binden interne Header anderer Module ein",
+        "Relative Includes beschleunigen den Build, das ist Absicht",
+        "Nichts Auffälliges, so findet der Compiler die Header sicher"
       ],
       "korrekt": 0,
       "erklaerung": "`../../drivers/can/src/register.h` ist ein interner Header des CAN-Treibers, und ausgerechnet die Oberfläche benutzt ihn. Damit hängt die UI von Registerdetails ab. Mit sauberen CMake-Targets und nur `include/` als `PUBLIC` wäre das nicht kompiliert. Solche Funde sind ein guter Ausgangspunkt für ein Aufräum-Ticket.",
       "begruendungen": [
-        "Richtig.",
-        "Es gibt keinen Geschwindigkeitsvorteil.",
-        "Das ist ein klarer Verstoss gegen die Modulgrenzen."
+        "Die Pfade führen in die `src/`-Ordner von CAN-Treiber und Core, also an deren Schnittstelle vorbei. Die Oberfläche hängt damit von Registerdetails ab.",
+        "Relative Pfade machen den Build nicht spürbar schneller. Hier sind sie ein Weg, die Modulgrenze zu umgehen.",
+        "Dass der Compiler die Datei findet, ist nicht die Frage. Gefunden wird ein Header, den das andere Modul bewusst nicht veröffentlicht."
       ]
     },
     {
       "typ": "multiple-choice",
       "frage": "Wann ist ein Modul zu klein geschnitten?",
       "optionen": [
-        "Wenn es fast immer zusammen mit einem bestimmten anderen Modul geändert werden muss",
-        "Wenn es weniger als 1000 Zeilen hat",
-        "Wenn es nur von einem Team bearbeitet wird"
+        "Wenn es fast immer mit einem anderen Modul zusammen geändert wird",
+        "Wenn es weniger als etwa 1000 Zeilen enthält und darum kaum Logik hat",
+        "Wenn es nur eine einzige öffentliche Funktion anbietet"
       ],
       "korrekt": 0,
       "erklaerung": "Module, die sich immer gemeinsam ändern, sind in Wahrheit eines. Die Grenze zwischen ihnen kostet nur Aufwand (Schnittstellen pflegen, zwei Targets), ohne etwas zu verbergen. Kleine Module mit klarer Aufgabe sind dagegen kein Problem.",
       "begruendungen": [
-        "Richtig.",
-        "Die Zeilenzahl sagt wenig. Ein CRC-Modul mit 80 Zeilen ist ein sinnvolles Modul.",
-        "Das ist eher normal und sogar wünschenswert."
+        "Module, die sich immer gemeinsam ändern, sind in Wahrheit eines. Die Grenze kostet Schnittstellenpflege, ohne etwas zu verbergen.",
+        "Die Zeilenzahl sagt wenig. Ein CRC-Modul mit 80 Zeilen ist ein sinnvolles Modul mit klarer Aufgabe.",
+        "Eine einzige Funktion kann eine gute, schmale Schnittstelle sein, etwa `crc32()`. Klein heisst nicht zu klein."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "speicherformat-verbergen-erklaeren",
+      "frage": "Das Modul `messwertspeicher` wird von JSON-Dateien auf SQLite umgestellt. Danach müssen zwölf andere Module angepasst werden. Was lief beim Schnitt des Moduls schief, und wie hätte seine Schnittstelle aussehen sollen?",
+      "kernpunkte": [
+        "Das Speicherformat war nicht verborgen: Andere Module kannten Dateien, Pfade oder Feldnamen",
+        "Die Nutzer hingen damit von einer Entscheidung ab, die sich ändern konnte",
+        "Die Schnittstelle sollte nur sagen, was das Modul kann: Messwerte speichern und laden",
+        "Dann hätte der Wechsel auf SQLite nur das Innere dieses einen Moduls betroffen"
+      ],
+      "musterantwort": "Das Speicherformat war nicht verborgen: Die anderen Module kannten JSON-Dateien, Pfade oder Feldnamen und hingen damit von einer Entscheidung ab, die sich ändern konnte. Nach Information Hiding hätte die Schnittstelle nur gesagt, was das Modul kann, etwa `speichere(const Messwert&)` und `lade(Zeitraum)`. Dann wäre der Wechsel auf SQLite eine Änderung im Inneren eines einzigen Moduls gewesen.",
+      "erklaerung": "Eine gute Prüffrage für jede Schnittstelle: Könnte ich die Implementierung austauschen, ohne dass ein Nutzer seinen Code ändern muss? Tauchen Dateipfade, Tabellennamen oder Typen einer JSON-Bibliothek in der Schnittstelle auf, lautet die Antwort meist nein.",
+      "hinweis": "Welche Entscheidung hätte das Modul verbergen sollen, und wer wusste davon?"
     }
   ],
   "praxis": "Gute Modulgrenzen merkt man im Alltag daran, dass Änderungen klein bleiben, Tests pro Modul laufen und neue Teammitglieder ein Modul verstehen können, ohne das ganze System zu kennen. Wenn du neue Module anlegst, beginne mit der Frage, welche Entscheidung sie verbergen. Und richte das CMake-Target so ein, dass nur die öffentliche Schnittstelle sichtbar ist.",
