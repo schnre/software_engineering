@@ -1,0 +1,658 @@
+{
+  "$schema": "../../schema/spickzettel.schema.json",
+  "id": "architekturstile-ipc",
+  "titel": "Architekturstil und IPC-Mechanismus wählen",
+  "untertitel": "Vom Problem zum Stil, von der Datenmenge zum Kanal",
+  "phasen": [
+    11
+  ],
+  "einleitung": "Ein Architekturstil folgt aus den **Qualitätsanforderungen**, ein IPC-Mechanismus aus **Datenmenge, Takt und Isolation**. Lies bei jedem Eintrag zuerst *Löst das Problem* und *Lieber nicht, wenn …*.\n\nOft kombiniert ein System mehrere Einträge: Prozesse zur Isolation, Shared Memory für den Echtzeitpfad, ein Socket für Befehle und ein festgelegtes Nachrichtenformat dazwischen.",
+  "entscheidung": {
+    "frage": "Was brauchst du?",
+    "zeilen": [
+      {
+        "wenn": "mehrere, wechselnde Empfänger über ein Ereignis informieren willst",
+        "dann": "Publish-Subscribe",
+        "eintrag": "ereignisgesteuert"
+      },
+      {
+        "wenn": "Nebenläufigkeit ohne geteilte Daten und ohne Mutexe willst",
+        "dann": "Active Object mit Zustandsautomat",
+        "eintrag": "active-object"
+      },
+      {
+        "wenn": "einen Datenstrom in austauschbaren Stufen verarbeitest",
+        "dann": "Pipes & Filters",
+        "eintrag": "pipes-filters"
+      },
+      {
+        "wenn": "Dritte erweitern lassen willst, ohne den Kern neu zu bauen",
+        "dann": "Microkernel und Plugins",
+        "eintrag": "microkernel"
+      },
+      {
+        "wenn": "Abstürze oder Rechte eines Teils vom Rest trennen musst",
+        "dann": "Getrennte Prozesse",
+        "eintrag": "prozesse"
+      },
+      {
+        "wenn": "Befehle und Antworten zwischen lokalen Diensten austauschst",
+        "dann": "Unix Domain Socket",
+        "eintrag": "unix-socket"
+      },
+      {
+        "wenn": "grosse Daten mit hoher Rate oder ohne Blockieren übergeben musst",
+        "dann": "Shared Memory",
+        "eintrag": "shared-memory"
+      },
+      {
+        "wenn": "kurze Aufträge mit Priorität zeitlich entkoppelt schicken willst",
+        "dann": "POSIX Message Queue",
+        "eintrag": "posix-mq"
+      },
+      {
+        "wenn": "Linux-Systemdienste steuern oder integrieren willst",
+        "dann": "D-Bus",
+        "eintrag": "dbus"
+      },
+      {
+        "wenn": "Daten zwischen Prozessen, Geräten oder Versionen austauschst",
+        "dann": "Explizites Nachrichtenformat",
+        "eintrag": "serialisierung"
+      },
+      {
+        "wenn": "viele Nodes auf mehreren Rechnern mit unterschiedlichen Lieferanforderungen verbindest",
+        "dann": "DDS / ROS 2",
+        "eintrag": "dds-topics"
+      },
+      {
+        "wenn": "im Fahrzeug Dienste auf Zentralrechnern anbietest",
+        "dann": "SOME/IP-Services",
+        "eintrag": "some-ip"
+      },
+      {
+        "wenn": "eine heisse Schleife über viele gleichartige Elemente beschleunigen willst",
+        "dann": "Datenorientiertes Design",
+        "eintrag": "datenorientiert"
+      }
+    ]
+  },
+  "eintraege": [
+    {
+      "id": "ereignisgesteuert",
+      "name": "Ereignisgesteuert (Publish-Subscribe)",
+      "kategorie": "Architekturstil",
+      "kurz": "Sender **veröffentlichen** Ereignisse, Empfänger **abonnieren** sie. Beide kennen nur den Ereignistyp, nicht einander.",
+      "problem": "Der Batteriemonitor ruft Display, Logger, Motor und Funk direkt auf. Jeder neue Empfänger heisst: Sender ändern, und Tests brauchen alle Abhängigkeiten.",
+      "wann": [
+        "Mehrere, wechselnde Empfänger reagieren auf dasselbe Ereignis",
+        "Neue Empfänger sollen ohne Änderung am Sender dazukommen",
+        "Zustandsänderungen sollen im ganzen System sichtbar sein (Status, Alarme)"
+      ],
+      "nichtWann": [
+        "Der Sender braucht eine Antwort von genau einem zuständigen Empfänger: Dann ist ein direkter Aufruf ehrlicher",
+        "Die Reihenfolge der Reaktionen ist wichtig oder muss nachgewiesen werden"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "ereignis.h",
+        "zeilen": [
+          "struct BatterieKritisch { uint16_t millivolt; };",
+          "",
+          "bus.abonniere<BatterieKritisch>(display);",
+          "bus.abonniere<BatterieKritisch>(logger);",
+          "bus.veroeffentliche(BatterieKritisch{3150});"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Das Ereignis ist die Schnittstelle: Name, Inhalt und Einheit gehören in die Dokumentation."
+          },
+          {
+            "zeile": 3,
+            "text": "Empfänger melden sich selbst an. Der Sender weiss nicht, wer zuhört."
+          },
+          {
+            "zeile": 5,
+            "text": "Ein synchroner Bus ruft hier alle Empfänger nacheinander auf; ein asynchroner legt das Ereignis in ihre Queues."
+          }
+        ]
+      },
+      "kosten": "Wer reagiert, steht nicht mehr im Code des Senders. Man braucht eine Ereignistabelle, Tracing und eine Regel gegen Ereigniszyklen.",
+      "verwandt": [
+        "active-object",
+        "dds-topics"
+      ],
+      "lektionen": [
+        "p11-m2-l1",
+        "p11-m1-l1"
+      ]
+    },
+    {
+      "id": "active-object",
+      "name": "Active Object mit Zustandsautomat",
+      "kategorie": "Architekturstil",
+      "kurz": "Ein Objekt mit **eigener Queue und eigenem Task**. Es verarbeitet Ereignisse einzeln bis zum Ende (*run to completion*) und teilt seine Daten mit niemandem.",
+      "problem": "Mehrere Threads bearbeiten dieselben Daten. Mutexe, Prioritätsinversion und seltene Race Conditions machen das System schwer testbar.",
+      "wann": [
+        "Steuerungen mit vielen Betriebsarten (Haushaltsgeräte, Ladestationen, Medizingeräte)",
+        "Nebenläufigkeit ohne geteilte Daten und ohne Mutexe",
+        "Verhalten soll als Zustandsdiagramm prüfbar und auf dem PC testbar sein"
+      ],
+      "nichtWann": [
+        "Eine Behandlung dauert lange (Warteschleife, blockierender Treiberaufruf): Sie blockiert alle anderen Ereignisse",
+        "Es gibt nur einen einfachen, linearen Ablauf ohne Zustände"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "ofen.cpp",
+        "zeilen": [
+          "void Ofen::verarbeite(const Ereignis& e) {",
+          "    if (std::holds_alternative<Takt>(e)) regler_.schritt();",
+          "    if (std::holds_alternative<Notaus>(e)) wechsle(Gestoppt{});",
+          "}"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Wird nur vom eigenen Task aufgerufen, darum braucht `regler_` keinen Mutex."
+          },
+          {
+            "zeile": 2,
+            "text": "Lange Abläufe werden in kurze Schritte zerlegt, ausgelöst durch ein periodisches `Takt`-Ereignis."
+          },
+          {
+            "zeile": 3,
+            "text": "`wechsle` führt Exit-Aktionen des alten und Entry-Aktionen des neuen Zustands aus."
+          }
+        ]
+      },
+      "kosten": "Eine Queue und ein Stack pro Active Object. Abläufe sind über Zustände verteilt statt in einer Funktion lesbar.",
+      "verwandt": [
+        "ereignisgesteuert"
+      ],
+      "lektionen": [
+        "p11-m2-l2"
+      ]
+    },
+    {
+      "id": "pipes-filters",
+      "name": "Pipes & Filters",
+      "kategorie": "Architekturstil",
+      "kurz": "Daten fliessen durch eine **Kette unabhängiger Filter**, verbunden über Puffer (Pipes). Jeder Filter kennt nur seine Ein- und Ausgabe.",
+      "problem": "Erfassung, Filterung, FFT und Auswertung stecken in einer Funktion. Man kann keinen Schritt einzeln testen, austauschen oder auf einen anderen Kern legen.",
+      "wann": [
+        "Signal-, Bild- und Audioverarbeitung mit klaren Stufen",
+        "Stufen sollen mit aufgezeichneten Daten einzeln testbar sein",
+        "Der Durchsatz soll durch Verteilen der Stufen auf Kerne steigen (Pipelining)"
+      ],
+      "nichtWann": [
+        "Die Schritte brauchen viel gemeinsamen Zustand oder Rückkopplung",
+        "Jede Mikrosekunde Latenz zählt und jede Stufe kostet einen Puffer"
+      ],
+      "code": {
+        "sprache": "bash",
+        "datei": "shell.sh",
+        "zeilen": [
+          "cat messung.log | grep ERROR | sort | uniq -c"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Jedes Programm ist ein Filter, `|` ist die Pipe. Der Durchsatz der Kette hängt an der langsamsten Stufe."
+          }
+        ]
+      },
+      "kosten": "Puffer zwischen den Stufen, eine Entscheidung für Gegendruck (blockieren, verwerfen, dezimieren) und etwas Latenz pro Stufe.",
+      "verwandt": [
+        "ereignisgesteuert"
+      ],
+      "lektionen": [
+        "p11-m3-l2",
+        "p11-m1-l1"
+      ]
+    },
+    {
+      "id": "microkernel",
+      "name": "Microkernel und Plugins",
+      "kategorie": "Architekturstil",
+      "kurz": "Ein **kleiner Kern** mit Grundfunktionen und Erweiterungspunkten. Plugins implementieren eine festgelegte Schnittstelle und werden gefunden und geladen.",
+      "problem": "Jeder neue Messgerätetreiber eines Drittherstellers verlangt einen neuen Build der ganzen Prüfstandsoftware.",
+      "wann": [
+        "Dritte oder Kunden sollen erweitern, ohne den Kern neu zu bauen",
+        "Pakete werden je nach Kunde unterschiedlich installiert",
+        "Auf Mikrocontrollern: statische Registrierung beim Linken als einfache Variante"
+      ],
+      "nichtWann": [
+        "Alle Erweiterungen kommen aus dem eigenen Team und werden gemeinsam gebaut",
+        "Niemand kann die Plugin-Schnittstelle über Jahre stabil halten"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "plugin_api.h",
+        "zeilen": [
+          "extern \"C\" {",
+          "    uint32_t plugin_api_version();",
+          "    IMessgeraet* plugin_erzeuge();",
+          "    void plugin_zerstoere(IMessgeraet*);",
+          "}"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Ungemangelte Namen, damit `dlsym` sie unabhängig vom Compiler findet."
+          },
+          {
+            "zeile": 2,
+            "text": "Der Kern lehnt Plugins mit unpassender Version ab, statt abzustürzen."
+          },
+          {
+            "zeile": 4,
+            "text": "Freigeben im Plugin selbst, mit demselben Heap, der das Objekt erzeugt hat."
+          }
+        ]
+      },
+      "kosten": "Eine stabile ABI: keine Standardtypen wie `std::string` an der Grenze, Versionierung, Tests mit alten Plugins.",
+      "verwandt": [
+        "prozesse"
+      ],
+      "lektionen": [
+        "p11-m3-l1"
+      ]
+    },
+    {
+      "id": "prozesse",
+      "name": "Getrennte Prozesse",
+      "kategorie": "Architekturstil",
+      "kurz": "Teile des Systems laufen in **eigenen Adressräumen**. Ein Absturz oder Speicherfehler bleibt im Prozess, Rechte lassen sich pro Prozess beschränken.",
+      "problem": "Ein Speicherfehler in der Bedienoberfläche überschreibt Daten der Regelung, weil alle Threads denselben Speicher teilen.",
+      "wann": [
+        "Teile mit unterschiedlicher Kritikalität oder unterschiedlichen Rechten",
+        "Teile sollen einzeln neu gestartet oder aktualisiert werden",
+        "Fremd- oder Open-Source-Code mit eigener Lizenz soll abgegrenzt bleiben"
+      ],
+      "nichtWann": [
+        "Die Teile tauschen ständig grosse Datenmengen aus und Kopien sind zu teuer (dann Shared Memory)",
+        "Ein Mikrocontroller ohne MMU: Dort gibt es keine getrennten Adressräume, höchstens MPU-Regionen"
+      ],
+      "code": {
+        "sprache": "text",
+        "datei": "prozesse.txt",
+        "zeilen": [
+          "regelungd   SCHED_FIFO 80   Shared Memory -> Sollwerte",
+          "bedienungd  SCHED_OTHER     Unix Socket   -> regelungd",
+          "updated     eigener User    D-Bus         -> systemd"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Der Echtzeitprozess liest Sollwerte ohne Systemaufruf und ohne Warten."
+          },
+          {
+            "zeile": 2,
+            "text": "Befehle der Bedienung laufen über einen Socket, dessen Dateirechte den Zugriff regeln."
+          },
+          {
+            "zeile": 3,
+            "text": "Der Updatedienst läuft mit eigenem Benutzer und braucht keine Rechte an der Regelung."
+          }
+        ]
+      },
+      "kosten": "Jede Kommunikation wird IPC: Serialisierung, Kopien, Systemaufrufe und ein Protokoll, das versioniert werden muss.",
+      "verwandt": [
+        "unix-socket",
+        "shared-memory",
+        "dbus"
+      ],
+      "lektionen": [
+        "p11-m4-l1"
+      ]
+    },
+    {
+      "id": "unix-socket",
+      "name": "Unix Domain Socket",
+      "kategorie": "IPC",
+      "kurz": "Bytestrom (`SOCK_STREAM`) oder Datagramme zwischen Prozessen **auf demselben Rechner**, mit derselben API wie Netzwerk-Sockets.",
+      "problem": "Zwei Prozesse brauchen einen bidirektionalen Kanal für Befehle und Antworten, und nur bestimmte Benutzer dürfen ihn öffnen.",
+      "wann": [
+        "Befehle und Antworten zwischen lokalen Diensten",
+        "Zugriffsschutz über die Dateirechte des Socket-Pfads",
+        "Später soll derselbe Code auch über TCP laufen können"
+      ],
+      "nichtWann": [
+        "Grosse Daten mit hoher Rate, etwa Kamerabilder: Jede Nachricht wird durch den Kernel kopiert",
+        "Ein Echtzeitpfad darf keine Systemaufrufe machen"
+      ],
+      "code": {
+        "sprache": "bash",
+        "datei": "pruefen.sh",
+        "zeilen": [
+          "ss -xlp | grep steuer",
+          "u_str LISTEN 0 16 /run/steuerung.sock ... users:((\"steuerungd\",pid=812,fd=5))"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "`-x` zeigt Unix-Sockets, `-l` nur lauschende, `-p` den zugehörigen Prozess."
+          },
+          {
+            "zeile": 2,
+            "text": "`u_str` ist ein Stream-Socket. 16 ist die Länge der Warteschlange, kein Port."
+          }
+        ]
+      },
+      "kosten": "Ein Systemaufruf und eine Kopie pro Nachricht. Nachrichtengrenzen und Format muss man bei Streams selbst festlegen.",
+      "verwandt": [
+        "serialisierung",
+        "prozesse"
+      ],
+      "lektionen": [
+        "p11-m4-l1"
+      ]
+    },
+    {
+      "id": "shared-memory",
+      "name": "Shared Memory",
+      "kategorie": "IPC",
+      "kurz": "Zwei Prozesse blenden **denselben physischen Speicher** ein. Schnellste Variante, aber Synchronisation und Layout sind deine Aufgabe.",
+      "problem": "Ein Kamerabild mit 2 MB soll 30-mal pro Sekunde vom Erfassungs- zum Auswerteprozess, ohne jedes Mal kopiert zu werden.",
+      "wann": [
+        "Grosse Daten mit hoher Rate (Bilder, Punktwolken, Messblöcke)",
+        "Echtzeitpfade, die nicht blockieren dürfen (Ring- oder Dreifachpuffer)"
+      ],
+      "nichtWann": [
+        "Daten mit Zeigern, `std::string` oder `std::vector`: Sie zeigen in den Heap eines Prozesses",
+        "Wenige, seltene Befehle: Ein Socket ist einfacher und sicherer"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "kamera.cpp",
+        "zeilen": [
+          "int fd = shm_open(\"/kamera\", O_CREAT | O_RDWR, 0600);",
+          "ftruncate(fd, sizeof(Bildpuffer));",
+          "void* p = mmap(nullptr, sizeof(Bildpuffer), PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);",
+          "// Sequenznummer: std::atomic<uint32_t> mit release/acquire"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Unter Linux erscheint das Objekt als `/dev/shm/kamera`, also im RAM."
+          },
+          {
+            "zeile": 3,
+            "text": "Jeder Prozess kann den Bereich an einer anderen virtuellen Adresse sehen: Offsets statt Zeiger."
+          },
+          {
+            "zeile": 4,
+            "text": "Ein normales `bool neu` reicht nicht, der Leser könnte ein halb geschriebenes Bild sehen."
+          }
+        ]
+      },
+      "kosten": "Selbst gebaute Synchronisation (Atomics, prozessübergreifende Mutexe, mehrere Puffer) und eine Benachrichtigung, z. B. über eventfd oder Socket.",
+      "verwandt": [
+        "prozesse",
+        "unix-socket"
+      ],
+      "lektionen": [
+        "p11-m4-l1"
+      ]
+    },
+    {
+      "id": "posix-mq",
+      "name": "POSIX Message Queue",
+      "kategorie": "IPC",
+      "kurz": "Der Kernel puffert **ganze Nachrichten mit Priorität**. Nachrichtengrenzen bleiben erhalten, die Grösse ist pro Queue begrenzt.",
+      "problem": "Ein Prozess soll kurze Aufträge an einen anderen schicken, auch wenn dieser gerade beschäftigt ist, und dringende sollen zuerst drankommen.",
+      "wann": [
+        "Kurze Nachrichten mit festen Grenzen und Prioritäten",
+        "Sender und Empfänger laufen zeitlich entkoppelt"
+      ],
+      "nichtWann": [
+        "Grosse Datenmengen: Anzahl und Grösse der Nachrichten sind durch Systemgrenzen beschränkt",
+        "Kommunikation über Rechnergrenzen"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "auftrag.cpp",
+        "zeilen": [
+          "mqd_t q = mq_open(\"/auftraege\", O_WRONLY);",
+          "mq_send(q, daten, laenge, /*prioritaet*/ 5);"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Der Name beginnt mit `/`, die Queue existiert unabhängig von den Prozessen, bis sie gelöscht wird."
+          },
+          {
+            "zeile": 2,
+            "text": "Höhere Priorität wird zuerst ausgeliefert. Ist die Queue voll, blockiert `mq_send` (ohne `O_NONBLOCK`)."
+          }
+        ]
+      },
+      "kosten": "Kopie in den Kernel und zurück, Systemgrenzen für Anzahl und Grösse, nur lokal.",
+      "verwandt": [
+        "unix-socket"
+      ],
+      "lektionen": [
+        "p11-m4-l1"
+      ]
+    },
+    {
+      "id": "dbus",
+      "name": "D-Bus",
+      "kategorie": "IPC",
+      "kurz": "Ein **Nachrichtenbus** mit Objekten, Methoden und Signalen, verbreitet für Systemdienste unter Linux (systemd, NetworkManager, BlueZ).",
+      "problem": "Viele Dienste sollen sich gegenseitig aufrufen und über Zustände informieren, mit Zugriffsregeln und einer gemeinsamen Beschreibung der Schnittstellen.",
+      "wann": [
+        "Steuerung von Systemdiensten und Integration mit systemd",
+        "Selten aufgerufene Methoden und Statussignale zwischen vielen Diensten"
+      ],
+      "nichtWann": [
+        "Hohe Datenraten oder Echtzeit: Jede Nachricht geht über den Bus-Dienst",
+        "Mikrocontroller ohne Linux"
+      ],
+      "code": {
+        "sprache": "bash",
+        "datei": "dbus.sh",
+        "zeilen": [
+          "busctl list | grep ladestation",
+          "busctl introspect ch.beispiel.Ladestation /ch/beispiel/Ladestation"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Zeigt, welche Dienste am Bus angemeldet sind."
+          },
+          {
+            "zeile": 2,
+            "text": "Listet Methoden, Signale und Eigenschaften eines Objekts, nützlich beim Debuggen."
+          }
+        ]
+      },
+      "kosten": "Ein zusätzlicher Dienst im Pfad, Latenz pro Nachricht, Richtlinien-Dateien für Zugriffsrechte.",
+      "verwandt": [
+        "unix-socket",
+        "ereignisgesteuert"
+      ],
+      "lektionen": [
+        "p11-m4-l1"
+      ]
+    },
+    {
+      "id": "serialisierung",
+      "name": "Explizites Nachrichtenformat",
+      "kategorie": "IPC",
+      "kurz": "Jede Nachricht über eine Prozess- oder Gerätegrenze hat ein **festgelegtes Format**: Feld für Feld mit Byte-Reihenfolge, oder per Schema (Protobuf, CBOR, FlatBuffers).",
+      "problem": "Ein `struct` wird roh mit `sizeof` verschickt. Nach einem Compiler-Update auf einer Seite stimmen Padding und Layout nicht mehr, und es kommt Unsinn an.",
+      "wann": [
+        "Jede Kommunikation zwischen Prozessen, Geräten oder Softwareversionen",
+        "Beide Seiten sollen unabhängig aktualisiert werden können"
+      ],
+      "nichtWann": [
+        "Daten bleiben innerhalb eines Prozesses: Dort reicht der C++-Typ selbst"
+      ],
+      "code": {
+        "sprache": "text",
+        "datei": "status.proto",
+        "zeilen": [
+          "message Status {",
+          "  uint32 zustand = 1;",
+          "  uint32 laufzeit_s = 4;  // neu in Version 2",
+          "  reserved 2;             // gelöschtes Feld",
+          "}"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 2,
+            "text": "Die Feldnummer ist Teil des Vertrags und wird nie geändert oder wiederverwendet."
+          },
+          {
+            "zeile": 3,
+            "text": "Ältere Empfänger überspringen unbekannte Felder."
+          },
+          {
+            "zeile": 4,
+            "text": "`reserved` verhindert, dass jemand die alte Nummer mit neuer Bedeutung belegt."
+          }
+        ]
+      },
+      "kosten": "Kodieren und Dekodieren kostet Zeit und Code. Jede empfangene Länge muss geprüft werden.",
+      "verwandt": [
+        "unix-socket",
+        "some-ip"
+      ],
+      "lektionen": [
+        "p11-m4-l2"
+      ]
+    },
+    {
+      "id": "dds-topics",
+      "name": "DDS und ROS-2-Topics",
+      "kategorie": "Middleware",
+      "kurz": "Publish-Subscribe **ohne zentralen Broker**: Teilnehmer finden sich selbst. QoS-Profile legen pro Topic fest, wie zuverlässig und wie lange Daten geliefert werden.",
+      "problem": "Viele Nodes auf mehreren Rechnern tauschen Sensordaten aus. Manche brauchen jeden Wert, andere nur den neuesten, und späte Abonnenten brauchen die letzte Karte.",
+      "wann": [
+        "Robotik und verteilte Systeme mit vielen Datenströmen",
+        "Unterschiedliche Anforderungen pro Datenstrom (zuverlässig, best effort, letzter Wert)"
+      ],
+      "nichtWann": [
+        "Harte Echtzeit auf einem Mikrocontroller: dort micro-ROS mit Agent oder ein eigenes Protokoll",
+        "Sicherheitsfunktionen, die nicht von der Middleware abhängen dürfen"
+      ],
+      "code": {
+        "sprache": "bash",
+        "datei": "qos.sh",
+        "zeilen": [
+          "ros2 topic info /karte --verbose",
+          "  QoS profile: Reliability: RELIABLE, Durability: TRANSIENT_LOCAL",
+          "  QoS profile: Reliability: RELIABLE, Durability: VOLATILE"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Zeigt für jedes Topic Publisher, Subscriber und deren QoS."
+          },
+          {
+            "zeile": 2,
+            "text": "Der Publisher bewahrt die letzte Nachricht für späte Abonnenten auf."
+          },
+          {
+            "zeile": 3,
+            "text": "Dieser Subscriber verlangt sie aber nicht, er bekommt nur neue Nachrichten."
+          }
+        ]
+      },
+      "kosten": "Viele Einstellungen, die zusammenpassen müssen. Discovery und Zeitverhalten sind schwerer vorherzusagen als feste Signale.",
+      "verwandt": [
+        "ereignisgesteuert",
+        "some-ip"
+      ],
+      "lektionen": [
+        "p11-m5-l3"
+      ]
+    },
+    {
+      "id": "some-ip",
+      "name": "Services mit SOME/IP (AUTOSAR Adaptive)",
+      "kategorie": "Middleware",
+      "kurz": "Serviceorientierte Kommunikation im Fahrzeug: Ein Dienst bietet **Methoden, Events und Fields** an, Clients finden ihn per Service Discovery und abonnieren nur, was sie brauchen.",
+      "problem": "Feste, zyklisch verteilte Signale skalieren schlecht, wenn Funktionen per Update dazukommen und auf Zentralrechner wandern.",
+      "wann": [
+        "Zentrale Fahrzeugrechner mit POSIX-Betriebssystem und Automotive Ethernet",
+        "Funktionen sollen per Update erweitert und zwischen Rechnern verschoben werden"
+      ],
+      "nichtWann": [
+        "Tief eingebettete Steuergeräte mit harter Echtzeit: dort AUTOSAR Classic mit statisch konfigurierten Signalen"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "client.cpp",
+        "zeilen": [
+          "auto h = PositionProxy::FindService(InstanceSpecifier{\"Navi/Position\"});",
+          "PositionProxy proxy{h.front()};",
+          "proxy.Aktuell.Subscribe(10);"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Service Discovery: Der Client sucht den Dienst zur Laufzeit, statt seinen Ort zu kennen."
+          },
+          {
+            "zeile": 2,
+            "text": "Der generierte Proxy verbirgt, ob der Dienst lokal oder auf einem anderen Steuergerät läuft."
+          },
+          {
+            "zeile": 3,
+            "text": "Die Zahl legt fest, wie viele Werte zwischengespeichert werden, also auch den Speicherbedarf."
+          }
+        ]
+      },
+      "kosten": "Dynamik: Dienste kommen und gehen, Last hängt von den Abonnenten ab. Startreihenfolge, Überwachung und Security werden eigene Themen.",
+      "verwandt": [
+        "dds-topics",
+        "serialisierung"
+      ],
+      "lektionen": [
+        "p11-m5-l2",
+        "p11-m5-l1"
+      ]
+    },
+    {
+      "id": "datenorientiert",
+      "name": "Datenorientiertes Design (ECS)",
+      "kategorie": "Architekturstil",
+      "kurz": "Daten werden so angeordnet, **wie sie verarbeitet werden**: gleichartige Werte dicht in Arrays (Structure of Arrays), Verhalten in Systemen, die über diese Arrays laufen.",
+      "problem": "Eine Schleife über 100 000 Objekte braucht je 8 Byte, lädt aber pro Objekt 64 Byte in den Cache. Die CPU wartet meist auf den Speicher.",
+      "wann": [
+        "Viele gleichartige Elemente in heissen Schleifen (Punktwolken, Simulation, viele Kanäle)",
+        "Messungen zeigen viele Cache-Misses"
+      ],
+      "nichtWann": [
+        "Wenige, unterschiedliche Objekte mit komplexem Verhalten, etwa zehn Zustandsautomaten"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "partikel.h",
+        "zeilen": [
+          "struct Partikel { std::vector<float> x, vx; };",
+          "for (std::size_t i = 0; i < n; ++i) p.x[i] += p.vx[i] * dt;"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Structure of Arrays: Alle `x` liegen hintereinander, eine Cache-Zeile enthält nur nützliche Daten."
+          },
+          {
+            "zeile": 2,
+            "text": "Die Schleife lässt sich vektorisieren. Vorher und nachher mit `perf stat` messen."
+          }
+        ]
+      },
+      "kosten": "Daten eines Objekts sind über mehrere Arrays verteilt. Code wird für Leser ohne diesen Hintergrund ungewohnter.",
+      "verwandt": [],
+      "lektionen": [
+        "p11-m6-l1"
+      ]
+    }
+  ]
+}
