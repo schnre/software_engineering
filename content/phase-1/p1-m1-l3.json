@@ -9,21 +9,46 @@
     "Die Symboltabelle mit `nm` lesen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Die häufigste Linker-Meldung, `undefined reference to ...`, wirkt rätselhaft, solange man nicht weiss, was Compiler und Linker jeweils von einer Funktion brauchen. Mit dieser Unterscheidung lassen sich solche Fehler in Minuten statt Stunden finden.",
+    "kern": "Eine **Deklaration** (declaration) macht einen Namen mit seinem Typ bekannt: `int addiere(int, int);`. Eine **Definition** (definition) stellt ihn bereit: den Rumpf einer Funktion oder den Speicher einer Variable. Deklarieren darf man beliebig oft, definieren nur einmal.\n\nUm einen Aufruf zu übersetzen, braucht der Compiler nur die Deklaration. Fehlt die Definition in der aktuellen Übersetzungseinheit, trägt er den Namen als **offenes Symbol** in die **Symboltabelle** (symbol table) des Object-Files ein. Erst der Linker sieht alle Object-Files und sucht für jedes offene Symbol genau eine Definition. Mit `nm -C datei.o` liest du die Symboltabelle.",
+    "tabelle": {
+      "kopf": [
+        "Buchstabe in `nm`",
+        "Bedeutung"
+      ],
+      "zeilen": [
+        [
+          "`U`",
+          "undefined: wird gebraucht, Definition muss von woanders kommen"
+        ],
+        [
+          "`T` / `t`",
+          "Code in der Text-Sektion, hier definiert (klein: nur lokal sichtbar)"
+        ],
+        [
+          "`D` / `B`",
+          "Variable hier definiert, initialisiert (data) bzw. mit Null (bss)"
+        ]
+      ]
+    },
+    "merksatz": "Der Compiler begnügt sich mit dem Versprechen (Deklaration), erst der Linker verlangt die Einlösung (Definition)."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Was ist `int addiere(int a, int b);`?",
       "optionen": [
-        "Eine Deklaration",
         "Eine Definition",
+        "Eine Deklaration",
         "Deklaration und Definition zugleich"
       ],
-      "korrekt": 0,
+      "korrekt": 1,
       "fest": true,
       "erklaerung": "Das Semikolon statt eines Funktionsrumpfs verrät es: Hier wird nur bekannt gemacht, *dass* es `addiere` gibt und welche Signatur die Funktion hat. Wo der Code steht, ist offen.",
       "begruendungen": [
-        "Richtig: Name und Typ werden eingeführt, es gibt aber keinen Rumpf.",
         "Eine Definition hätte einen Rumpf `{ ... }`.",
+        "Name, Rückgabetyp und Parameter werden eingeführt, aber ein Rumpf `{ ... }` fehlt. Deshalb ist es nur eine Deklaration.",
         "Jede Definition ist auch eine Deklaration, aber nicht umgekehrt. Hier fehlt der Rumpf."
       ]
     },
@@ -85,7 +110,8 @@
         "Richtig. Undefinierte Symbole in einem Object-File sind völlig normal.",
         "Der Compiler verlangt nur eine Deklaration. Fehlen würde sie erst, wenn `addiere` gar nicht bekannt wäre.",
         "Mit `-c` läuft der Linker gar nicht."
-      ]
+      ],
+      "hinweis": "Was braucht der Compiler, um den Aufruf in Zeile 4 zu übersetzen: den Rumpf von `addiere` oder nur seine Signatur?"
     },
     {
       "typ": "erklaerung",
@@ -136,14 +162,14 @@
         ]
       },
       "optionen": [
-        "`sensor.o` stellt zwei Funktionen und eine Variable bereit und braucht `log_schreiben` von woanders",
-        "`sensor.o` ist fehlerhaft, weil `log_schreiben` fehlt",
-        "`sensor_zaehler` ist nur deklariert, nicht definiert"
+        "Definiert zwei Funktionen und eine Variable, braucht `log_schreiben` von aussen",
+        "`sensor.o` ist defekt: `log_schreiben` fehlt, das Linken wird sicher scheitern",
+        "`sensor_zaehler` ist nur deklariert, sein Speicher liegt in einer anderen Datei"
       ],
       "korrekt": 0,
       "erklaerung": "`T` und `B` bedeuten: hier definiert. `U` bedeutet: wird gebraucht, die Definition muss ein anderes Object-File oder eine Bibliothek liefern. Erst der Linker prüft, ob das klappt.",
       "begruendungen": [
-        "Richtig. So liest man eine Symboltabelle.",
+        "`T` (Code) und `B` (mit Null initialisierte Variable) markieren Definitionen in dieser Datei. `U` ist ein Symbol, das ein anderes Object-File oder eine Bibliothek liefern muss.",
         "Undefinierte Symbole sind in Object-Files normal. Ein Fehler wäre es erst, wenn beim Linken niemand `log_schreiben` definiert.",
         "`B` heisst: definiert, mit Null initialisiert (bss). Eine reine Deklaration erscheint gar nicht in der Tabelle."
       ]
@@ -170,7 +196,8 @@
         "D",
         "B"
       ],
-      "erklaerung": "`U` steht für *undefined*, `T` für die *text*-Sektion, in der der Maschinencode liegt. `D` und `B` gehören zu Variablen."
+      "erklaerung": "`U` steht für *undefined*, `T` für die *text*-Sektion, in der der Maschinencode liegt. `D` und `B` gehören zu Variablen.",
+      "hinweis": "Denk an die englischen Wörter: Was fehlt dem Object-File noch, und in welcher Sektion liegt der Maschinencode?"
     },
     {
       "typ": "multiple-choice",
@@ -183,10 +210,24 @@
       "korrekt": 0,
       "erklaerung": "Getrennte Übersetzung heisst: Jede `.cpp`-Datei wird isoliert kompiliert, oft parallel und auf verschiedenen Rechnern. Erst der Linker sieht alle Teile zusammen. Deshalb ist er der Erste, der fehlende Definitionen bemerken kann.",
       "begruendungen": [
-        "Richtig. Das ist der Kern der getrennten Übersetzung.",
+        "Der Compiler übersetzt jede `.cpp`-Datei isoliert, oft parallel. Die anderen Übersetzungseinheiten hat er schlicht nicht vor sich, erst der Linker sieht alle.",
         "Der Compiler hat die anderen Dateien schlicht nicht vor sich. Mit Geschwindigkeit hat das nichts zu tun.",
         "Header werden sehr wohl gelesen, sie sind Teil der Übersetzungseinheit. Definitionen stehen aber meist in `.cpp`-Dateien."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "spaeter-linkerfehler-erklaeren",
+      "frage": "`main.cpp` ruft `berechne(3)` auf und bindet `berechne.h` ein. `berechne.cpp` gibst du beim Linken versehentlich nicht an. `g++ -c main.cpp` gelingt, erst `g++ main.o -o app` scheitert. Erkläre, warum der Fehler erst so spät auffällt.",
+      "kernpunkte": [
+        "Für den Aufruf braucht der Compiler nur die Deklaration aus dem Header",
+        "Der Compiler sieht nur die eine Übersetzungseinheit `main.cpp`",
+        "`berechne` steht als undefiniertes Symbol (`U`) in `main.o`",
+        "Erst der Linker sucht die Definition und findet keine"
+      ],
+      "musterantwort": "Der Compiler übersetzt nur `main.cpp` samt Headern. Für den Aufruf genügt ihm die Deklaration aus `berechne.h`: Er prüft die Argumente und trägt `berechne` als undefiniertes Symbol in `main.o` ein. Ob es irgendwo eine Definition gibt, kann er nicht wissen. Erst der Linker sieht alle Object-Files, findet für `berechne` keine Definition und meldet `undefined reference`.",
+      "erklaerung": "Getrennte Übersetzung ist gewollt: Sie erlaubt inkrementelle und parallele Builds. Der Preis ist, dass fehlende Definitionen erst beim Linken auffallen. `nm -C main.o` zeigt das offene Symbol mit `U`.",
+      "hinweis": "Wer kennt welche Dateien? Was sieht der Compiler bei `-c`, und was sieht erst der Linker?"
     }
   ],
   "praxis": "Bei `undefined reference to ...` hilft `nm -C` auf die beteiligten Dateien: Steht das Symbol in der Bibliothek mit `T`? Ist die Signatur exakt gleich, z. B. `const`, Namespace und Parametertypen? Mit `nm -C libfoo.a | grep addiere` findest du in Sekunden heraus, ob eine Bibliothek ein Symbol überhaupt liefert.",
