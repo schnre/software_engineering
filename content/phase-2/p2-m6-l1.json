@@ -9,6 +9,11 @@
     "Begründen, warum „funktioniert bei mir“ bei UB nichts beweist"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Manche Fehler treten nur im Release-Build auf, verschwinden mit einer zusätzlichen `printf`-Zeile oder erst nach einem Compiler-Update. Fast immer steckt Undefined Behavior dahinter. Wer verstanden hat, wie der Compiler damit umgeht, sucht an der richtigen Stelle.",
+    "kern": "Der C++-Standard unterscheidet:\n\n- **Undefined Behavior** (UB): keinerlei Anforderungen, z. B. Überlauf eines `int`, Zugriff über einen Nullzeiger.\n- **Implementierungsdefiniert**: Der Compiler wählt und dokumentiert, z. B. `sizeof(long)`.\n- **Unspezifiziert**: eine von mehreren erlaubten Möglichkeiten, ohne Dokumentation, z. B. die Auswertungsreihenfolge von Funktionsargumenten.\n\nDer entscheidende Mechanismus: Der Optimierer darf **annehmen, dass UB nie vorkommt**. Aus dieser Annahme leitet er Fakten ab und streicht damit Prüfungen, vereinfacht Bedingungen und baut Schleifen um. Ein Programm mit UB kann deshalb im Debug-Build richtig laufen und im Release-Build falsch, ohne dass der Compiler einen Fehler gemacht hat. „Funktioniert bei mir“ beweist bei UB nichts.",
+    "merksatz": "Bei UB rechnet der Compiler mit einem Programm, das es nicht gibt, und optimiert entsprechend."
+  },
   "schritte": [
     {
       "typ": "code-lesen",
@@ -22,17 +27,18 @@
         ]
       },
       "optionen": [
-        "`return true;` – ein Überlauf von `int` ist Undefined Behavior, also nimmt der Compiler an, dass er nie passiert",
+        "`return true;`, weil ein `int`-Überlauf UB ist",
         "Eine korrekte Prüfung, die bei `INT_MAX` `false` liefert",
-        "Einen Compilerfehler"
+        "Einen Compilerfehler wegen eines möglichen Überlaufs"
       ],
       "korrekt": 0,
       "erklaerung": "Für `signed int` legt der Standard das Verhalten bei Überlauf nicht fest. Der Compiler darf annehmen, dass dein Programm so etwas nie tut. Unter dieser Annahme ist `x + 1 > x` immer wahr, und die ganze Prüfung fällt weg. Bei `unsigned` wäre das anders, dort ist der Überlauf definiert (modulo 2ⁿ).",
       "begruendungen": [
-        "Richtig. Der Optimierer nutzt die Regeln konsequent aus.",
+        "Ein Überlauf von `signed int` ist Undefined Behavior. Der Compiler darf annehmen, dass er nie passiert, und dann ist `x + 1 > x` immer wahr.",
         "Das wäre das Verhalten, wenn Überlauf definiert wäre (z. B. mit `-fwrapv`).",
         "Der Code ist gültig. Das Problem entsteht erst bei bestimmten Werten zur Laufzeit."
-      ]
+      ],
+      "hinweis": "Was darf der Compiler über ein Programm annehmen, in dem `x + 1` überlaufen würde?"
     },
     {
       "typ": "erklaerung",
@@ -76,17 +82,18 @@
         ]
       },
       "optionen": [
-        "Sie entfernen: Nach `*p` in Zeile 2 kann `p` nicht null sein, sonst wäre das Programm schon in UB",
-        "Nichts, die Prüfung muss bleiben",
+        "Sie entfernen, denn nach `*p` kann `p` nicht null sein",
+        "Nichts, eine ausdrücklich geschriebene Prüfung muss bleiben",
         "Sie vor Zeile 2 verschieben, um den Absturz zu verhindern"
       ],
       "korrekt": 0,
       "erklaerung": "Das Dereferenzieren eines Nullzeigers ist UB. Also schliesst der Compiler: Wer bis Zeile 3 kommt, hat ein gültiges `p`. Die Prüfung ist dann überflüssig. So ein Fall hat schon reale Sicherheitslücken im Linux-Kernel verursacht. Die Prüfung gehört **vor** den Zugriff.",
       "begruendungen": [
-        "Richtig.",
+        "Das Dereferenzieren in Zeile 2 wäre bei `nullptr` Undefined Behavior. Der Compiler schliesst daraus, dass `p` in Zeile 3 gültig ist, und streicht die Prüfung.",
         "Für den Compiler ist sie unter den Sprachregeln bedeutungslos.",
         "Der Compiler repariert keine Programmfehler, er nutzt sie höchstens aus."
-      ]
+      ],
+      "hinweis": "Was folgt für den Compiler aus der Tatsache, dass Zeile 2 `*p` bereits ausgeführt hat?"
     },
     {
       "typ": "erklaerung",
@@ -97,14 +104,14 @@
       "typ": "multiple-choice",
       "frage": "Ein Programm mit bekanntem UB läuft seit Jahren fehlerfrei in Produktion. Ist es damit korrekt?",
       "optionen": [
-        "Nein. Ein neuer Compiler, andere Optimierungsstufen, eine andere Plattform oder schon eine kleine Code-Änderung können das Verhalten ändern",
-        "Ja, die Praxis zeigt, dass es funktioniert",
-        "Ja, solange man den Compiler nie aktualisiert"
+        "Nein, anderer Compiler, Flags oder Code können es jederzeit ändern",
+        "Ja, jahrelanger Betrieb zeigt, dass es in der Praxis funktioniert",
+        "Ja, solange Compiler und Optionen nie geändert werden"
       ],
       "korrekt": 0,
       "erklaerung": "„Funktioniert“ heisst bei UB nur: Mit genau diesem Compiler, diesen Flags und diesen Eingaben ist bisher nichts aufgefallen. Selbst ohne Compiler-Update kann eine Änderung an einer ganz anderen Stelle die Inlining-Entscheidungen ändern und den Fehler sichtbar machen.",
       "begruendungen": [
-        "Richtig.",
+        "Bei UB garantiert der Standard nichts. Ein neuer Compiler, andere Optimierungen oder eine Änderung an ganz anderer Stelle können das Verhalten jederzeit ändern.",
         "Beobachtetes Verhalten ist bei UB keine Garantie.",
         "Auch dann können andere Eingaben oder Code-Änderungen das Verhalten ändern."
       ]
@@ -131,7 +138,22 @@
         "unspecified",
         "well-defined"
       ],
-      "erklaerung": "Die englischen Begriffe stehen so im Standard und in Fehlermeldungen. Im Deutschen sagt man meist einfach „UB“."
+      "erklaerung": "Die englischen Begriffe stehen so im Standard und in Fehlermeldungen. Im Deutschen sagt man meist einfach „UB“.",
+      "hinweis": "Die Begriffe stehen so im Standard: Einer heisst „nicht festgelegt“, der andere „von der Implementierung festgelegt“."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "nur-release-fehler-erklaeren",
+      "frage": "Ein Fehler tritt nur im Release-Build mit `-O2` auf, im Debug-Build mit `-O0` nie. Ein Kollege vermutet einen Compiler-Fehler. Was ist wahrscheinlicher, warum, und wie gehst du vor?",
+      "kernpunkte": [
+        "Wahrscheinlicher ist Undefined Behavior im eigenen Code",
+        "Der Optimierer darf annehmen, dass UB nie vorkommt, und baut den Code danach um",
+        "Ohne Optimierung wird diese Annahme kaum ausgenutzt, daher der Unterschied",
+        "Vorgehen: mit `-fsanitize=undefined,address` bauen und die Tests laufen lassen"
+      ],
+      "musterantwort": "Wahrscheinlicher ist Undefined Behavior im eigenen Code. Mit `-O2` nutzt der Optimierer aus, dass UB laut Standard nie vorkommt: Er streicht Prüfungen oder vereinfacht Bedingungen, die nur bei UB anders ausgingen. Mit `-O0` passiert das kaum, deshalb läuft der Debug-Build scheinbar richtig. Ich baue mit `-fsanitize=undefined,address` und lasse die Tests laufen; die Sanitizer zeigen Datei und Zeile des Fehlers.",
+      "erklaerung": "Echte Compiler-Fehler gibt es, sie sind aber selten. Erst wenn die Sanitizer nichts finden und sich der Fehler auf wenige Zeilen eingrenzen lässt, lohnt der Verdacht auf den Compiler, etwa mit dem Vergleich auf Compiler Explorer.",
+      "hinweis": "Welche Annahme darf der Optimierer über dein Programm treffen, die er ohne Optimierung kaum nutzt?"
     }
   ],
   "praxis": "Wenn ein Fehler nur im Release-Build auftritt, nur mit einem bestimmten Compiler oder verschwindet, sobald man eine `printf`-Zeile einfügt, ist UB der Hauptverdächtige. Der erste Schritt ist dann, mit `-fsanitize=undefined,address` zu bauen und die Tests laufen zu lassen. Ein Senior erkennt diese Muster und sucht nicht stundenlang nach einem „Compilerfehler“.",
