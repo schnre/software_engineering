@@ -9,6 +9,11 @@
     "Polymorphe Objekte richtig in Containern speichern"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Polymorphe Objekte werden oft über Basis-Zeiger verwaltet und in Containern gesammelt. Zwei Fehler sind dabei häufig und still: Beim Löschen läuft nur der Basis-Destruktor, oder beim Kopieren geht der abgeleitete Teil verloren.",
+    "kern": "**Virtueller Destruktor:** `delete p` mit `Basis* p` sucht den Destruktor wie jede andere Funktion. Ist er nicht `virtual`, wird nur `~Basis` über den statischen Typ aufgerufen; laut Standard ist das Undefined Behavior, in der Praxis laufen `~Abgeleitet` und die Destruktoren seiner Member nicht. Regel (Core Guidelines C.35): Ein Basis-Destruktor ist entweder `public` und `virtual` oder `protected` und nicht virtuell. Auch `std::unique_ptr<Basis>` löscht über `Basis*`.\n\n**Object Slicing:** Wird ein abgeleitetes Objekt **als Wert** vom Basistyp kopiert, entsteht ein neues Basis-Objekt. Nur der Basis-Teil wird kopiert, und der Konstruktor setzt den vptr der Basis. Polymorphie funktioniert deshalb nur über **Referenzen und Zeiger**. Container polymorpher Objekte speichern `std::unique_ptr<Basis>`.",
+    "merksatz": "Polymorph heisst: über Zeiger oder Referenz benutzen, über einen virtuellen Destruktor löschen, nie als Wert kopieren."
+  },
   "schritte": [
     {
       "typ": "code-lesen",
@@ -27,18 +32,19 @@
         ]
       },
       "optionen": [
-        "Ausgabe `~Datei ~Basis`",
-        "Undefined Behavior: In der Praxis läuft nur `~Basis`, `pfad` wird nie freigegeben",
-        "Compilerfehler"
+        "Ausgabe `~Datei ~Basis`, beide Destruktoren laufen",
+        "Undefined Behavior, in der Praxis läuft nur `~Basis`",
+        "Compilerfehler, weil `~Basis` nicht virtuell ist"
       ],
       "korrekt": 1,
       "fest": true,
       "erklaerung": "`delete` über einen Basis-Zeiger ruft den Destruktor über den **statischen** Typ auf, wenn er nicht virtuell ist. `~Datei` läuft nicht, also auch nicht der Destruktor von `pfad`. Laut Standard ist das sogar Undefined Behavior, nicht nur ein Leck.",
       "begruendungen": [
         "Das wäre die Ausgabe mit `virtual ~Basis()`.",
-        "Richtig.",
+        "Ohne virtuellen Destruktor ruft `delete` den Destruktor des statischen Typs `Basis` auf. `~Datei` und der Destruktor von `pfad` laufen nicht, und laut Standard ist das Undefined Behavior.",
         "Der Code kompiliert. GCC warnt mit `-Wdelete-non-virtual-dtor`."
-      ]
+      ],
+      "hinweis": "Über welchen Typ findet `delete p` den Destruktor, wenn dieser nicht virtuell ist?"
     },
     {
       "typ": "erklaerung",
@@ -70,7 +76,8 @@
         "inline",
         "explicit"
       ],
-      "erklaerung": "`virtual ~Basis() = default;` reicht. Er macht nichts Besonderes, sorgt aber dafür, dass `delete` den Destruktor der tatsächlichen Klasse findet. Beachte: Damit unterdrückt man die impliziten Move-Operationen (Rule of Five). Bei polymorphen Basisklassen ist das meist egal, weil man sie ohnehin nicht als Wert kopiert, wie die nächste Übung zeigt."
+      "erklaerung": "`virtual ~Basis() = default;` reicht. Er macht nichts Besonderes, sorgt aber dafür, dass `delete` den Destruktor der tatsächlichen Klasse findet. Beachte: Damit unterdrückt man die impliziten Move-Operationen (Rule of Five). Bei polymorphen Basisklassen ist das meist egal, weil man sie ohnehin nicht als Wert kopiert, wie die nächste Übung zeigt.",
+      "hinweis": "Wie findet `delete` bei einem Basis-Zeiger den Destruktor der tatsächlichen Klasse? Über denselben Mechanismus wie bei anderen polymorphen Funktionen."
     },
     {
       "typ": "erklaerung",
@@ -103,10 +110,11 @@
       "fest": true,
       "erklaerung": "`drucke` nimmt `Tier` **als Wert**. Beim Aufruf wird aus `k` ein neues `Tier` kopiert, und das ist eben ein `Tier`, keine `Katze`. Mit `void drucke(const Tier& t)` wäre die Ausgabe `Miau`.",
       "begruendungen": [
-        "Richtig. Ein Fall von Slicing.",
+        "`drucke` nimmt `Tier` als Wert. Beim Kopieren entsteht ein echtes `Tier` mit dessen vptr, der `Katze`-Teil wird abgeschnitten.",
         "Das wäre mit einer Referenz als Parameter so.",
         "Der Code ist gültig, das macht Slicing so tückisch."
-      ]
+      ],
+      "hinweis": "Was entsteht beim Aufruf von `drucke(k)`: ein Verweis auf `k` oder ein neues Objekt, und von welchem Typ?"
     },
     {
       "typ": "fehler-finden",
@@ -123,23 +131,38 @@
         ]
       },
       "fehlerZeile": 1,
-      "erklaerung": "Ein `std::vector<Tier>` speichert `Tier`-Objekte als Werte. Jedes `push_back` schneidet die Katze bzw. den Hund ab. Polymorphe Objekte speichert man über Zeiger: `std::vector<std::unique_ptr<Tier>> tiere;` und `tiere.push_back(std::make_unique<Katze>());`. Die Referenz in Zeile 4 ist korrekt, sie kommt nur zu spät."
+      "erklaerung": "Ein `std::vector<Tier>` speichert `Tier`-Objekte als Werte. Jedes `push_back` schneidet die Katze bzw. den Hund ab. Polymorphe Objekte speichert man über Zeiger: `std::vector<std::unique_ptr<Tier>> tiere;` und `tiere.push_back(std::make_unique<Katze>());`. Die Referenz in Zeile 4 ist korrekt, sie kommt nur zu spät.",
+      "hinweis": "Was speichert ein `std::vector<Tier>` genau, wenn man eine `Katze` hineinlegt?"
     },
     {
       "typ": "multiple-choice",
       "frage": "Wie verhinderst du Slicing schon beim Design einer polymorphen Basisklasse?",
       "optionen": [
-        "Kopierkonstruktor und Kopierzuweisung der Basis löschen oder `protected` machen",
-        "Alle Memberfunktionen `virtual` machen",
-        "Statt `class` immer `struct` verwenden"
+        "Kopieren der Basis verbieten oder `protected` machen",
+        "Alle Memberfunktionen `virtual` machen, auch den Destruktor",
+        "Abgeleitete Klassen mit `final` markieren, damit nichts abgeschnitten wird"
       ],
       "korrekt": 0,
       "erklaerung": "Kann man die Basis nicht öffentlich kopieren, machen `void drucke(Tier t)` und `std::vector<Tier>` den Fehler schon beim Kompilieren sichtbar (C++ Core Guidelines C.67). Braucht man echte Kopien polymorpher Objekte, bietet man eine virtuelle `clone()`-Funktion an.",
       "begruendungen": [
-        "Richtig. Der Compiler meldet dann den Fehler.",
+        "Ist die Kopie der Basis nicht öffentlich, scheitern `void drucke(Tier t)` und `std::vector<Tier>` schon beim Kompilieren, statt still abzuschneiden.",
         "Slicing passiert beim Kopieren, nicht beim Aufruf.",
-        "`struct` und `class` unterscheiden sich nur in der Standard-Sichtbarkeit."
+        "`final` verhindert weiteres Ableiten, nicht das Kopieren in ein Basisobjekt. Slicing passiert trotzdem."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "filter-virtueller-destruktor-erklaeren",
+      "frage": "Eine Plug-in-Schnittstelle `struct Filter { virtual void anwenden(Bild&) = 0; };` hat keinen eigenen Destruktor. Filter werden als `std::unique_ptr<Filter>` verwaltet. `Weichzeichner` erbt davon und hat einen Member `std::vector<float> kern_`. Der Speicherverbrauch wächst mit jedem erzeugten Filter. Erkläre die Ursache und die Lösung.",
+      "kernpunkte": [
+        "`unique_ptr<Filter>` löscht das Objekt über einen `Filter*`",
+        "Ohne virtuellen Destruktor wird nur `~Filter` aufgerufen (Undefined Behavior)",
+        "`~Weichzeichner` und damit der Destruktor von `kern_` laufen nicht",
+        "Lösung: `virtual ~Filter() = default;` in der Basis"
+      ],
+      "musterantwort": "`std::unique_ptr<Filter>` ruft beim Zerstören `delete` über einen `Filter*` auf. Weil `Filter` keinen virtuellen Destruktor hat, wird nur der Destruktor von `Filter` gefunden; formal ist das Undefined Behavior. `~Weichzeichner` läuft nicht, also auch nicht der Destruktor von `kern_`, und dessen Heap-Speicher bleibt belegt. Lösung: `virtual ~Filter() = default;` in der Basis, dann findet `delete` über die vtable den richtigen Destruktor.",
+      "erklaerung": "Eine Klasse mit virtuellen Funktionen ohne virtuellen Destruktor ist fast immer ein Fehler. `-Wnon-virtual-dtor` und `-Wdelete-non-virtual-dtor` finden ihn, clang-tidy ebenfalls.",
+      "hinweis": "Über welchen Zeigertyp löscht `std::unique_ptr<Filter>` das Objekt, und welcher Destruktor wird dabei gefunden?"
     }
   ],
   "praxis": "Im Review: Hat eine Klasse virtuelle Funktionen, aber keinen virtuellen Destruktor? Werden polymorphe Objekte als Wert übergeben oder in Containern gespeichert? GCC und Clang warnen mit `-Wnon-virtual-dtor` und `-Wdelete-non-virtual-dtor`. Solche Warnungen sollten in jeder CI als Fehler gelten (`-Werror`).",

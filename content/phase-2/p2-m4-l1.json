@@ -9,6 +9,11 @@
     "Den Linkerfehler `undefined reference to vtable` deuten"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "`virtual` erlaubt, über eine Referenz auf die Basisklasse die Funktion der tatsächlichen Klasse aufzurufen, obwohl der Compiler diese beim Übersetzen nicht kennt. Wer weiss, wie das gebaut ist, versteht die Kosten, merkwürdige Linkerfehler und das Verhalten im Konstruktor.",
+    "kern": "Für jede Klasse mit virtuellen Funktionen erzeugt der Compiler eine **vtable**: eine Tabelle mit den Adressen der Funktionen, die für diese Klasse gelten, einmal pro Klasse, schreibgeschützt abgelegt.\n\nJedes Objekt einer solchen Klasse enthält zusätzlich einen versteckten Zeiger, den **vptr**. Der **Konstruktor** setzt ihn auf die vtable seiner Klasse. Bei abgeleiteten Klassen läuft zuerst der Basis-Konstruktor; der vptr zeigt erst dann auf die vtable der abgeleiteten Klasse, wenn deren Konstruktor beginnt.\n\nEin virtueller Aufruf `t.f()` liest den vptr aus dem Objekt, holt aus der vtable den Eintrag für `f` und springt indirekt dorthin. Die Kosten: ein Zeiger pro Objekt und ein indirekter Sprung, der Inlining meist verhindert. Steht der dynamische Typ fest, etwa bei `final`, darf der Compiler direkt aufrufen.",
+    "merksatz": "Der vptr im Objekt entscheidet, welche Funktion läuft, und den setzt der Konstruktor, Stufe für Stufe."
+  },
   "schritte": [
     {
       "typ": "code-lesen",
@@ -33,10 +38,11 @@
       "fest": true,
       "erklaerung": "`rufe` kennt beim Kompilieren nur `Tier`. Trotzdem wird zur Laufzeit `Hund::sprich` aufgerufen. Wie kann das gehen, wenn der Compiler den echten Typ gar nicht kennt? Ohne `virtual` wäre die Ausgabe `...`.",
       "begruendungen": [
-        "Richtig. Das ist dynamische Polymorphie.",
+        "Der Aufruf geht über den vptr des übergebenen Objekts, und der zeigt auf die vtable von `Hund`. Deshalb läuft `Hund::sprich`, obwohl `rufe` nur `Tier` kennt.",
         "Das wäre die Ausgabe ohne `virtual`.",
         "Der Code ist gültig."
-      ]
+      ],
+      "hinweis": "Welche Klasse hat das Objekt, das tatsächlich übergeben wird, und was bewirkt `virtual` beim Aufruf über eine Referenz?"
     },
     {
       "typ": "erklaerung",
@@ -75,9 +81,10 @@
       "begruendungen": [
         "Der vptr braucht Platz.",
         "8 reicht nicht für vptr und `int` zusammen.",
-        "Richtig.",
+        "`B` enthält zusätzlich den vptr mit 8 Byte. Zusammen mit dem `int` und dem Auffüllen auf ein Vielfaches von 8 ergibt das 16 Byte.",
         "`A` hat nur ein `int` und keinen vptr."
-      ]
+      ],
+      "hinweis": "Welchen versteckten Member bekommt ein Objekt mit virtuellen Funktionen, wie gross ist er auf 64 Bit, und auf welches Vielfache wird aufgefüllt?"
     },
     {
       "typ": "reihenfolge",
@@ -115,10 +122,11 @@
       "fest": true,
       "erklaerung": "Während der Konstruktor von `Basis` läuft, ist das Objekt noch kein `Abgeleitet`. Dessen Member sind noch nicht initialisiert. Deshalb zeigt der vptr in dieser Phase auf die vtable von `Basis`, und virtuelle Aufrufe gehen an `Basis::init`. Dasselbe gilt im Destruktor. Virtuelle Aufrufe in Konstruktoren und Destruktoren sind daher fast immer ein Designfehler.",
       "begruendungen": [
-        "Richtig.",
+        "Während `Basis()` läuft, ist das Objekt noch kein `Abgeleitet`. Der vptr zeigt auf die vtable von `Basis`, also wird `Basis::init` aufgerufen.",
         "Das würde einen Aufruf auf einen noch nicht konstruierten Teil bedeuten. C++ verhindert das.",
         "Nur ein Aufruf findet statt, im Konstruktor von `Basis`."
-      ]
+      ],
+      "hinweis": "Welcher Teil des Objekts ist schon konstruiert, während der Konstruktor von `Basis` läuft, und auf welche vtable zeigt der vptr in diesem Moment?"
     },
     {
       "typ": "terminal-deuten",
@@ -132,14 +140,14 @@
         ]
       },
       "optionen": [
-        "Eine virtuelle Funktion von `Sensor` ist deklariert, aber nirgends definiert, oft die erste nicht-inline virtuelle Funktion",
-        "`Sensor` hat keinen Konstruktor",
-        "Die vtable muss man in einer `.cpp`-Datei selbst anlegen"
+        "Eine virtuelle Funktion von `Sensor` ist deklariert, aber nirgends definiert",
+        "`Sensor` hat keinen Konstruktor, der die vtable anlegen könnte",
+        "Die vtable muss man wie eine Variable in einer `.cpp`-Datei definieren"
       ],
       "korrekt": 0,
       "erklaerung": "GCC und Clang legen die vtable in die Übersetzungseinheit, in der die **erste nicht-inline, nicht-pure virtuelle Funktion** der Klasse definiert wird (die *key function*). Fehlt diese Definition, z. B. weil `sensor.cpp` nicht mitgelinkt wird oder `virtual ~Sensor();` nur deklariert ist, gibt es nirgends eine vtable. Die Meldung zeigt dann auf den Konstruktor, weil der den vptr setzt.",
       "begruendungen": [
-        "Richtig. Prüfe alle virtuellen Funktionen der Klasse auf eine Definition.",
+        "Die vtable entsteht in der Übersetzungseinheit, die die erste nicht-inline virtuelle Funktion definiert (key function). Fehlt diese Definition, gibt es nirgends eine vtable.",
         "Die Meldung kommt ja gerade aus dem Konstruktor.",
         "Die vtable erzeugt immer der Compiler."
       ]
@@ -148,17 +156,31 @@
       "typ": "multiple-choice",
       "frage": "Wann kann der Compiler einen virtuellen Aufruf durch einen direkten Aufruf ersetzen (Devirtualisierung)?",
       "optionen": [
-        "Wenn der dynamische Typ feststeht, z. B. beim Aufruf auf ein lokales Objekt oder wenn die Klasse `final` ist",
-        "Immer, wenn mit `-O2` kompiliert wird",
-        "Nie, virtuelle Aufrufe bleiben immer indirekt"
+        "Wenn der dynamische Typ feststeht, z. B. bei `final` oder lokalen Objekten",
+        "Immer, sobald mit `-O2` oder höher optimiert wird, egal wie aufgerufen",
+        "Nie, ein virtueller Aufruf geht laut Standard immer über die vtable"
       ],
       "korrekt": 0,
       "erklaerung": "Bei `Hund h; h.sprich();` ist der Typ eindeutig, und es gibt keinen Grund für die vtable. Mit `final` an Klasse oder Funktion verspricht man, dass es keine weitere Ableitung gibt. Dann darf der Compiler auch über Referenzen direkt aufrufen und inlinen. Mit Link Time Optimization (`-flto`) gelingt das noch öfter.",
       "begruendungen": [
-        "Richtig.",
+        "Kennt der Compiler den tatsächlichen Typ sicher, braucht er die vtable nicht und darf direkt aufrufen und inlinen. Das gilt für lokale Objekte und für `final`-Klassen.",
         "Über Referenzen und Zeiger auf nicht-`final` Klassen kann der Compiler den Typ meist nicht beweisen.",
-        "Devirtualisierung ist eine Standard-Optimierung moderner Compiler."
+        "Der Standard schreibt keine vtable vor, nur das Verhalten. Devirtualisierung ist eine übliche Optimierung von GCC und Clang."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "virtual-in-schleife-erklaeren",
+      "frage": "Eine Simulation ruft in einer Schleife für 10 Millionen Partikel die virtuelle Funktion `masse()` auf, die nur ein Feld zurückgibt. Der Profiler zeigt, dass diese Aufrufe spürbar Zeit kosten. Erkläre, woher die Kosten kommen und was helfen kann.",
+      "kernpunkte": [
+        "Jeder Aufruf liest den vptr, dann den vtable-Eintrag, und springt indirekt",
+        "Der Compiler kann nicht inlinen, weil er das Ziel nicht kennt",
+        "Bei winzigen Funktionen überwiegen diese Kosten die eigentliche Arbeit",
+        "Abhilfe: Typ festlegen (`final`, Template, Container konkreter Typen) statt `virtual`"
+      ],
+      "musterantwort": "Jeder virtuelle Aufruf liest den vptr aus dem Objekt, dann den Eintrag in der vtable und springt indirekt dorthin. Weil der Compiler das Ziel nicht kennt, kann er `masse()` nicht inlinen und die Schleife nicht weiter optimieren. Bei einer Funktion, die nur ein Feld liest, ist das teurer als die Arbeit selbst. Helfen kann, den Typ festzulegen: `final`, damit der Compiler devirtualisiert, oder die Partikel als konkreten Typ in einem `std::vector` ohne `virtual` zu verarbeiten.",
+      "erklaerung": "Erst messen, dann ändern: In den meisten Programmen ist `virtual` vernachlässigbar. Teuer wird es bei sehr kleinen Funktionen in heissen Schleifen.",
+      "hinweis": "Was muss die CPU bei jedem virtuellen Aufruf tun, und welche Optimierung kann der Compiler deshalb nicht anwenden?"
     }
   ],
   "praxis": "`undefined reference to vtable for X` ist einer der verwirrendsten Linkerfehler, fast immer fehlt die Definition einer virtuellen Funktion (häufig des Destruktors) oder die `.cpp`-Datei wird nicht gelinkt. Bei Performance-Fragen zu `virtual` gilt: erst messen. Meist sind fehlendes Inlining und schlechte Cache-Lokalität verstreuter Heap-Objekte teurer als der indirekte Sprung.",
