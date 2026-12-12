@@ -9,6 +9,11 @@
     "Ursachen eines Stack Overflows erkennen"
   ],
   "dauerMinuten": 5,
+  "theorie": {
+    "warum": "Ein Zeiger auf eine lokale Variable, der die Funktion überlebt, ist einer der häufigsten C++-Fehler. Er funktioniert oft zufällig und stürzt dann beim Kunden ab. Wer den Stack Frame versteht, erkennt solche Fehler und auch Stack-Überläufe sofort.",
+    "kern": "Jeder Funktionsaufruf bekommt einen **Stack Frame** (Stapelrahmen): Rücksprungadresse, gesicherte Register und lokale Variablen. Der Aufruf verschiebt nur den **Stack Pointer**, deshalb ist er so billig.\n\nBeim Return wird der Stack Pointer zurückgesetzt. Der Speicher wird weder gelöscht noch geschützt, der **nächste** Aufruf verwendet ihn einfach wieder. Ein Zeiger oder eine Referenz auf eine lokale Variable zeigt danach auf fremde Daten: ein **hängender Zeiger** (dangling pointer). Der Zugriff ist Undefined Behavior, und weil die alten Bytes oft noch dastehen, scheint er manchmal zu funktionieren.\n\nDer Stack hat eine **feste Grösse**. Grosse lokale Arrays oder sehr tiefe Rekursion lassen ihn überlaufen (**Stack Overflow**). Unter Linux stürzt das Programm mit `SIGSEGV` ab, auf Mikrocontrollern werden oft still andere Daten überschrieben.",
+    "merksatz": "Nach dem Return gehört der Frame niemandem mehr; wer dorthin zeigt, zeigt ins Leere."
+  },
   "schritte": [
     {
       "typ": "code-lesen",
@@ -28,8 +33,8 @@
         ]
       },
       "optionen": [
-        "Es gibt sicher `42` aus",
-        "Undefined Behavior: `wert` existiert nach dem Return nicht mehr",
+        "Es gibt sicher `42` aus, der Wert steht ja noch im Speicher",
+        "Undefined Behavior: `wert` lebt nicht mehr",
         "Compilerfehler: Man darf keine Adresse zurückgeben"
       ],
       "korrekt": 1,
@@ -37,9 +42,10 @@
       "erklaerung": "`wert` lebt im Stack Frame von `erzeuge()`. Mit dem Return wird der Frame freigegeben, und der nächste Funktionsaufruf (hier `operator<<`) überschreibt ihn. `p` ist ein **hängender Zeiger** (dangling pointer). Manchmal kommt trotzdem `42` heraus, und genau das macht den Fehler so tückisch. GCC warnt mit `-Wreturn-local-addr`. Mit Optimierung gibt GCC hier sogar absichtlich `nullptr` zurück, damit es sicher abstürzt.",
       "begruendungen": [
         "Es *kann* zufällig funktionieren, sicher ist es nicht.",
-        "Richtig. Der Speicher gehört nach dem Return niemandem mehr.",
+        "`wert` lebt im Frame von `erzeuge()`. Nach dem Return wird der Frame wiederverwendet, etwa vom Aufruf von `operator<<`, und `p` zeigt ins Leere.",
         "Der Code ist syntaktisch gültig. Der Compiler warnt nur."
-      ]
+      ],
+      "hinweis": "In welchem Stack Frame lebt `wert`, und was passiert mit diesem Frame beim Return?"
     },
     {
       "typ": "erklaerung",
@@ -71,7 +77,8 @@
         ]
       },
       "fehlerZeile": 2,
-      "erklaerung": "2 Millionen `double` sind 16 MB. Das passt nicht in den Stack (typisch 8 MB), und der Zugriff landet hinter dem Stack-Ende. Grosse oder in der Grösse variable Daten gehören auf den Heap, z. B. in `std::vector<double> messwerte(2'000'000);`."
+      "erklaerung": "2 Millionen `double` sind 16 MB. Das passt nicht in den Stack (typisch 8 MB), und der Zugriff landet hinter dem Stack-Ende. Grosse oder in der Grösse variable Daten gehören auf den Heap, z. B. in `std::vector<double> messwerte(2'000'000);`.",
+      "hinweis": "Wie viele Byte belegt das Array, und wie gross ist der Stack eines Threads unter Linux typischerweise?"
     },
     {
       "typ": "erklaerung",
@@ -94,14 +101,14 @@
         ]
       },
       "optionen": [
-        "Zu tiefe oder endlose Rekursion: Jeder Aufruf belegt einen Frame, bis der Stack voll ist",
-        "Ein Nullzeiger in Zeile 3",
-        "Der Heap ist voll"
+        "Zu tiefe Rekursion: Jeder Aufruf belegt einen neuen Frame",
+        "Ein Nullzeiger wird in Zeile 3 von `tiefe` dereferenziert",
+        "Der Heap ist voll, `new` findet keinen Speicher mehr"
       ],
       "korrekt": 0,
       "erklaerung": "Über 170 000 verschachtelte Aufrufe derselben Funktion sind das typische Bild eines Stack Overflows. Entweder fehlt die Abbruchbedingung, oder die Eingabe ist für Rekursion zu gross. Dann hilft eine Schleife mit eigenem Stack, z. B. `std::vector` als Arbeitsliste.",
       "begruendungen": [
-        "Richtig. Der Backtrace zeigt die immer gleiche Funktion mit wachsendem `n`.",
+        "Der Backtrace zeigt über 170 000-mal dieselbe Funktion mit wachsendem `n`. Jeder Aufruf belegt einen Frame, bis der Stack voll ist.",
         "Ein Nullzeiger zeigt sich nicht als zehntausende gleiche Frames.",
         "Bei vollem Heap würde `new` eine `std::bad_alloc` werfen."
       ]
@@ -110,17 +117,31 @@
       "typ": "multiple-choice",
       "frage": "Warum hat `std::vector<double> messwerte(2'000'000);` das Problem aus der Übung oben nicht?",
       "optionen": [
-        "Die Elemente liegen auf dem Heap. Auf dem Stack liegt nur das kleine Verwaltungsobjekt",
-        "`std::vector` komprimiert die Werte",
+        "Die Elemente liegen auf dem Heap, nicht auf dem Stack",
+        "`std::vector` speichert die Werte komprimiert und spart so Platz",
         "Der Compiler vergrössert den Stack automatisch für Vektoren"
       ],
       "korrekt": 0,
       "erklaerung": "Der Stack braucht für den Vektor nur rund 24 Byte. Die 16 MB fordert der Vektor beim Heap an. Schlägt das fehl, wirft er eine Exception, statt still abzustürzen.",
       "begruendungen": [
-        "Richtig.",
+        "Auf dem Stack liegt nur das Verwaltungsobjekt von rund 24 Byte. Die 16 MB fordert der Vektor vom Heap an, der viel grösser ist.",
         "Es wird nichts komprimiert, die 16 MB werden voll belegt.",
         "Die Stack-Grösse ist fest und wird zur Laufzeit nicht angepasst."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "lambda-referenz-thread-erklaeren",
+      "frage": "Eine Funktion legt `int grenze = 10;` an und stellt das Lambda `[&] { pruefe(grenze); }` in eine Warteschlange, die ein anderer Thread später abarbeitet. Danach kehrt die Funktion zurück. Manchmal prüft das Lambda gegen Unsinn. Erkläre, warum, und wie man es behebt.",
+      "kernpunkte": [
+        "`grenze` lebt im Stack Frame der Funktion",
+        "Nach dem Return wird der Frame freigegeben und wiederverwendet",
+        "Das Lambda hält nur eine Referenz: hängende Referenz, Undefined Behavior",
+        "Abhilfe: per Wert einfangen, z. B. `[grenze]`"
+      ],
+      "musterantwort": "`grenze` ist eine lokale Variable und lebt im Stack Frame der Funktion. `[&]` speichert im Lambda nur eine Referenz darauf. Wenn der andere Thread das Lambda ausführt, ist die Funktion längst zurückgekehrt, ihr Frame wurde freigegeben und von anderen Aufrufen überschrieben. Die Referenz hängt, der Zugriff ist Undefined Behavior. Abhilfe: per Wert einfangen, also `[grenze]` oder `[=]`, damit das Lambda eine eigene Kopie besitzt.",
+      "erklaerung": "Faustregel: Ein Lambda, das den aktuellen Block überlebt (Thread, Callback, Warteschlange), fängt per Wert ein oder übernimmt den Besitz, etwa mit einem `std::shared_ptr`.",
+      "hinweis": "Wie lange lebt `grenze`, und wie lange lebt das Lambda, das darauf verweist?"
     }
   ],
   "praxis": "Hängende Zeiger und Referenzen auf lokale Variablen gehören zu den häufigsten C++-Fehlern im Review. Oft verstecken sie sich, z. B. in einem Lambda, das eine lokale Variable per Referenz einfängt (`[&]`) und später in einem anderen Thread läuft. Auf Embedded-Systemen misst man die maximale Stack-Nutzung (z. B. mit `-fstack-usage` oder durch Vorbefüllen des Stacks mit einem Muster), statt sie zu raten.",
