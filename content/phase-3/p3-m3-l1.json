@@ -9,21 +9,26 @@
     "Starke und schwache Ordnungen unterscheiden"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Typen, die sich nicht wie `int` verhalten, überraschen: Nach einer Kopie ändern sich plötzlich beide Objekte, oder `a == b` und `a < b` widersprechen sich. Vor C++20 hiess ein vollständiger Vergleich, sechs Operatoren von Hand zu schreiben, die alle zueinander passen mussten.",
+    "kern": "Ein **regulärer Typ** (regular type) verhält sich wie `int`: Man kann ihn standardkonstruieren, kopieren und mit `==` vergleichen. Nach `b = a` gilt `b == a`, und eine Änderung an `b` lässt `a` unverändert. Das heisst **Wertsemantik**. Sie entsteht von selbst, wenn alle Member regulär sind (Rule of Zero). Ein `shared_ptr`-Member bricht sie: Kopien teilen dann das Objekt dahinter.\n\nDer **Drei-Wege-Vergleich** `<=>` (C++20) liefert in einem Aufruf kleiner, gleich oder grösser. Mit `= default` vergleicht er Member für Member in Deklarationsreihenfolge und bringt ein vorgegebenes `==` mit. Aus `<=>` und `==` schreibt der Compiler die übrigen Vergleiche um, etwa `a < b` zu `(a <=> b) < 0`.\n\nWer `<=>` selbst schreibt, bekommt kein `==` dazu und muss es passend zu `<=>` definieren.",
+    "merksatz": "Reguläre Typen verhalten sich wie `int`. Ein `<=>` mit `= default` vergleicht Member für Member und liefert alle Vergleiche."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Was erwartet man von einem **regulären Typ** wie `int` oder `std::string`?",
       "optionen": [
-        "Er lässt sich standardkonstruieren, kopieren und vergleichen, und eine Kopie ist danach gleich dem Original und unabhängig davon",
-        "Er hat eine virtuelle Basisklasse",
-        "Er ist unveränderlich"
+        "Er lässt sich standardkonstruieren, kopieren und vergleichen; eine Kopie ist gleich und unabhängig",
+        "Er ist unveränderlich, damit Kopien nie auseinanderlaufen und gefahrlos geteilt werden können",
+        "Er erbt von einer gemeinsamen Basisklasse, die Kopieren und Vergleichen vorschreibt"
       ],
       "korrekt": 0,
       "erklaerung": "Alexander Stepanov hat reguläre Typen als Grundlage der STL beschrieben: Sie verhalten sich wie `int`. Nach `b = a` gilt `b == a`, und eine Änderung an `b` ändert `a` nicht. Solche Typen sind einfach zu verstehen, zu testen und in Containern zu verwenden. Man nennt das **Wertsemantik**.",
       "begruendungen": [
-        "Richtig.",
-        "Polymorphe Klassen sind meist gerade keine regulären Typen.",
-        "Reguläre Typen dürfen veränderbar sein."
+        "Das ist das Verhalten von `int`: Nach `b = a` gilt `b == a`, und eine spätere Änderung an `b` lässt `a` unverändert.",
+        "Reguläre Typen dürfen veränderbar sein. Entscheidend ist, dass Kopien voneinander unabhängig sind.",
+        "Regulär ist eine Eigenschaft des Verhaltens, nicht der Vererbung. Polymorphe Klassen sind meist gerade keine regulären Typen."
       ]
     },
     {
@@ -39,17 +44,18 @@
         ]
       },
       "optionen": [
-        "Alle sechs: `==`, `!=`, `<`, `<=`, `>`, `>=`, mit Vergleich der Member in Deklarationsreihenfolge",
-        "Nur `<=>`",
-        "Nur `<` und `>`"
+        "Alle sechs, Member für Member in Deklarationsreihenfolge verglichen",
+        "Nur `<`, `<=`, `>` und `>=`; `==` und `!=` muss man selbst schreiben",
+        "Nur `<=>` selbst; die anderen Operatoren muss man zusätzlich schreiben"
       ],
       "korrekt": 0,
       "erklaerung": "Der **Drei-Wege-Vergleich** `<=>` (C++20) liefert, ob ein Wert kleiner, gleich oder grösser ist. Ein `= default` vergleicht Member für Member lexikografisch, also zuerst `major`, dann `minor`, dann `patch`. Ein vorgegebenes `<=>` erzeugt zusätzlich ein vorgegebenes `==`. Aus `<=>` und `==` leitet der Compiler alle anderen Operatoren ab.",
       "begruendungen": [
-        "Richtig.",
-        "Die anderen Operatoren werden daraus umgeschrieben.",
-        "Auch `==` und die anderen sind verfügbar."
-      ]
+        "Ein vorgegebenes `<=>` bringt ein vorgegebenes `==` mit, und aus beiden schreibt der Compiler alle übrigen Vergleiche um.",
+        "Das gilt für ein selbst geschriebenes `<=>`. Mit `= default` gibt es `==` automatisch dazu.",
+        "Der Compiler schreibt `a < b` in `(a <=> b) < 0` um, die Operatoren muss man nicht einzeln schreiben."
+      ],
+      "hinweis": "Was erzeugt ein `= default`-`<=>` zusätzlich, und was kann der Compiler aus `<=>` umschreiben?"
     },
     {
       "typ": "zuordnen",
@@ -76,7 +82,8 @@
         ]
       },
       "fehlerZeile": 5,
-      "erklaerung": "Ein selbst geschriebenes `<=>` erzeugt kein `==`. Das vorgegebene `==` in Zeile 5 vergleicht aber **alle** Member, also auch den Zeitstempel. Damit sind `<=>` und `==` widersprüchlich: `!(a < b) && !(b < a)`, aber `a != b`. Richtig: `bool operator==(const Messung& o) const { return wert == o.wert; }`. Ob man diesen Typ überhaupt so vergleichen sollte, ist eine Designfrage. Oft ist ein benannter Vergleich wie `nachWert` klarer."
+      "erklaerung": "Ein selbst geschriebenes `<=>` erzeugt kein `==`. Das vorgegebene `==` in Zeile 5 vergleicht aber **alle** Member, also auch den Zeitstempel. Damit sind `<=>` und `==` widersprüchlich: `!(a < b) && !(b < a)`, aber `a != b`. Richtig: `bool operator==(const Messung& o) const { return wert == o.wert; }`. Ob man diesen Typ überhaupt so vergleichen sollte, ist eine Designfrage. Oft ist ein benannter Vergleich wie `nachWert` klarer.",
+      "hinweis": "Welche Member vergleicht ein `= default`-`operator==`, und welche das `<=>` in Zeile 4?"
     },
     {
       "typ": "erklaerung",
@@ -87,17 +94,31 @@
       "typ": "multiple-choice",
       "frage": "Warum verwendet man reguläre Typen gern auch für Nachrichten zwischen Tasks oder Komponenten?",
       "optionen": [
-        "Weil eine Kopie unabhängig ist: Sender und Empfänger teilen keinen Zustand, es braucht keine Sperren, und Tests können Nachrichten einfach mit `==` vergleichen",
-        "Weil sie weniger Speicher brauchen",
-        "Weil sie automatisch threadsicher sind, egal was sie enthalten"
+        "Kopien sind unabhängig: kein geteilter Zustand, keine Sperren, Tests vergleichen mit `==`",
+        "Weil sie automatisch threadsicher sind, auch wenn sie Zeiger auf geteilte Daten enthalten",
+        "Weil der Compiler sie in Registern statt im Speicher übergibt und Kopien damit gratis sind"
       ],
       "korrekt": 0,
       "erklaerung": "Wertsemantik ist eine der wirksamsten Techniken gegen Nebenläufigkeitsfehler. Vorsicht: Ein Typ mit einem `shared_ptr`-Member ist zwar kopierbar, aber nicht unabhängig. Kopien teilen das Objekt dahinter. Das ist dann keine echte Wertsemantik.",
       "begruendungen": [
-        "Richtig.",
-        "Der Speicherbedarf hängt vom Inhalt ab.",
-        "Geteilte Zeiger im Inneren machen das wieder zunichte."
+        "Sender und Empfänger besitzen je eine eigene Kopie. Was der eine ändert, sieht der andere nicht, also braucht es keine Sperre.",
+        "Geteilte Zeiger im Inneren machen die Unabhängigkeit zunichte: Kopien teilen dann das Objekt dahinter.",
+        "Ob ein Wert in Registern übergeben wird, hängt von Grösse und ABI ab, nicht davon, ob der Typ regulär ist."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "shared-ptr-bricht-wertsemantik",
+      "frage": "`struct Konfiguration` enthält `std::shared_ptr<Tabelle> kalibrierung`. Ein Test kopiert eine Konfiguration und ändert in der Kopie einen Kalibrierwert. Danach schlägt ein anderer Test fehl, der das Original benutzt. Warum ist der Typ nicht regulär, und wie wird er es?",
+      "kernpunkte": [
+        "Beim Kopieren wird nur der `shared_ptr` kopiert, nicht die Tabelle",
+        "Original und Kopie zeigen auf dieselbe Tabelle",
+        "Eine Änderung über die Kopie ändert damit auch das Original",
+        "Abhilfe: die Tabelle als Wert speichern, z. B. direkt als Member"
+      ],
+      "musterantwort": "Die Kopie kopiert nur den `shared_ptr`, also einen Zeiger mit Referenzzähler, nicht die Tabelle selbst. Original und Kopie zeigen danach auf dieselbe Tabelle. Ändert der Test die Kopie, ändert er auch das Original, und der andere Test sieht falsche Werte. Regulär wird der Typ, wenn die Tabelle als Wert gespeichert wird, etwa direkt als Member oder als `std::vector`.",
+      "erklaerung": "Kopierbar heisst noch nicht regulär. Entscheidend ist, dass eine Kopie unabhängig ist. Soll eine grosse, unveränderliche Tabelle geteilt werden, ist `std::shared_ptr<const Tabelle>` eine bewusste Alternative: Dann kann niemand sie über eine Kopie ändern.",
+      "hinweis": "Was genau wird kopiert, wenn man einen `shared_ptr` kopiert?"
     }
   ],
   "praxis": "Wertsemantik ist eine Grundhaltung in modernem C++: Typen klein, regulär und vergleichbar machen, Polymorphie nur, wo sie wirklich gebraucht wird. In Reviews fallen Klassen auf, die Kopierkonstruktor und Destruktor von Hand schreiben, obwohl Member das erledigen könnten. Ebenso Vergleichsoperatoren, die nicht zusammenpassen. Mit `= default` vermeidet man beides.",
