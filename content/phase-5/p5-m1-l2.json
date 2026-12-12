@@ -9,6 +9,38 @@
     "Data Race und Race Condition unterscheiden"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Teilen sich Threads Daten, kann ein Thread einen halb geschriebenen Wert sehen oder die Änderung eines anderen überschreiben. Solche Fehler zeigen sich selten, nur unter Last und nur auf manchen Rechnern, und sind deshalb besonders teuer.",
+    "kern": "Ein **Data Race** braucht drei Zutaten:\n\n1. Zwei Threads greifen auf **denselben Speicherort** zu (eine skalare Variable, ein Element, ein Bitfeld).\n2. Mindestens einer davon **schreibt**.\n3. Nichts ordnet die Zugriffe, keine Sperre und kein Atomic.\n\nDann ist das Verhalten undefiniert (Undefined Behavior), nicht nur „manchmal falsch“. Fehlt eine Zutat, gibt es kein Data Race.\n\nEin **Mutex** (mutual exclusion) lässt immer nur einen Thread in den geschützten Abschnitt. Gesperrt wird per RAII (`std::lock_guard`, `std::scoped_lock`), damit die Sperre auch bei Ausnahmen frei wird.\n\nKein Data Race heisst noch nicht korrekt: Besteht eine fachliche Operation aus mehreren einzeln gesperrten Aufrufen, kann ein anderer Thread dazwischenkommen. Das ist eine **Race Condition**, ein Logikfehler, den Werkzeuge kaum finden. Deshalb schützt eine Sperre die ganze Invariante, nicht einzelne Variablen.",
+    "tabelle": {
+      "kopf": [
+        "",
+        "Data Race",
+        "Race Condition"
+      ],
+      "zeilen": [
+        [
+          "Was",
+          "unsynchronisierter Zugriff auf denselben Speicher",
+          "Ergebnis hängt vom Timing ab"
+        ],
+        [
+          "Folge",
+          "Undefined Behavior",
+          "falsches, aber definiertes Verhalten"
+        ],
+        [
+          "Findet",
+          "ThreadSanitizer (TSan)",
+          "Design-Review, Tests unter Last"
+        ]
+      ]
+    },
+    "merksatz": "Gleicher Speicherort, mindestens ein Schreiber, keine Synchronisation: Data Race. Eine Sperre pro Invariante, nicht pro Variable.",
+    "spickzettel": [
+      "synchronisation"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
@@ -26,9 +58,9 @@
       "erklaerung": "Ein **Data Race** braucht drei Zutaten: derselbe Speicherort, mindestens ein Schreibzugriff, keine Synchronisation. Reines Lesen ist immer sicher. Verschiedene Elemente sind verschiedene Speicherorte. `push_back` dagegen verändert intern dieselben Verwaltungsdaten (Grösse, Zeiger).",
       "begruendungen": [
         "Nur Lesen erzeugt kein Data Race.",
-        "Richtig.",
+        "Lesen und Schreiben derselben Variable ohne Synchronisation erfüllt alle drei Zutaten eines Data Race.",
         "Verschiedene Elemente sind verschiedene Speicherorte, das ist erlaubt (Achtung: `std::vector<bool>` ist eine Ausnahme).",
-        "Richtig. Beide verändern Grösse und eventuell den Speicherblock."
+        "Beide `push_back` verändern dieselben Verwaltungsdaten des Vektors (Grösse, Zeiger auf den Speicherblock) ohne Synchronisation."
       ]
     },
     {
@@ -72,7 +104,8 @@
         "atomic",
         "thread"
       ],
-      "erklaerung": "`mutable` erlaubt, den Mutex auch in `const`-Memberfunktionen zu sperren, etwa in einem Getter. Das ist eine der wenigen guten Verwendungen von `mutable`: Die Sperre verändert den logischen Zustand des Objekts nicht."
+      "erklaerung": "`mutable` erlaubt, den Mutex auch in `const`-Memberfunktionen zu sperren, etwa in einem Getter. Das ist eine der wenigen guten Verwendungen von `mutable`: Die Sperre verändert den logischen Zustand des Objekts nicht.",
+      "hinweis": "Ein Baustein ist die Klasse, die sperrt, der andere die Klasse, die gesperrt wird."
     },
     {
       "typ": "fehler-finden",
@@ -91,7 +124,8 @@
         ]
       },
       "fehlerZeile": 4,
-      "erklaerung": "Auch das **Lesen** muss gesperrt werden, wenn gleichzeitig geschrieben werden kann. Sonst ist es ein Data Race, auch wenn „nur ein `int` gelesen wird“. Richtig: `int wert() const { std::lock_guard lock(m_); return wert_; }`."
+      "erklaerung": "Auch das **Lesen** muss gesperrt werden, wenn gleichzeitig geschrieben werden kann. Sonst ist es ein Data Race, auch wenn „nur ein `int` gelesen wird“. Richtig: `int wert() const { std::lock_guard lock(m_); return wert_; }`.",
+      "hinweis": "Welche Memberfunktion greift auf `wert_` zu, ohne vorher `m_` zu sperren?"
     },
     {
       "typ": "code-lesen",
@@ -105,17 +139,18 @@
         ]
       },
       "optionen": [
-        "Nein: Zwischen Prüfen und Einfügen kann ein anderer Thread denselben Schlüssel einfügen",
-        "Ja, beide Funktionen sind ja gesperrt",
-        "Nein, weil `lade` nicht gesperrt ist"
+        "Nein: Dazwischen kann ein anderer Thread einfügen",
+        "Ja: Jeder Aufruf sperrt den Mutex, also ist alles geschützt",
+        "Nein: `lade` läuft ohne jede Sperre"
       ],
       "korrekt": 0,
       "erklaerung": "Das ist kein Data Race, denn jeder einzelne Zugriff ist gesperrt. Es ist aber eine **Race Condition**: Das Ergebnis hängt vom Timing ab. Zwei Threads können beide „nicht enthalten“ sehen und beide laden. Die Lösung ist eine Operation, die Prüfen und Einfügen unter **einer** Sperre erledigt, z. B. `holeOderLade(schluessel)`.",
       "begruendungen": [
-        "Richtig. Das Muster heisst *check-then-act*.",
+        "Zwischen `enthaelt` und `einfuegen` ist die Sperre frei. Zwei Threads können beide „fehlt“ sehen und beide laden. Das Muster heisst *check-then-act*.",
         "Einzelne gesperrte Aufrufe ergeben zusammen keine atomare Operation.",
         "`lade` muss nicht gesperrt sein, wenn es nur mit eigenen Daten arbeitet."
-      ]
+      ],
+      "hinweis": "Was kann zwischen dem Ende von `enthaelt` und dem Beginn von `einfuegen` passieren?"
     },
     {
       "typ": "erklaerung",
@@ -144,6 +179,19 @@
         }
       ],
       "erklaerung": "`std::shared_mutex` lohnt sich nur bei vielen Lesern und seltenen Schreibern mit längeren Lesezugriffen. Bei kurzen kritischen Abschnitten ist ein einfacher `std::mutex` oft schneller, weil er weniger Verwaltungsaufwand hat."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "race-ohne-data-race",
+      "frage": "Ein Team schützt `saldo()` und `setzeSaldo(int)` eines Kontos je mit demselben Mutex. Eingezahlt wird mit `k.setzeSaldo(k.saldo() + betrag)`. ThreadSanitizer meldet nichts mehr, trotzdem gehen bei gleichzeitigen Einzahlungen ab und zu Beträge verloren. Wie ist das möglich, und wie behebst du es?",
+      "kernpunkte": [
+        "Es ist kein Data Race, weil jeder einzelne Zugriff gesperrt ist",
+        "Zwischen Lesen und Schreiben ist die Sperre frei, ein anderer Thread kann dazwischen schreiben",
+        "Das ist eine Race Condition, die TSan nicht findet",
+        "Lösung: eine Operation wie `einzahlen(betrag)`, die Lesen und Schreiben unter einer Sperre erledigt"
+      ],
+      "musterantwort": "TSan findet nur Data Races, und die gibt es hier nicht mehr: Jeder Zugriff ist gesperrt. Aber zwischen `saldo()` und `setzeSaldo()` ist die Sperre frei. Lesen zwei Threads beide 100 und schreiben 110 und 120, ist eine Einzahlung verloren. Das ist eine Race Condition. Abhilfe ist eine fachlich vollständige Operation `einzahlen(betrag)`, die Lesen, Rechnen und Schreiben unter einer Sperre erledigt.",
+      "hinweis": "Wie viele Sperren nimmt eine Einzahlung, und was kann zwischen ihnen geschehen?"
     }
   ],
   "praxis": "Bei Klassen, die von mehreren Threads benutzt werden, prüfst du im Review: Ist dokumentiert, welche Methoden thread-sicher sind? Werden alle Zugriffe auf geschützte Daten gesperrt, auch Getter? Gibt Code Zeiger oder Referenzen auf geschützte Daten nach aussen, die dann ungesperrt benutzt werden? Und gibt es check-then-act-Muster über mehrere Aufrufe?",

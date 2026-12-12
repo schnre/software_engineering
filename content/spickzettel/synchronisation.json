@@ -1,0 +1,448 @@
+{
+  "$schema": "../../schema/spickzettel.schema.json",
+  "id": "synchronisation",
+  "titel": "Synchronisation: Mutex, Atomic, Condition Variable, Future",
+  "untertitel": "Welches Werkzeug für welches Nebenläufigkeitsproblem",
+  "phasen": [
+    5
+  ],
+  "einleitung": "Nebenläufige Fehler entstehen fast immer an derselben Stelle: Zwei Threads teilen Daten, und nichts ordnet ihre Zugriffe. Die Werkzeuge unterscheiden sich darin, **was** sie ordnen: einen ganzen Abschnitt (Mutex), eine einzelne Variable (Atomic), ein Warten auf einen Zustand (Condition Variable) oder ein einzelnes Ergebnis (Future).\n\nIm Zweifel ist ein Mutex richtig. Schwächere oder raffiniertere Werkzeuge nur, wenn das Problem genau passt.",
+  "entscheidung": {
+    "frage": "Was brauchst du?",
+    "zeilen": [
+      {
+        "wenn": "mehrere Werte gemeinsam ändern oder prüfen und dann handeln willst",
+        "dann": "Mutex mit `lock_guard`",
+        "eintrag": "mutex"
+      },
+      {
+        "wenn": "zwei oder mehr Mutexe gleichzeitig brauchst",
+        "dann": "`std::scoped_lock`",
+        "eintrag": "scoped-lock"
+      },
+      {
+        "wenn": "Daten sehr oft lange liest und selten schreibst, und die Messung Wartezeiten zeigt",
+        "dann": "`std::shared_mutex`",
+        "eintrag": "shared-mutex"
+      },
+      {
+        "wenn": "einen einzelnen Zähler oder ein Flag teilst",
+        "dann": "`std::atomic`",
+        "eintrag": "atomic"
+      },
+      {
+        "wenn": "über ein Flag oder einen Zeiger andere Daten an einen Thread übergibst",
+        "dann": "Atomic mit release/acquire oder `seq_cst`",
+        "eintrag": "release-acquire"
+      },
+      {
+        "wenn": "einen Thread schlafen lassen willst, bis Arbeit da ist",
+        "dann": "Condition Variable mit Prädikat",
+        "eintrag": "condition-variable"
+      },
+      {
+        "wenn": "eine Aufgabe parallel rechnen und ihr Ergebnis später abholen willst",
+        "dann": "`std::async` und `std::future`",
+        "eintrag": "future"
+      },
+      {
+        "wenn": "einen Hintergrund-Thread an die Lebenszeit eines Objekts binden willst",
+        "dann": "`std::jthread` mit `stop_token`",
+        "eintrag": "jthread"
+      },
+      {
+        "wenn": "eine Schleife über viele Elemente parallelisieren willst",
+        "dann": "Parallele Algorithmen wie `std::reduce` mit `std::execution::par`, ohne gemeinsame Schreibzugriffe"
+      },
+      {
+        "wenn": "`volatile` für Threads in Betracht ziehst",
+        "dann": "Nicht verwenden: `volatile` macht nichts atomar und ordnet nichts zwischen Threads",
+        "eintrag": "atomic"
+      }
+    ]
+  },
+  "eintraege": [
+    {
+      "id": "mutex",
+      "name": "Mutex mit `std::lock_guard`",
+      "kategorie": "Sperren",
+      "kurz": "Ein Mutex lässt immer nur einen Thread in den geschützten Abschnitt. Gesperrt wird per RAII, nie von Hand mit `lock()`/`unlock()`.",
+      "problem": "Mehrere Threads lesen und schreiben dieselben Daten. Ohne Sperre ist das ein Data Race, also Undefined Behavior, und Invarianten über mehrere Werte gehen kaputt.",
+      "wann": [
+        "Mehrere Werte bilden zusammen eine Invariante (Saldo und Buchungsliste)",
+        "Ein Abschnitt liest, rechnet und schreibt (check-then-act)",
+        "Du bist unsicher, ob ein Atomic reicht: Ein Mutex ist fast immer richtig"
+      ],
+      "nichtWann": [
+        "Unter der Sperre läuft fremder Code (Callbacks, Logging mit eigener Sperre): Gefahr eines Deadlocks",
+        "Im Interrupt-Handler eines Mikrocontrollers: Dort darf nichts blockieren"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "konto.h",
+        "zeilen": [
+          "class Konto {",
+          "public:",
+          "    void einzahlen(int betrag) {",
+          "        std::lock_guard lock(m_);",
+          "        saldo_ += betrag;",
+          "    }",
+          "private:",
+          "    mutable std::mutex m_;",
+          "    int saldo_ = 0;",
+          "};"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 4,
+            "text": "RAII: Die Sperre wird am Blockende frei, auch bei einer Exception."
+          },
+          {
+            "zeile": 8,
+            "text": "Der Mutex gehört zu den Daten, die er schützt. `mutable`, damit auch `const`-Getter sperren können."
+          },
+          {
+            "zeile": 9,
+            "text": "Die Daten sind `private`: Nur Memberfunktionen kommen heran, und die sperren."
+          }
+        ]
+      },
+      "kosten": "Ohne Konkurrenz wenige Nanosekunden. Unter Konkurrenz warten Threads, im schlimmsten Fall mit Kontextwechsel. Falsch kombiniert drohen Deadlocks.",
+      "verwandt": [
+        "scoped-lock",
+        "atomic",
+        "condition-variable"
+      ],
+      "lektionen": [
+        "p5-m1-l2",
+        "p5-m1-l3"
+      ]
+    },
+    {
+      "id": "scoped-lock",
+      "name": "`std::scoped_lock` für mehrere Mutexe",
+      "kategorie": "Sperren",
+      "kurz": "Sperrt mehrere Mutexe auf einmal mit einem Verfahren, das keinen Wartering entstehen lässt.",
+      "problem": "Zwei Funktionen nehmen dieselben zwei Mutexe in umgekehrter Reihenfolge. Bei ungünstigem Timing wartet jede auf die andere: Deadlock.",
+      "wann": [
+        "Eine Operation braucht zwei oder mehr Sperren gleichzeitig (Überweisung zwischen zwei Konten)",
+        "Eine feste globale Sperrreihenfolge lässt sich nicht einfach festlegen"
+      ],
+      "nichtWann": [
+        "Beide Argumente können derselbe Mutex sein (Überweisung auf dasselbe Konto): vorher prüfen",
+        "Eine einzige Sperre genügt: Dann ist `lock_guard` klarer"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "ueberweise.cpp",
+        "zeilen": [
+          "void ueberweise(Konto& von, Konto& nach, int betrag) {",
+          "    std::scoped_lock lock(von.m, nach.m);",
+          "    von.saldo -= betrag;",
+          "    nach.saldo += betrag;",
+          "}"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 2,
+            "text": "Sperrt beide oder keinen, unabhängig von der Reihenfolge der Argumente (C++17)."
+          }
+        ]
+      },
+      "kosten": "Kaum mehr als zwei einzelne Sperren. Löst nur Deadlocks innerhalb dieses einen Aufrufs, nicht verschachtelte Sperren über mehrere Funktionen.",
+      "verwandt": [
+        "mutex"
+      ],
+      "lektionen": [
+        "p5-m1-l3"
+      ]
+    },
+    {
+      "id": "shared-mutex",
+      "name": "`std::shared_mutex`",
+      "kategorie": "Sperren",
+      "kurz": "Viele Leser gleichzeitig (`std::shared_lock`), Schreiber exklusiv (`std::unique_lock`).",
+      "problem": "Daten werden sehr oft und lange gelesen, aber selten geändert. Ein normaler Mutex lässt auch Leser nur nacheinander herein.",
+      "wann": [
+        "Viele Leser, seltene Schreiber, und die Lesezugriffe dauern merklich",
+        "Eine Messung zeigt, dass Leser um den Mutex warten"
+      ],
+      "nichtWann": [
+        "Kurze kritische Abschnitte: Der Verwaltungsaufwand macht ihn dann oft langsamer als `std::mutex`",
+        "Ohne Messung „weil es schneller klingt“"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "tabelle.h",
+        "zeilen": [
+          "mutable std::shared_mutex m_;",
+          "",
+          "Wert lies(Schluessel k) const {",
+          "    std::shared_lock lock(m_);",
+          "    return daten_.at(k);",
+          "}",
+          "void setze(Schluessel k, Wert w) {",
+          "    std::unique_lock lock(m_);",
+          "    daten_[k] = w;",
+          "}"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 4,
+            "text": "Geteilte Sperre: Mehrere Leser dürfen gleichzeitig hinein."
+          },
+          {
+            "zeile": 8,
+            "text": "Exklusive Sperre: Der Schreiber wartet, bis kein Leser mehr drin ist."
+          }
+        ]
+      },
+      "kosten": "Mehr Verwaltungsaufwand pro Sperre als ein `std::mutex`. Lohnt sich nur bei echter Lese-Konkurrenz.",
+      "verwandt": [
+        "mutex"
+      ],
+      "lektionen": [
+        "p5-m1-l2"
+      ]
+    },
+    {
+      "id": "condition-variable",
+      "name": "Condition Variable",
+      "kategorie": "Warten",
+      "kurz": "Lässt einen Thread schlafen, bis eine Bedingung wahr ist. Immer zusammen mit einem Mutex und einem Prädikat.",
+      "problem": "Ein Thread soll auf Arbeit warten. Aktives Abfragen verbrennt einen Kern und ist ohne Sperre ein Data Race, `sleep` in der Schleife macht die Reaktion träge.",
+      "wann": [
+        "Erzeuger-Verbraucher-Warteschlangen (Logger, Netzwerkempfang)",
+        "Ein Thread wartet auf einen Zustand, den andere Threads herstellen",
+        "Beim Herunterfahren alle Wartenden wecken (`notify_all`)"
+      ],
+      "nichtWann": [
+        "Es geht nur um ein einziges Ergebnis: Ein Future ist einfacher",
+        "Das Warten ist ein einmaliges Startsignal für viele Threads: `std::latch` (C++20) ist einfacher"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "warteschlange.h",
+        "zeilen": [
+          "void push(T wert) {",
+          "    { std::lock_guard lock(m_); daten_.push(std::move(wert)); }",
+          "    cv_.notify_one();",
+          "}",
+          "T pop() {",
+          "    std::unique_lock lock(m_);",
+          "    cv_.wait(lock, [&] { return !daten_.empty(); });",
+          "    T wert = std::move(daten_.front());",
+          "    daten_.pop();",
+          "    return wert;",
+          "}"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 2,
+            "text": "Die Bedingung wird unter demselben Mutex geändert, sonst kann ein Signal verloren gehen."
+          },
+          {
+            "zeile": 3,
+            "text": "`notify_one` darf ausserhalb der Sperre stehen."
+          },
+          {
+            "zeile": 6,
+            "text": "`unique_lock`, weil `wait` den Mutex freigeben und wieder sperren muss."
+          },
+          {
+            "zeile": 7,
+            "text": "Das Prädikat schützt vor verlorenen Signalen und vor spurious wakeups."
+          }
+        ]
+      },
+      "kosten": "Mehr Code und mehr Fehlerquellen als ein Future. Ohne Plan für das Herunterfahren hängt `join()` am Programmende.",
+      "verwandt": [
+        "mutex",
+        "future"
+      ],
+      "lektionen": [
+        "p5-m2-l1"
+      ]
+    },
+    {
+      "id": "atomic",
+      "name": "`std::atomic`",
+      "kategorie": "Atomics",
+      "kurz": "Macht eine einzelne Operation auf einer einzelnen Variable unteilbar, für kleine Typen ohne Sperre (lock-free).",
+      "problem": "Ein Zähler oder Flag wird von mehreren Threads geschrieben. Ein Mutex wäre viel Aufwand, ein gewöhnlicher `int` oder `volatile` ist ein Data Race.",
+      "wann": [
+        "Zähler und Statistiken",
+        "Ein Flag zum Beenden (`std::atomic<bool> laufen`)",
+        "Etwas genau einmal tun: `if (!gestartet.exchange(true)) starte();`"
+      ],
+      "nichtWann": [
+        "Mehrere Variablen gehören zu einer Invariante: Zwischen zwei atomaren Operationen kann ein anderer Thread lesen",
+        "Viele Kerne schreiben ständig dieselbe Variable: lieber lokal zählen und am Ende addieren",
+        "Eigene lock-freie Datenstrukturen ohne Fachwissen und Review"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "statistik.cpp",
+        "zeilen": [
+          "std::atomic<long> anfragen{0};",
+          "",
+          "void bearbeite() {",
+          "    anfragen.fetch_add(1, std::memory_order_relaxed);",
+          "}"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Für `long` ist das auf gängigen Plattformen lock-free; prüfen mit `is_always_lock_free`."
+          },
+          {
+            "zeile": 4,
+            "text": "`relaxed` genügt, weil der Zähler keine anderen Daten veröffentlicht."
+          }
+        ]
+      },
+      "kosten": "Ohne Konkurrenz billig. Unter Konkurrenz wandert die Cache-Zeile zwischen den Kernen, dann kann es langsamer als lokale Zähler sein.",
+      "verwandt": [
+        "release-acquire",
+        "mutex"
+      ],
+      "lektionen": [
+        "p5-m3-l1"
+      ]
+    },
+    {
+      "id": "release-acquire",
+      "name": "release/acquire",
+      "kategorie": "Atomics",
+      "kurz": "Ein Store mit `release` veröffentlicht alles, was vorher geschrieben wurde. Ein Load mit `acquire`, der diesen Wert liest, sieht all das.",
+      "problem": "Ein Thread bereitet Daten vor und setzt ein Flag oder einen Zeiger. Mit `relaxed` kann der Leser das Flag sehen, die Daten aber noch nicht.",
+      "wann": [
+        "Ein Atomic veröffentlicht andere Daten: Flag „Daten bereit“, Zeiger auf ein neues Objekt",
+        "Eine Messung zeigt, dass `seq_cst` an dieser Stelle zu teuer ist, und jemand mit Erfahrung reviewt"
+      ],
+      "nichtWann": [
+        "Ohne Messung: Der Standard `seq_cst` ist ebenfalls korrekt und leichter zu begründen",
+        "`memory_order_consume`: Compiler behandeln es als `acquire`, man verwendet es nicht"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "uebergabe.cpp",
+        "zeilen": [
+          "// Thread A",
+          "daten = 42;",
+          "bereit.store(true, std::memory_order_release);",
+          "",
+          "// Thread B",
+          "while (!bereit.load(std::memory_order_acquire)) {}",
+          "std::cout << daten;   // garantiert 42"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 3,
+            "text": "Veröffentlicht: Der Schreibzugriff auf `daten` rutscht nicht hinter diesen Store."
+          },
+          {
+            "zeile": 6,
+            "text": "Übernimmt: Liest B hier `true`, sieht B auch alles, was A vor dem Store geschrieben hat."
+          }
+        ]
+      },
+      "kosten": "Auf x86 praktisch gratis, weil die Hardware ohnehin streng ordnet und Fehler deshalb verdeckt. Auf ARM etwas teurer als `relaxed`, dort zeigen sich auch die Fehler.",
+      "verwandt": [
+        "atomic",
+        "mutex"
+      ],
+      "lektionen": [
+        "p5-m3-l2"
+      ]
+    },
+    {
+      "id": "future",
+      "name": "`std::future` und `std::async`",
+      "kategorie": "Ergebnisse",
+      "kurz": "Ein Future ist ein Kanal für genau ein Ergebnis oder eine Exception aus einem anderen Thread. `get()` wartet und holt es einmal ab.",
+      "problem": "Eine Rechnung soll im Hintergrund laufen, das Ergebnis wird später gebraucht. Mit einem rohen Thread braucht es eine gemeinsame Variable, einen Mutex und eigene Fehlerbehandlung.",
+      "wann": [
+        "Eine einzelne Aufgabe parallel starten und ihr Ergebnis später abholen",
+        "Exceptions aus dem anderen Thread sollen beim Aufrufer ankommen",
+        "Mit `std::promise` ein Ergebnis von Hand aus einem bestehenden Thread liefern"
+      ],
+      "nichtWann": [
+        "„Abschicken und vergessen“: Ein nicht gespeichertes Future aus `std::async` wartet im Destruktor, der Aufruf wird synchron",
+        "Viele kleine Aufgaben: Ein Thread-Pool ist günstiger als ein Thread pro Aufgabe"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "laden.cpp",
+        "zeilen": [
+          "auto f = std::async(std::launch::async, [] { return lade(\"a.cfg\"); });",
+          "bereiteAnzeigeVor();",
+          "Konfig k = f.get();"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "`std::launch::async`: garantiert ein eigener Thread. Ohne Angabe darf die Bibliothek auch verzögert ausführen."
+          },
+          {
+            "zeile": 3,
+            "text": "Blockiert, bis das Ergebnis da ist. Hat `lade` geworfen, wirft `get()` dieselbe Exception hier."
+          }
+        ]
+      },
+      "kosten": "Ein Thread pro `std::async`-Aufruf mit `launch::async`. `get()` geht nur einmal; für mehrere Leser `std::shared_future`.",
+      "verwandt": [
+        "jthread",
+        "condition-variable"
+      ],
+      "lektionen": [
+        "p5-m2-l2"
+      ]
+    },
+    {
+      "id": "jthread",
+      "name": "`std::jthread` und `std::stop_token`",
+      "kategorie": "Threads",
+      "kurz": "Ein Thread mit RAII: Der Destruktor fordert über das `stop_token` zum Aufhören auf und wartet dann mit `join()`.",
+      "problem": "Ein `std::thread`, auf den niemand wartet, beendet im Destruktor das Programm. Mit `detach` läuft er weiter, auch wenn seine Daten längst zerstört sind.",
+      "wann": [
+        "Ein Hintergrund-Thread gehört zu einem Objekt und soll mit ihm enden",
+        "Der Thread soll kooperativ abbrechbar sein"
+      ],
+      "nichtWann": [
+        "Viele kurze Aufgaben: Ein Thread-Pool ist günstiger",
+        "Der Thread prüft das `stop_token` nie: Dann wartet der Destruktor ewig"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "empfaenger.h",
+        "zeilen": [
+          "class Empfaenger {",
+          "    std::queue<Paket> puffer_;",
+          "    std::jthread t_{[this](std::stop_token st) {",
+          "        while (!st.stop_requested()) { empfange(); }",
+          "    }};",
+          "};"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 3,
+            "text": "Als letzter Member deklariert: Er wird zuerst zerstört, also endet der Thread, bevor `puffer_` verschwindet."
+          },
+          {
+            "zeile": 4,
+            "text": "Kooperativ: Der Thread fragt selbst nach, ob er aufhören soll."
+          }
+        ]
+      },
+      "kosten": "Wie ein `std::thread`: eigener Stack, Erzeugen kostet Mikrosekunden. Ab C++20.",
+      "verwandt": [
+        "future",
+        "atomic"
+      ],
+      "lektionen": [
+        "p5-m1-l1"
+      ]
+    }
+  ]
+}

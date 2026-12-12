@@ -9,6 +9,14 @@
     "Deadlocks durch Design verhindern"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Sperren verhindern Data Races, schaffen aber eine neue Gefahr: Threads, die gegenseitig auf ihre Sperren warten, bleiben für immer stehen. Das passiert nur bei ungünstigem Timing und zeigt sich deshalb oft erst unter Last in Produktion.",
+    "kern": "Ein **Deadlock** entsteht, wenn Threads im Kreis aufeinander warten: A hält Sperre 1 und will Sperre 2, B hält Sperre 2 und will Sperre 1. Keiner gibt nach, keiner kommt weiter. Der Ring kann auch länger sein (A → B → C → A).\n\nVerhindern heisst, den Ring unmöglich zu machen:\n\n- **Feste Reihenfolge**: Alle nehmen Sperren in derselben globalen Reihenfolge.\n- **Alle auf einmal**: `std::scoped_lock` nimmt mehrere Mutexe so, dass kein Ring entsteht.\n- **Kein fremder Code unter einer Sperre**: Ein Callback oder Logging kann selbst Sperren nehmen, die du nicht kennst.\n\nEin hängendes Programm diagnostizierst du mit `gdb -p <pid>` und `thread apply all bt`. Stehen mehrere Threads in einer Lock-Wartefunktion, zeigt ihr Stack, wer wo wartet.",
+    "merksatz": "Ein Deadlock ist ein Wartering. Feste Reihenfolge, alles auf einmal sperren und kein fremder Code unter der Sperre machen den Ring unmöglich.",
+    "spickzettel": [
+      "synchronisation"
+    ]
+  },
   "schritte": [
     {
       "typ": "code-lesen",
@@ -25,17 +33,18 @@
         ]
       },
       "optionen": [
-        "Beide Threads hängen für immer: Jeder hält eine Sperre und wartet auf die des anderen",
-        "Nichts, die Sperren verhindern jedes Problem",
-        "Eine der Überweisungen geht verloren"
+        "Beide Threads warten für immer aufeinander",
+        "Nichts: Die Sperren verhindern jedes Problem",
+        "Eine der beiden Überweisungen geht verloren"
       ],
       "korrekt": 0,
       "erklaerung": "Thread 1 sperrt `x` und wartet auf `y`. Thread 2 sperrt `y` und wartet auf `x`. Keiner kommt weiter: ein **Deadlock**. Der Fehler tritt nur auf, wenn das Timing genau passt. Deshalb fällt er oft erst unter Last in Produktion auf.",
       "begruendungen": [
-        "Richtig.",
+        "Thread 1 hält `x.m` und wartet auf `y.m`, Thread 2 hält `y.m` und wartet auf `x.m`. Das ist ein Wartering, also ein Deadlock.",
         "Die Sperren verhindern Data Races, schaffen aber eine neue Gefahr.",
         "Die Daten bleiben konsistent. Es geht nur nichts mehr weiter."
-      ]
+      ],
+      "hinweis": "Welche Sperre hält jeder Thread nach Zeile 2, und auf welche wartet er in Zeile 3?"
     },
     {
       "typ": "erklaerung",
@@ -68,7 +77,8 @@
         "unique_lock",
         "mutex"
       ],
-      "erklaerung": "`std::scoped_lock` (C++17) nimmt beliebig viele Mutexe und sperrt sie alle oder keinen, unabhängig von der Reihenfolge der Argumente. `std::lock_guard` kann nur einen Mutex sperren. Achtung bei `ueberweise(x, x, 10)`: Dann würde derselbe Mutex zweimal gesperrt. Das muss vorher geprüft werden."
+      "erklaerung": "`std::scoped_lock` (C++17) nimmt beliebig viele Mutexe und sperrt sie alle oder keinen, unabhängig von der Reihenfolge der Argumente. `std::lock_guard` kann nur einen Mutex sperren. Achtung bei `ueberweise(x, x, 10)`: Dann würde derselbe Mutex zweimal gesperrt. Das muss vorher geprüft werden.",
+      "hinweis": "`lock_guard` kann nur einen Mutex sperren. Welche Klasse aus C++17 nimmt mehrere auf einmal?"
     },
     {
       "typ": "terminal-deuten",
@@ -88,16 +98,16 @@
         ]
       },
       "optionen": [
-        "Deadlock: Beide Threads warten in Zeile 3 auf die zweite Sperre, die jeweils der andere hält",
-        "Die Threads sind langsam, warten aber auf die Festplatte",
-        "Thread 1 ist abgestürzt"
+        "Deadlock: Beide warten auf eine Sperre, die der andere hält",
+        "Die Threads warten auf die Festplatte und sind nur langsam",
+        "Livelock: Beide Threads versuchen ständig neu zu sperren"
       ],
       "korrekt": 0,
       "erklaerung": "Beide stehen in `__lll_lock_wait`, also im Warten auf einen Mutex, und zwar beide in Zeile 3, der zweiten Sperre. Mit `frame 2` und `print von` bzw. `print nach` siehst du, dass die Konten über Kreuz vertauscht sind. `thread apply all bt` ist der wichtigste Befehl bei hängenden Programmen.",
       "begruendungen": [
-        "Richtig.",
-        "Warten auf I/O sähe anders aus, z. B. `read` oder `poll` im Stack.",
-        "Ein Absturz würde den ganzen Prozess beenden."
+        "Beide stehen in `__lll_lock_wait` in Zeile 3, also bei der zweiten Sperre. Jeder wartet auf den Mutex, den der andere schon hält.",
+        "Warten auf I/O sähe anders aus, z. B. `read` oder `poll` im Stack, nicht `__lll_lock_wait`.",
+        "Bei einem Livelock wären die Threads aktiv und würden CPU verbrauchen. Hier schlafen beide in `futex_wait`."
       ]
     },
     {
@@ -120,22 +130,23 @@
         ]
       },
       "fehlerZeile": 4,
-      "erklaerung": "In Zeile 4 läuft **fremder Code**, während `m_` gesperrt ist. Will dieser Code dieselbe Sperre (über `registriere`) oder eine andere, die irgendwo in umgekehrter Reihenfolge genommen wird, ist der Deadlock da. Lösung: unter der Sperre eine Kopie der Liste machen und die Beobachter **ausserhalb** der Sperre aufrufen."
+      "erklaerung": "In Zeile 4 läuft **fremder Code**, während `m_` gesperrt ist. Will dieser Code dieselbe Sperre (über `registriere`) oder eine andere, die irgendwo in umgekehrter Reihenfolge genommen wird, ist der Deadlock da. Lösung: unter der Sperre eine Kopie der Liste machen und die Beobachter **ausserhalb** der Sperre aufrufen.",
+      "hinweis": "Welcher Code läuft in Zeile 4, während `m_` gesperrt ist, und wer hat ihn geschrieben?"
     },
     {
       "typ": "multiple-choice",
       "frage": "Ein Kollege schlägt vor, das Problem aus der letzten Übung mit `std::recursive_mutex` zu lösen. Was meinst du?",
       "optionen": [
-        "Es behebt den Hänger in diesem Fall, versteckt aber das Design-Problem: Der Callback ändert die Liste, über die gerade iteriert wird",
-        "Perfekte Lösung, `recursive_mutex` ist dafür gemacht",
-        "Funktioniert nicht, `recursive_mutex` gibt es nicht"
+        "Der Hänger verschwindet, aber die Liste ändert sich mitten in der Schleife",
+        "Gute Lösung: Genau für solche Callbacks gibt es `recursive_mutex` in C++",
+        "Bringt nichts: Auch ein `recursive_mutex` blockiert, wenn derselbe Thread erneut sperrt"
       ],
       "korrekt": 0,
       "erklaerung": "Mit `recursive_mutex` darf derselbe Thread erneut sperren. Dann ruft `push_back` aber mitten in der Schleife über `beobachter_` auf, und der Iterator ist ungültig. Rekursive Mutexe sind fast immer ein Zeichen für unklare Verantwortung. Besser ist es, die Struktur zu ändern.",
       "begruendungen": [
-        "Richtig.",
+        "Derselbe Thread darf jetzt erneut sperren. Dann läuft `push_back` mitten in der Schleife über `beobachter_` und macht Iteratoren ungültig: Undefined Behavior.",
         "Sie löst das Symptom und schafft hier sofort neues Undefined Behavior.",
-        "`std::recursive_mutex` existiert, sollte aber selten benutzt werden."
+        "Ein `std::recursive_mutex` erlaubt demselben Thread, mehrfach zu sperren. Genau deshalb verschwindet der Hänger."
       ]
     },
     {
@@ -160,6 +171,18 @@
         }
       ],
       "erklaerung": "Zeitlimits verhindern Deadlocks nicht, machen sie aber sichtbar, etwa als Log-Eintrag mit Stacktrace. In sicherheitskritischen Systemen überwacht zusätzlich oft ein **Watchdog**, ob alle Threads regelmässig ein Lebenszeichen geben."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "zwei-mutexe-ring",
+      "frage": "Ein Programm hat zwei Mutexe: `mDaten` schützt Messwerte, `mLog` die Logdatei. Funktion `speichere()` sperrt `mDaten` und schreibt unter dieser Sperre ins Log. Funktion `rotiereLog()` sperrt `mLog` und liest dabei den letzten Messwert. Selten hängt das Programm. Warum, und wie behebst du es?",
+      "kernpunkte": [
+        "`speichere()` hält `mDaten` und will `mLog`, `rotiereLog()` hält `mLog` und will `mDaten`",
+        "Laufen beide gleichzeitig, warten sie im Kreis aufeinander: Deadlock",
+        "Abhilfe: überall dieselbe Sperrreihenfolge, `std::scoped_lock` für beide, oder Logging ausserhalb der Sperre"
+      ],
+      "musterantwort": "Die beiden Funktionen nehmen dieselben zwei Mutexe in umgekehrter Reihenfolge. Sperrt `speichere()` gerade `mDaten` und `rotiereLog()` gleichzeitig `mLog`, wartet jede auf die Sperre der anderen: ein Wartering. Weil das nur bei genau passendem Timing passiert, hängt das Programm selten. Abhilfe: eine feste Reihenfolge, beide Mutexe mit `std::scoped_lock` auf einmal nehmen, oder besser den Messwert kopieren und erst nach dem Freigeben loggen.",
+      "hinweis": "Schreibe für jede Funktion auf: Welche Sperre hält sie schon, und welche will sie noch?"
     }
   ],
   "praxis": "Hängt ein Programm, gibt es eine klare Reihenfolge: Prozess finden, `gdb -p <pid>`, `thread apply all bt`. Bei Deadlocks siehst du dann zwei oder mehr Threads in `lock_wait`. Im Design-Review fragst du: Welche Mutexe gibt es, und in welcher Reihenfolge werden sie genommen? Wird unter einer Sperre geloggt, eine virtuelle Funktion oder ein Callback aufgerufen?",
