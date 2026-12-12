@@ -14,6 +14,7 @@
     "kern": "Es gibt zwei Verträge:\n\n- Die **API** (application programming interface) gilt auf Quelltext-Ebene: Kompiliert der Code der Nutzer noch?\n- Die **ABI** (application binary interface) gilt auf Maschinenebene: Läuft ein **bereits kompiliertes** Programm noch mit der neuen Bibliothek?\n\nBeim Kompilieren rechnet der Compiler des Nutzers vieles fest ein: die Grösse jeder Klasse und die Lage ihrer Member, die Positionen in der vtable, die gemangelten Symbolnamen. Dazu kommt der Code aus dem Header, also `inline`-Funktionen und Templates. Ändert die neue Bibliothek eines dieser Dinge, passen Programm und Bibliothek nicht mehr zusammen, auch wenn der Quelltext der Nutzer gleich bleibt.\n\nDie ABI zählt nur, wenn Bibliothek und Nutzer **getrennt** gebaut werden. Ein bewusster Bruch heisst: neuer soname, alle Nutzer bauen neu.",
     "merksatz": "Die API fragt „Kompiliert es noch?“, die ABI fragt „Läuft das alte Binary noch?“. Was beim Nutzer einkompiliert ist, erreicht kein Update.",
     "spickzettel": [
+      "abhaengigkeiten",
       "architekturmuster"
     ]
   },

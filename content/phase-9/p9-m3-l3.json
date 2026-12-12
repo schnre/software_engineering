@@ -12,7 +12,10 @@
   "theorie": {
     "warum": "Kaum ein C++-Projekt kommt ohne fremde Bibliotheken aus, etwa für Formatierung, Logging oder Tests. Wer sie einfach ins Repository kopiert, weiss nach zwei Jahren nicht mehr, welche Version drinsteckt und ob Sicherheitsfixes fehlen.",
     "kern": "Es gibt mehrere Wege: Quellcode kopieren (**Vendoring**), beim Konfigurieren herunterladen (CMake **FetchContent**), einen **Paketmanager** wie vcpkg oder Conan nutzen oder Pakete der Linux-Distribution verwenden.\n\nEin Paketmanager löst drei Probleme: Er hält die **Version** sichtbar fest, er löst die **transitiven Abhängigkeiten** auf, und er kann gebaute Pakete **zwischenspeichern**. Reproduzierbar wird das erst, wenn die genauen Versionen im Repository stehen, in einer vcpkg-Baseline oder einem Conan-Lockfile. Dann baut derselbe Commit in einem Jahr mit denselben Bibliotheken.\n\nIn CMake merkst du davon wenig: vcpkg klinkt sich über eine Toolchain-Datei ein, gefunden wird mit `find_package`.\n\nJede neue Abhängigkeit ist eine langfristige Verpflichtung: Lizenz, Pflege, Sicherheitslücken und alles, was sie selbst mitbringt.",
-    "merksatz": "Eine Bibliothek holt man einmal ins Projekt, pflegen muss man sie jahrelang: Version festhalten, Lizenz prüfen, Updates bewusst einspielen."
+    "merksatz": "Eine Bibliothek holt man einmal ins Projekt, pflegen muss man sie jahrelang: Version festhalten, Lizenz prüfen, Updates bewusst einspielen.",
+    "spickzettel": [
+      "abhaengigkeiten"
+    ]
   },
   "schritte": [
     {

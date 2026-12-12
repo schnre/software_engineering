@@ -14,6 +14,7 @@
     "kern": "`#include` kopiert Text. Jede `.cpp`-Datei bildet mit allem, was sie direkt und **transitiv** (über andere Header) einbindet, eine Übersetzungseinheit. Daraus folgen zwei Effekte:\n\n- **Kompilierzeit**: Ein grosser Header, etwa eine Header-only-Bibliothek, wird in jeder Übersetzungseinheit neu geparst, die ihn erreicht.\n- **Neubau-Kaskade**: Das Build-System übersetzt jede Einheit neu, die eine geänderte Datei erreicht. Ein häufig eingebundener Header mit einem unnötigen Include bindet so das halbe Projekt an diese Datei.\n\nTransitive Includes sind zudem eine versteckte Abhängigkeit. Wer einen Typ benutzt, dessen Header aber nicht selbst einbindet, verlässt sich auf fremde Interna. Die Regel **Include what you use** verlangt deshalb: Jede Datei bindet genau ein, was sie selbst verwendet.",
     "merksatz": "Ein Include im Header ist ein Include bei allen Nutzern: Was nur die Implementierung braucht, gehört in die `.cpp`.",
     "spickzettel": [
+      "abhaengigkeiten",
       "prinzipien"
     ]
   },

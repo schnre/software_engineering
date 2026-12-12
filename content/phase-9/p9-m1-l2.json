@@ -14,6 +14,7 @@
     "kern": "Parnas' Kriterium heisst **Information Hiding** (Geheimnisprinzip): Jedes Modul verbirgt eine Entscheidung, die sich wahrscheinlich ändern wird, etwa ein Datenformat, eine Hardware oder ein Protokoll. Die Schnittstelle sagt, *was* das Modul leistet. *Wie* es das tut, bleibt innen. Ändert sich die Entscheidung, ist nur ein Modul betroffen.\n\nEine Grenze lohnt sich also nur, wenn sie etwas verbirgt. Sonst kostet sie bloss Schnittstellenpflege und ein zweites Build-Target. Die Zeilenzahl ist dabei kein Kriterium.\n\nIn C++ setzt du die Grenze im Build durch: Ein Modul ist ein CMake-Target, nur sein Ordner `include/<modul>/` ist `PUBLIC`, interne Header liegen in `src/`. Wer an dieser Grenze vorbei Header einbindet, macht sie wirkungslos.",
     "merksatz": "Ein Modul verbirgt eine Entscheidung, die sich ändern wird: Was es leistet, steht in der Schnittstelle, wie es das tut, bleibt innen.",
     "spickzettel": [
+      "abhaengigkeiten",
       "prinzipien",
       "architekturmuster"
     ]

@@ -14,6 +14,7 @@
     "kern": "Eine **Schichtenarchitektur** ordnet Module übereinander, typischerweise Anwendung, Dienste, Hardware Abstraction Layer (HAL), Treiber und Hardware. Die eine Regel: **Abhängigkeiten zeigen nur nach unten.** Eine höhere Schicht benutzt die tieferen, eine tiefere weiss nichts von den höheren.\n\nDaraus folgt der Nutzen: Ein neuer Chip betrifft nur die Treiber, ein neues Produkt meist nur die Anwendung. Alles oberhalb der HAL enthält keine Registernamen, Chip-Header oder Pin-Nummern und lässt sich auf dem PC bauen und testen.\n\nMuss eine tiefere Schicht etwas nach oben melden, etwa ein empfangenes Byte, tut sie das über einen Callback oder eine Schnittstelle, die sie selbst definiert (Dependency Inversion).\n\nSchichten, die nur als Ordner existieren, halten nicht lange. Verbindlich werden sie erst im Build: als CMake-Targets, die nur erlaubte Abhängigkeiten linken.",
     "merksatz": "Abhängigkeiten zeigen nach unten. Meldungen nach oben laufen über Schnittstellen, die die untere Schicht selbst definiert.",
     "spickzettel": [
+      "abhaengigkeiten",
       "architekturmuster"
     ]
   },

@@ -14,6 +14,7 @@
     "kern": "Ein öffentlicher Header ist ein **Vertrag**. Die Signatur sagt, *wie* man aufruft. Ein vollständiger Vertrag sagt auch, was vorher gelten muss (Vorbedingung), was danach gilt (Nachbedingung), wem Objekte gehören (Ownership), ob gleichzeitige Aufrufe erlaubt sind und wie Fehler gemeldet werden.\n\nZwei Mechanismen bestimmen, was in den Header gehört:\n\n- **Der Präprozessor kopiert.** `#include` fügt Text ein. Jedes Include und jede `using`-Direktive im Header landet in jeder Datei, die ihn einbindet.\n- **Der Compiler braucht die Definition nur für Grösse und Member.** Um ein Objekt anzulegen oder auf Member zuzugreifen, muss er den Typ vollständig kennen. Für Zeiger und Referenzen genügt der Name aus einer Vorwärtsdeklaration.\n\nWas sich im Typ ausdrücken lässt (`const&`, `std::unique_ptr`, `[[nodiscard]]`, `noexcept`), prüft der Compiler. Den Rest dokumentiert man als Kommentar direkt an der Deklaration.",
     "merksatz": "Was im Header steht, steht bei allen Nutzern: so viel, wie der Vertrag braucht, und nichts darüber hinaus.",
     "spickzettel": [
+      "abhaengigkeiten",
       "prinzipien"
     ]
   },

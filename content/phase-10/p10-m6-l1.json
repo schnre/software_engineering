@@ -14,6 +14,7 @@
     "kern": "Das **PIMPL**-Idiom (pointer to implementation) verschiebt alle privaten Daten in eine Klasse `Impl`, die nur in der `.cpp` definiert ist. Der Header deklariert sie bloss und hält einen `std::unique_ptr<Impl>`. Grösse und Layout der öffentlichen Klasse bleiben dadurch immer gleich, und schwere Header wandern in die `.cpp`.\n\nDie Falle steckt im Destruktor. Um `Impl` zu löschen, muss der Compiler den Typ vollständig kennen. Erzeugt er den Destruktor automatisch, tut er das dort, wo er gebraucht wird, also beim Nutzer, und dort ist `Impl` unvollständig. Deshalb deklariert man Destruktor und Move-Operationen im Header und definiert sie in der `.cpp` mit `= default`.\n\nDer Preis: eine Heap-Allokation pro Objekt, eine Indirektion pro Zugriff und keine automatische Kopie. Für kleine Werttypen in heissen Schleifen passt PIMPL deshalb nicht.",
     "merksatz": "PIMPL versteckt alles Private hinter einem Zeiger: Destruktor im Header deklarieren, in der `.cpp` definieren.",
     "spickzettel": [
+      "abhaengigkeiten",
       "architekturmuster"
     ]
   },

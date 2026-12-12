@@ -14,6 +14,7 @@
     "kern": "**Dependency Injection** (DI) heisst: Ein Objekt erzeugt seine Abhängigkeiten nicht selbst, sondern bekommt sie übergeben, meist im Konstruktor. Die Klasse kennt dann nur eine Schnittstelle wie `ITemperaturSensor`, nicht den konkreten Treiber.\n\nDer Mechanismus hat zwei Hälften:\n\n- **Sichtbar machen**: Was eine Klasse braucht, steht in ihrer Signatur. Ein Aufruf wie `Datenbank::instanz()` mitten in der Logik versteckt dagegen eine Abhängigkeit.\n- **Zentral verdrahten**: Konkrete Objekte entstehen an einer Stelle, der **Composition Root**, meist in `main()`. Im Test steht dort ein Fake.\n\nIn C++ braucht man dafür kein Framework. Neben dem Konstruktor gibt es Setter (nur für Optionales) und Template-Parameter (Auswahl zur Kompilierzeit, ohne virtuelle Aufrufe). Wer Referenzen injiziert, muss klären, welches Objekt länger lebt.",
     "merksatz": "Was eine Klasse braucht, gehört in ihren Konstruktor, nicht versteckt in ihre Implementierung.",
     "spickzettel": [
+      "abhaengigkeiten",
       "architekturmuster",
       "prinzipien"
     ]

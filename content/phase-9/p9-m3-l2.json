@@ -14,6 +14,7 @@
     "kern": "Abhängigkeiten zwischen Modulen sollen einen **gerichteten Graphen ohne Kreise** bilden (DAG, directed acyclic graph). Dann gibt es eine Reihenfolge: Untere Module lassen sich ohne die oberen bauen und testen.\n\nZyklen findest du im Target-Graphen (`cmake --graphviz`), in Includes zwischen Modulen oder am Linker, wenn Bibliotheken doppelt oder in einer Gruppe stehen müssen.\n\nDas wichtigste Gegenmittel ist **Dependency Inversion**: Die Richtung der *Abhängigkeit* wird umgedreht, die Richtung des *Aufrufs* bleibt. Das untere Modul definiert selbst eine kleine Schnittstelle, das obere implementiert sie, und `main` verbindet beide. Weitere Mittel: einen gemeinsamen Teil in ein eigenes Modul auslagern, eine Funktion dorthin verschieben, wo sie fachlich hingehört, oder ein Ereignis statt eines direkten Aufrufs.",
     "merksatz": "Aufrufe dürfen nach oben gehen, Abhängigkeiten nicht: Das untere Modul definiert die Schnittstelle, das obere implementiert sie.",
     "spickzettel": [
+      "abhaengigkeiten",
       "prinzipien"
     ]
   },
@@ -41,13 +42,13 @@
     },
     {
       "typ": "terminal-deuten",
-      "frage": "Ein Ausschnitt aus der von CMake erzeugten Graphviz-Datei. Was zeigt er?",
+      "frage": "CMake schreibt hinter jede Kante der Graphviz-Datei einen Kommentar mit den Target-Namen. Was zeigt dieser Ausschnitt?",
       "terminal": {
-        "befehl": "grep -- '->' build/deps.dot",
+        "befehl": "grep -o '// .*' build/deps.dot",
         "ausgabe": [
-          "    \"netz\" -> \"protokoll\"",
-          "    \"protokoll\" -> \"logging\"",
-          "    \"logging\" -> \"netz\""
+          "// netz -> protokoll",
+          "// protokoll -> logging",
+          "// logging -> netz"
         ]
       },
       "optionen": [
