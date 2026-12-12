@@ -9,21 +9,45 @@
     "Lebensdauerfallen bei Views vermeiden"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Mit Iteratorpaaren wie `std::sort(v.begin(), w.end())` kann man Container verwechseln, und jede Verarbeitungsstufe braucht einen Zwischenvektor oder eine handgeschriebene Schleife. Ranges (C++20) nehmen den ganzen Bereich als ein Argument und lassen Stufen verketten.",
+    "kern": "Ranges bestehen aus zwei Teilen:\n\n- **Range-Algorithmen** wie `std::ranges::sort(v)` arbeiten sofort, wie ihre Vorgänger. Sie nehmen den Bereich als Ganzes, prüfen ihre Anforderungen mit Concepts und kennen **Projektionen** (projections), die z. B. nur ein Member vergleichen.\n- **Views** wie `filter`, `transform` oder `take` beschreiben eine Verarbeitung, ohne sie auszuführen. Mit `|` verkettet entsteht ein neuer View. Gerechnet wird erst beim Durchlaufen, Element für Element (lazy), und bei jedem Durchlauf neu.\n\nEin View **besitzt** seine Daten nicht. Er verweist auf den Container darunter, wie `std::string_view` auf einen String, und ist nur gültig, solange dieser lebt. Wer ein Ergebnis aufheben oder mehrmals durchlaufen will, sammelt es mit `std::ranges::to<std::vector>()` (C++23) in einen Container.",
+    "code": {
+      "sprache": "cpp",
+      "zeilen": [
+        "std::vector<int> v{3, 1, 2};",
+        "auto doppelt = v | std::views::transform([](int x) { return 2 * x; });",
+        "v[0] = 10;",
+        "for (int x : doppelt) std::cout << x << ' ';  // 20 2 4"
+      ],
+      "anmerkungen": [
+        {
+          "zeile": 2,
+          "text": "Hier wird noch nichts berechnet, `doppelt` verweist nur auf `v`."
+        },
+        {
+          "zeile": 4,
+          "text": "Erst beim Durchlaufen wird verdoppelt, deshalb erscheint die geänderte 10 als 20."
+        }
+      ]
+    },
+    "merksatz": "Ein View ist ein Rezept, kein Ergebnis: Er rechnet erst beim Durchlaufen und nur, solange der Container darunter lebt."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Was ist der Unterschied zwischen `std::sort(v.begin(), v.end())` und `std::ranges::sort(v)`?",
       "optionen": [
-        "Die Ranges-Variante nimmt den ganzen Container, prüft die Anforderungen mit Concepts und unterstützt Projektionen",
-        "Die Ranges-Variante sortiert absteigend",
-        "Es gibt keinen Unterschied, nur einen neuen Namen"
+        "Die Ranges-Variante nimmt den ganzen Container, prüft per Concept und kennt Projektionen",
+        "Die Ranges-Variante sortiert lazy, also erst beim Durchlaufen des Ergebnisses",
+        "Die Ranges-Variante gibt einen sortierten View zurück und lässt den Vektor `v` selbst unverändert"
       ],
       "korrekt": 0,
       "erklaerung": "Mit Ranges kann man keine Iteratoren verschiedener Container mehr verwechseln, und Fehlermeldungen sind dank Concepts besser. **Projektionen** sind ein praktischer Zusatz: `std::ranges::sort(personen, {}, &Person::alter)` sortiert nach dem Alter, ohne eigenes Vergleichs-Lambda.",
       "begruendungen": [
-        "Richtig.",
-        "Die Standardreihenfolge ist weiterhin aufsteigend.",
-        "Die Unterschiede sind praktisch relevant."
+        "`std::ranges::sort` sortiert sofort wie bisher, nimmt aber den Bereich als Ganzes, prüft seine Anforderungen mit Concepts und akzeptiert eine Projektion.",
+        "Lazy sind nur Views. Range-Algorithmen wie `sort` arbeiten sofort, genau wie ihre Vorgänger.",
+        "`std::ranges::sort` sortiert direkt im Container und gibt nur einen Iterator auf das Ende zurück."
       ]
     },
     {
@@ -40,16 +64,17 @@
           "for (int x : ergebnis) std::cout << x << ' ';"
         ]
       },
-      "optionen": ["`4 16 36`", "`1 4 9`", "`4 16 36 64`", "`2 4 6`"],
-      "korrekt": 0,
+      "optionen": ["`1 4 9`", "`2 4 6`", "`4 16 36`", "`4 16 36 64`"],
+      "korrekt": 2,
       "fest": true,
       "erklaerung": "Gerade Zahlen (2, 4, 6, 8), quadriert (4, 16, 36, 64), davon die ersten drei. **Views** sind **lazy**: Es wird kein Zwischenvektor angelegt. Die Elemente werden erst beim Durchlaufen berechnet, eines nach dem anderen. Das 8. Element wird nie quadriert.",
       "begruendungen": [
-        "Richtig.",
-        "Das wären die Quadrate ohne Filter.",
-        "`take(3)` begrenzt auf drei Elemente.",
-        "Die Werte werden noch quadriert."
-      ]
+        "Das wären die Quadrate der ersten drei Zahlen. Der Filter lässt aber nur gerade Zahlen durch.",
+        "Das sind die ersten drei geraden Zahlen, sie werden danach aber noch quadriert.",
+        "Nach dem Filter bleiben 2, 4, 6, 8, quadriert 4, 16, 36, 64, und `take(3)` liefert davon die ersten drei.",
+        "`take(3)` begrenzt das Ergebnis auf drei Elemente, 64 wird nie berechnet."
+      ],
+      "hinweis": "Geh die Stufen von oben nach unten durch: Was bleibt nach dem Filter, was nach `transform`, was nach `take`?"
     },
     {
       "typ": "zuordnen",
@@ -79,21 +104,22 @@
         ]
       },
       "fehlerZeile": 5,
-      "erklaerung": "Ein View besitzt seine Daten nicht, er verweist nur auf `v`. Mit dem Ende der Funktion wird `v` zerstört, der zurückgegebene View hängt. Abhilfe: das Ergebnis als Container zurückgeben (`| std::ranges::to<std::vector>()`), oder `std::move(v) | views::filter(...)`, dann übernimmt ein `owning_view` den Vektor. Views gehören wie `string_view` zu den nicht besitzenden Typen."
+      "erklaerung": "Ein View besitzt seine Daten nicht, er verweist nur auf `v`. Mit dem Ende der Funktion wird `v` zerstört, der zurückgegebene View hängt. Abhilfe: das Ergebnis als Container zurückgeben (`| std::ranges::to<std::vector>()`), oder `std::move(v) | views::filter(...)`, dann übernimmt ein `owning_view` den Vektor. Views gehören wie `string_view` zu den nicht besitzenden Typen.",
+      "hinweis": "Wem gehören die Elemente, auf die der zurückgegebene View verweist, und wie lange leben sie?"
     },
     {
       "typ": "multiple-choice",
       "frage": "Ein `filter`-View wird zweimal hintereinander durchlaufen, und die Bedingung ist teuer. Was solltest du wissen?",
       "optionen": [
-        "Die Bedingung wird bei jedem Durchlauf erneut ausgewertet. Bei mehrfacher Nutzung lohnt es sich, das Ergebnis einmal in einen Container zu sammeln",
-        "Das Ergebnis wird beim ersten Durchlauf zwischengespeichert",
-        "Ein View kann nur einmal durchlaufen werden"
+        "Die Bedingung läuft bei jedem Durchlauf neu; bei Mehrfachnutzung einmal in einen Container sammeln",
+        "Der erste Durchlauf speichert die Treffer im View, der zweite liest sie nur noch aus",
+        "Ein View lässt sich nur ein einziges Mal durchlaufen, der zweite Durchlauf bleibt leer"
       ],
       "korrekt": 0,
       "erklaerung": "Views rechnen bei jedem Durchlauf neu. Ein kleines Detail: `filter_view` speichert sich den Anfang nach dem ersten `begin()`. Deshalb ist er nicht `const`-iterierbar, was manchmal überrascht. Für Performance-kritischen Code lohnt sich ein Blick, ob Views oder eine einfache Schleife schneller sind. Meist sind sie gleichauf.",
       "begruendungen": [
-        "Richtig.",
-        "Views speichern keine Ergebnisse.",
+        "Views speichern keine Ergebnisse und rechnen bei jedem Durchlauf neu. Wer mehrfach durchläuft, bezahlt die teure Bedingung jedes Mal.",
+        "Views speichern keine Ergebnisse. `filter_view` merkt sich höchstens den Anfang, nicht die Treffer.",
         "Die meisten Views lassen sich mehrfach durchlaufen, nur Input-Views wie `istream_view` nicht."
       ]
     },
@@ -111,7 +137,22 @@
       },
       "luecken": [{ "loesungen": ["filter"] }, { "loesungen": ["transform"] }],
       "auswahl": ["filter", "transform", "take", "reverse"],
-      "erklaerung": "Member-Zeiger sind aufrufbar, darum kann man sie direkt an Views übergeben. `&Sensor::aktiv` funktioniert, wenn `aktiv` ein `bool`-Member oder eine Methode ohne Parameter ist."
+      "erklaerung": "Member-Zeiger sind aufrufbar, darum kann man sie direkt an Views übergeben. `&Sensor::aktiv` funktioniert, wenn `aktiv` ein `bool`-Member oder eine Methode ohne Parameter ist.",
+      "hinweis": "Welche Stufe wirft Elemente weg, und welche wandelt jedes Element in etwas anderes um?"
+    },
+    {
+      "typ": "erklaeren",
+      "id": "view-oder-vektor",
+      "frage": "Aus 10 000 Messwerten sollen die ersten fünf über einem Grenzwert ausgegeben werden. Ein Kollege filtert alle in einen neuen Vektor und nimmt dann die ersten fünf. Warum ist `views::filter(...) | views::take(5)` hier günstiger, und wann wäre der Vektor doch besser?",
+      "kernpunkte": [
+        "Views rechnen lazy, Element für Element beim Durchlaufen",
+        "Nach dem fünften Treffer endet die Suche, der Rest wird nicht geprüft",
+        "Es entsteht kein Zwischenvektor, also keine Allokation",
+        "Ein Vektor lohnt sich, wenn das Ergebnis mehrfach gebraucht oder aufbewahrt wird"
+      ],
+      "musterantwort": "Views sind lazy: Erst beim Durchlaufen wird Element für Element gefiltert. Sobald `take(5)` fünf Treffer geliefert hat, endet die Schleife, die übrigen Messwerte werden nicht mehr geprüft. Ausserdem entsteht kein Zwischenvektor und damit keine Allokation. Einen Vektor würde ich nehmen, wenn das Ergebnis mehrmals durchlaufen oder länger aufbewahrt werden muss als die Messwerte.",
+      "erklaerung": "Genau genommen sucht der Filter nach dem fünften Treffer noch bis zum nächsten weiter, weil die Schleife den Iterator einmal mehr erhöht, bevor `take` das Ende erkennt. Bei 10 000 Werten ist das trotzdem nur ein kleiner Teil.",
+      "hinweis": "Wie viele Messwerte muss jede Variante prüfen, bis fünf Treffer feststehen?"
     }
   ],
   "praxis": "Ranges machen Datenverarbeitung deklarativ und lesbar: Was passiert, statt wie iteriert wird. In bestehenden Codebasen ist der einfachste Einstieg, `std::` durch `std::ranges::` bei Algorithmen zu ersetzen. Bei Views achte im Review auf zwei Dinge: Lebensdauer der zugrunde liegenden Daten und Lesbarkeit langer Pipelines. Fünf verkettete Views mit verschachtelten Lambdas sind nicht immer klarer als eine Schleife.",
