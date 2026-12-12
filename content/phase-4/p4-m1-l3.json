@@ -176,7 +176,7 @@
       "frage": "Was ist das Hauptrisiko, wenn Tests sehr viele Interaktionen mit Mocks festschreiben?",
       "optionen": [
         "Die Tests prüfen die Umsetzung statt des Verhaltens und brechen bei jedem Refactoring",
-        "Mocks machen Tests langsam, weil jeder Aufruf aufgezeichnet und ausgewertet wird",
+        "Mocks machen Tests spürbar langsam, weil jeder einzelne Aufruf aufgezeichnet und ausgewertet wird",
         "Die Mocks verdecken echte Fehler, weil sie immer die erwarteten Werte liefern"
       ],
       "korrekt": 0,
