@@ -9,21 +9,29 @@
     "Zyklen mit Dependency Inversion und anderen Mitteln auflösen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Wenn `netz` von `protokoll` abhängt und `protokoll` von `netz`, gibt es zwei Ordner, aber nur noch ein Modul. In grossen Systemen wachsen solche Kreise unbemerkt, bis sich nichts mehr einzeln bauen, testen oder ausliefern lässt.",
+    "kern": "Abhängigkeiten zwischen Modulen sollen einen **gerichteten Graphen ohne Kreise** bilden (DAG, directed acyclic graph). Dann gibt es eine Reihenfolge: Untere Module lassen sich ohne die oberen bauen und testen.\n\nZyklen findest du im Target-Graphen (`cmake --graphviz`), in Includes zwischen Modulen oder am Linker, wenn Bibliotheken doppelt oder in einer Gruppe stehen müssen.\n\nDas wichtigste Gegenmittel ist **Dependency Inversion**: Die Richtung der *Abhängigkeit* wird umgedreht, die Richtung des *Aufrufs* bleibt. Das untere Modul definiert selbst eine kleine Schnittstelle, das obere implementiert sie, und `main` verbindet beide. Weitere Mittel: einen gemeinsamen Teil in ein eigenes Modul auslagern, eine Funktion dorthin verschieben, wo sie fachlich hingehört, oder ein Ereignis statt eines direkten Aufrufs.",
+    "merksatz": "Aufrufe dürfen nach oben gehen, Abhängigkeiten nicht: Das untere Modul definiert die Schnittstelle, das obere implementiert sie.",
+    "spickzettel": [
+      "prinzipien"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Modul `netz` benutzt `protokoll`, und `protokoll` benutzt `netz`. Was ist das Hauptproblem?",
       "optionen": [
-        "Keines der beiden lässt sich allein bauen, testen oder verstehen. Faktisch sind sie ein einziges Modul",
-        "Der Code wird langsamer",
-        "Es gibt keines, solange beide gut getestet sind"
+        "Keines lässt sich allein bauen oder testen, sie sind faktisch ein Modul",
+        "Der Code wird langsamer, weil jeder Aufruf über beide Module läuft",
+        "Keines, solange beide Module gründlich durch automatische Tests abgedeckt sind"
       ],
       "korrekt": 0,
       "erklaerung": "Ein Zyklus verklebt Module. Jede Änderung kann in beide Richtungen wirken, Tests brauchen immer beide, und die Link-Reihenfolge wird zum Problem (Modul 1.3). In grossen Systemen wachsen Zyklen oft auf zehn oder mehr Module, bis alles von allem abhängt.",
       "begruendungen": [
-        "Richtig.",
-        "Die Laufzeit ist nicht betroffen, die Struktur schon.",
-        "Auch gut getestete Module bleiben dadurch untrennbar."
+        "Wer eines der beiden braucht, bekommt immer beide. Tests, Builds und Änderungen lassen sich nicht mehr trennen, die Grenze existiert nur auf dem Papier.",
+        "Die Laufzeit ist nicht betroffen, Aufrufe kosten gleich viel. Gelitten hat die Struktur.",
+        "Auch gut getestete Module bleiben durch den Zyklus untrennbar, und jeder Test braucht beide."
       ]
     },
     {
@@ -44,15 +52,15 @@
       },
       "optionen": [
         "Einen Zyklus über drei Module: netz → protokoll → logging → netz",
-        "Eine saubere Schichtung von netz über protokoll zu logging",
-        "Dass `logging` nicht gebaut wird"
+        "Eine saubere Schichtung von `netz` über `protokoll` bis hinunter zu `logging`",
+        "Dass `logging` die unterste Schicht ist, von der alle abhängen"
       ],
       "korrekt": 0,
       "erklaerung": "Die dritte Kante schliesst den Kreis. Typische Ursache: Das Logging verschickt Meldungen über das Netz und hängt deshalb von `netz` ab. Ein Basis-Modul wie `logging` sollte aber von gar nichts Höherem abhängen.",
       "begruendungen": [
-        "Richtig.",
-        "Ohne die letzte Kante wäre es eine saubere Kette.",
-        "Der Graph sagt nichts darüber, ob gebaut wird."
+        "Folgt man den Pfeilen, kommt man von `netz` über `protokoll` und `logging` wieder bei `netz` an. Die dritte Kante schliesst den Kreis.",
+        "Ohne die letzte Kante wäre es eine saubere Kette. `logging` → `netz` zeigt aber wieder nach oben.",
+        "Gerade die unterste Schicht sollte von nichts abhängen. Hier hängt `logging` aber von `netz` ab."
       ]
     },
     {
@@ -118,23 +126,38 @@
         ]
       },
       "fehlerZeile": 3,
-      "erklaerung": "Mit dem Include in Zeile 3 hängt das Protokoll-Modul von der Oberfläche ab, während die Oberfläche das Protokoll benutzt. Zeile 7 ist die Folge davon. Mit einem injizierten `IFehlerMelder& melder_` würde daraus `melder_.melde(\"Ungültiges Paket\");`, und das Include verschwindet."
+      "erklaerung": "Mit dem Include in Zeile 3 hängt das Protokoll-Modul von der Oberfläche ab, während die Oberfläche das Protokoll benutzt. Zeile 7 ist die Folge davon. Mit einem injizierten `IFehlerMelder& melder_` würde daraus `melder_.melde(\"Ungültiges Paket\");`, und das Include verschwindet.",
+      "hinweis": "Zeile 7 ist nur die Folge. Wodurch kennt das Protokoll die Oberfläche überhaupt?"
     },
     {
       "typ": "multiple-choice",
       "frage": "Warum sind Zyklen in grossen Projekten schlimmer als in kleinen?",
       "optionen": [
-        "Sie verbinden immer mehr Module zu einem Klumpen, den man nur noch als Ganzes bauen, testen und ausliefern kann",
-        "Grosse Projekte haben langsamere Compiler",
-        "In kleinen Projekten sind Zyklen verboten"
+        "Sie ziehen immer mehr Module in einen Klumpen, der nur als Ganzes baut",
+        "Grosse Projekte haben langsamere Compiler, die Zyklen schlecht auflösen",
+        "Sie sind in grossen Projekten nicht schlimmer, nur häufiger"
       ],
       "korrekt": 0,
       "erklaerung": "Ein Zyklus zieht neue Abhängigkeiten an: Wer eines der Module braucht, bekommt alle. Irgendwann gibt es keine sinnvollen Modulgrenzen mehr, und jedes Team blockiert jedes andere. Zyklen früh zu verhindern ist viel billiger, als sie später aufzulösen.",
       "begruendungen": [
-        "Richtig.",
-        "Der Compiler ist nicht das Problem.",
-        "Verboten sind sie nirgends, schädlich sind sie überall."
+        "Ein Zyklus zieht neue Abhängigkeiten an: Wer eines der Module braucht, bekommt alle. Irgendwann gibt es keine sinnvollen Grenzen mehr.",
+        "Der Compiler ist nicht das Problem, er sieht Modulgrenzen gar nicht. Es geht um Bauen, Testen und Ausliefern.",
+        "Sie sind schlimmer: Mit jedem Modul, das in den Kreis gerät, wächst der Klumpen, und jedes Team blockiert jedes andere."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "treiber-diagnose-zyklus-erklaeren",
+      "frage": "Der CAN-Treiber (`drivers/can`) soll bei Busfehlern einen Eintrag im Diagnosespeicher (`app/diagnose`) anlegen. Ein Kollege bindet dafür `diagnose.h` direkt im Treiber ein. `diagnose` benutzt den Treiber bereits. Was ist das Problem, und wie löst du es, ohne die Funktion zu verlieren?",
+      "kernpunkte": [
+        "Es entsteht ein Zyklus: `diagnose` hängt vom Treiber ab und der Treiber von `diagnose`",
+        "Der Treiber definiert selbst eine kleine Schnittstelle, etwa `IBusfehlerMelder`",
+        "`diagnose` implementiert diese Schnittstelle, der Treiber kennt nur sie",
+        "`main` verbindet beide: Der Aufruf geht nach oben, die Abhängigkeit nicht"
+      ],
+      "musterantwort": "Weil `diagnose` den Treiber benutzt und der Treiber nun `diagnose` einbindet, entsteht ein Zyklus. Beide lassen sich nicht mehr getrennt bauen und testen. Besser definiert der Treiber selbst eine kleine Schnittstelle, etwa `IBusfehlerMelder`, und bekommt eine Referenz darauf injiziert. `diagnose` implementiert sie, und `main` verbindet beides. Der Aufruf geht weiter vom Treiber nach oben, die Abhängigkeit zeigt nur noch von `diagnose` zum Treiber.",
+      "erklaerung": "Alternativ nimmt der Treiber einen Callback an, etwa `std::function<void(Busfehler)>`. Das ist dieselbe Idee in kleinerer Form. Entscheidend ist, dass der Treiber nichts von `diagnose` weiss.",
+      "hinweis": "Wer sollte die Schnittstelle besitzen: das Modul, das aufruft, oder das Modul, das aufgerufen wird?"
     }
   ],
   "praxis": "Ein Abhängigkeitsgraph ohne Zyklen ist eines der wenigen Architekturziele, die sich vollständig automatisch prüfen lassen. Viele Teams lassen in der CI ein Skript laufen, das den Graphen aus CMake erzeugt und bei Zyklen oder verbotenen Richtungen (z. B. `drivers` → `ui`) fehlschlägt. Damit wird Architektur von einer Empfehlung zu einer Regel.",

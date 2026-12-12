@@ -9,21 +9,30 @@
     "Versteckte Abhängigkeiten durch globale Zugriffe erkennen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Eine Klasse, die ihren Sensor, ihre Datenbank oder die Uhrzeit selbst holt, lässt sich nur zusammen mit echter Hardware, echter Datenbank und echter Zeit testen. Dependency Injection macht solche Abhängigkeiten sichtbar und austauschbar.",
+    "kern": "**Dependency Injection** (DI) heisst: Ein Objekt erzeugt seine Abhängigkeiten nicht selbst, sondern bekommt sie übergeben, meist im Konstruktor. Die Klasse kennt dann nur eine Schnittstelle wie `ITemperaturSensor`, nicht den konkreten Treiber.\n\nDer Mechanismus hat zwei Hälften:\n\n- **Sichtbar machen**: Was eine Klasse braucht, steht in ihrer Signatur. Ein Aufruf wie `Datenbank::instanz()` mitten in der Logik versteckt dagegen eine Abhängigkeit.\n- **Zentral verdrahten**: Konkrete Objekte entstehen an einer Stelle, der **Composition Root**, meist in `main()`. Im Test steht dort ein Fake.\n\nIn C++ braucht man dafür kein Framework. Neben dem Konstruktor gibt es Setter (nur für Optionales) und Template-Parameter (Auswahl zur Kompilierzeit, ohne virtuelle Aufrufe). Wer Referenzen injiziert, muss klären, welches Objekt länger lebt.",
+    "merksatz": "Was eine Klasse braucht, gehört in ihren Konstruktor, nicht versteckt in ihre Implementierung.",
+    "spickzettel": [
+      "architekturmuster",
+      "prinzipien"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Was bedeutet **Dependency Injection**?",
       "optionen": [
-        "Ein Objekt erzeugt seine Abhängigkeiten nicht selbst, sondern bekommt sie von aussen übergeben",
-        "Ein Framework fügt zur Laufzeit automatisch Code in Klassen ein",
-        "Abhängigkeiten werden per `#include` in jede Datei eingefügt"
+        "Ein Objekt bekommt seine Abhängigkeiten von aussen, statt sie selbst zu bauen",
+        "Ein Framework fügt zur Laufzeit automatisch Code in fertige Klassen ein",
+        "Abhängigkeiten werden per `#include` in jede Datei eingefügt, die sie braucht"
       ],
       "korrekt": 0,
       "erklaerung": "Statt `I2cSensor sensor(0x48);` im Inneren bekommt der `Regler` im Konstruktor eine Referenz auf irgendein `ITemperaturSensor`. Wer was benutzt, entscheidet dann eine Stelle ausserhalb. Das macht Klassen austauschbar und testbar. In C++ braucht man dafür kein Framework, ein Konstruktor genügt.",
       "begruendungen": [
-        "Richtig.",
-        "Es gibt solche Frameworks, sie sind für die Idee aber nicht nötig.",
-        "Includes machen Deklarationen bekannt, sie verdrahten keine Objekte."
+        "Statt `I2cSensor sensor(0x48);` im Inneren bekommt die Klasse eine Referenz auf eine Schnittstelle. Wer was benutzt, entscheidet eine Stelle ausserhalb.",
+        "Es gibt solche Frameworks, etwa in Java, für die Idee sind sie aber nicht nötig. In C++ genügt ein Konstruktor.",
+        "Includes machen Deklarationen bekannt, sie verdrahten keine Objekte miteinander."
       ]
     },
     {
@@ -64,7 +73,8 @@
         "nullptr",
         "Regler"
       ],
-      "erklaerung": "Der Regler bekommt Referenzen auf Objekte, die in `main` leben und ihn überleben. Im Test steht an derselben Stelle ein `MockSensor` und eine `FakeHeizung`. Der Regler merkt keinen Unterschied."
+      "erklaerung": "Der Regler bekommt Referenzen auf Objekte, die in `main` leben und ihn überleben. Im Test steht an derselben Stelle ein `MockSensor` und eine `FakeHeizung`. Der Regler merkt keinen Unterschied.",
+      "hinweis": "Welche Objekte entstehen in den Zeilen davor, und was braucht ein Regler, um zu arbeiten?"
     },
     {
       "typ": "zuordnen",
@@ -102,17 +112,18 @@
         ]
       },
       "optionen": [
-        "`Bericht` hängt versteckt von einer globalen Datenbank ab. Ein Test kann sie nicht ersetzen und spricht mit der echten",
-        "`instanz()` ist langsam",
-        "Kein Problem, Singletons sind für Datenbanken gedacht"
+        "Ein Test kann die globale Datenbank nicht durch einen Fake ersetzen",
+        "`instanz()` baut bei jedem Aufruf eine neue, teure Datenbankverbindung auf",
+        "Kein Problem, ein Singleton ist für eine Datenbank genau richtig"
       ],
       "korrekt": 0,
       "erklaerung": "Von aussen sieht `Bericht` aus, als bräuchte es nichts. Die Abhängigkeit steckt in der Implementierung. Solche **versteckten Abhängigkeiten** machen Tests langsam, unzuverlässig und abhängig von der Reihenfolge. Mit `Bericht(IMesswertQuelle& quelle)` wäre die Abhängigkeit sichtbar und ersetzbar.",
       "begruendungen": [
-        "Richtig.",
-        "Die Geschwindigkeit ist nicht das Hauptproblem.",
-        "Gerade bei Datenbanken will man im Test eine Ersatzimplementierung."
-      ]
+        "Die Abhängigkeit steckt in der Implementierung, nicht in der Schnittstelle. Tests sprechen deshalb mit der echten Datenbank und werden langsam und unzuverlässig.",
+        "Ein Singleton wird typischerweise nur einmal erzeugt. Das Problem ist nicht die Geschwindigkeit, sondern dass niemand die Instanz ersetzen kann.",
+        "Gerade bei Datenbanken will man im Test eine Ersatzimplementierung, die schnell ist und feste Daten liefert."
+      ],
+      "hinweis": "Woran würde man von aussen, also an Konstruktor und Signatur, erkennen, dass `Bericht` eine Datenbank braucht?"
     },
     {
       "typ": "erklaerung",
@@ -123,17 +134,31 @@
       "typ": "multiple-choice",
       "frage": "Ein Konstruktor bekommt mit Dependency Injection neun Parameter. Was sagt dir das?",
       "optionen": [
-        "Die Klasse hat vermutlich zu viele Aufgaben und sollte aufgeteilt werden",
-        "Dependency Injection ist für diese Klasse ungeeignet",
-        "Nichts, die Parameter sollte man in ein globales Objekt verschieben"
+        "Die Klasse hat vermutlich zu viele Aufgaben",
+        "Dependency Injection passt nicht zu so grossen Klassen",
+        "Die Parameter gehören in ein globales Konfigurationsobjekt"
       ],
       "korrekt": 0,
       "erklaerung": "DI macht Abhängigkeiten sichtbar, auch unangenehm viele. Das ist ein Vorteil: Ohne DI wären die neun Abhängigkeiten auch da, nur versteckt. Die Lösung ist, die Klasse nach Belangen aufzuteilen, nicht die Abhängigkeiten wieder zu verstecken.",
       "begruendungen": [
-        "Richtig.",
-        "DI zeigt nur ein Problem, das schon vorher da war.",
-        "Damit wären die Abhängigkeiten wieder versteckt."
+        "DI macht Abhängigkeiten sichtbar, auch unangenehm viele. Neun verschiedene Abhängigkeiten deuten auf mehrere Belange in einer Klasse hin.",
+        "DI zeigt nur ein Problem, das schon vorher da war. Ohne DI wären die neun Abhängigkeiten auch da, nur versteckt.",
+        "Damit wären die Abhängigkeiten wieder versteckt, und jeder Test müsste globalen Zustand vorbereiten."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "uhr-injizieren-erklaeren",
+      "frage": "Die Klasse `Tagesbericht` ruft intern `std::chrono::system_clock::now()` auf, um zu prüfen, ob schon Mitternacht war. Der Test für den Tageswechsel schlägt nur nachts fehl. Erkläre, warum, und wie Dependency Injection hilft.",
+      "kernpunkte": [
+        "Die Zeit ist eine versteckte Abhängigkeit, die der Test nicht steuern kann",
+        "Das Ergebnis hängt davon ab, wann der Test läuft",
+        "Die Uhr wird von aussen übergeben, etwa als Schnittstelle `IUhr` im Konstruktor",
+        "Im Test liefert eine Fake-Uhr feste Zeiten, etwa 23:59 und 00:01"
+      ],
+      "musterantwort": "`Tagesbericht` holt die Zeit selbst. Das ist eine versteckte Abhängigkeit, die der Test nicht steuern kann, deshalb hängt das Ergebnis davon ab, wann der Test läuft. Mit Dependency Injection bekommt die Klasse eine Uhr von aussen, etwa eine Schnittstelle `IUhr` im Konstruktor. Im Produkt steckt dahinter die Systemuhr, im Test eine Fake-Uhr, die gezielt 23:59 und dann 00:01 liefert.",
+      "erklaerung": "Zeit, Zufall, Dateisystem und Netzwerk sind die häufigsten versteckten Abhängigkeiten. Alle lassen sich auf dieselbe Weise injizieren. Statt einer virtuellen Schnittstelle geht auch ein Template-Parameter oder eine `std::function`, die die aktuelle Zeit liefert.",
+      "hinweis": "Welche Eingabe der Klasse kann der Test im Moment nicht festlegen?"
     }
   ],
   "praxis": "Dependency Injection ist der wichtigste Hebel für testbaren C++-Code, besonders in Embedded-Projekten mit viel Hardware. Im Review achtest du auf `new` oder lokale Objekte konkreter Klassen mitten in der Logik, auf Singletons und globale Zugriffe sowie auf Klassen, die Zeit (`system_clock::now()`) oder Zufall selbst holen. All das sollte von aussen kommen.",
