@@ -122,6 +122,7 @@ export function sitzungAnsicht(opt: SitzungsOptionen): HTMLElement {
     }
     sicherheitsWahl = null;
     if (theorieKnopf) theorieKnopf.hidden = !theorieFuer(element);
+    buehne.dataset.schluessel = element.schluessel;
     instanz = uebungErzeugen(element.schritt, knopfAktualisieren, { ohneBausteine: element.schwer });
     const typ = element.schritt.typ;
     buehne.append(

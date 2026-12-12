@@ -272,6 +272,13 @@ describe('App', () => {
     $<HTMLButtonElement>('.lektion-start .knopf-primaer')!.click();
 
     const seite = $('.theorie-seite')!;
+    // Vorab-Frage (Pretesting): nur die Frage, ohne Optionen
+    const { vorabFrage } = await import('../src/ui/theorie');
+    const vorab = seite.querySelector('.vorab-frage')!;
+    expect(vorab.textContent).toContain('Denk kurz darüber nach');
+    expect(vorabFrage(l)).toBe((l.schritte[0] as { frage: string }).frage);
+    expect(vorab.textContent).toContain('Single Responsibility');
+    expect(vorab.querySelector('.option')).toBeNull();
     expect(seite.textContent).toContain('Warum gibt es das?');
     expect(seite.textContent).toContain('Die Kernidee');
     expect(seite.querySelector('.theorie-merksatz')).not.toBeNull();
@@ -287,6 +294,7 @@ describe('App', () => {
     const dialog = $<HTMLDialogElement>('dialog.theorie-dialog')!;
     expect(dialog.hasAttribute('open')).toBe(true);
     expect(dialog.textContent).toContain('Merksatz');
+    expect(dialog.querySelector('.vorab-frage')).toBeNull();
     // Klick auf den Hintergrund schliesst den Dialog
     dialog.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect($('dialog.theorie-dialog')).toBeNull();
@@ -328,5 +336,148 @@ describe('App', () => {
     expect($('#eintrag-pimpl')!.hidden).toBe(false);
     expect($('#eintrag-observer')!.hidden).toBe(true);
   });
-});
 
+  it('zeigt die Theorie jederzeit unter #/lektion/<id>/theorie', async () => {
+    const { eintrag } = await import('../src/engine/content');
+    const l = eintrag('p10-m1-l1')!.lektion;
+    location.hash = `#/lektion/${l.id}`;
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    await warten();
+    const link = $<HTMLAnchorElement>('.nur-theorie a')!;
+    expect(link.textContent).toBe('Nur Theorie lesen');
+    expect(link.getAttribute('href')).toBe(`#/lektion/${l.id}/theorie`);
+
+    location.hash = link.getAttribute('href')!;
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    await warten();
+    expect(document.title).toContain('Theorie');
+    expect($('.theorie-karte h1')!.textContent).toBe(l.titel);
+    expect($('.theorie-seite .theorie-merksatz')).not.toBeNull();
+    expect($('.theorie-seite .vorab-frage')).toBeNull();
+    expect($('.theorie-seite a.zurueck')!.getAttribute('href')).toBe(`#/lektion/${l.id}`);
+    $<HTMLButtonElement>('.theorie-seite .start-leiste .knopf-primaer')!.click();
+    expect($('.sitzung')).not.toBeNull();
+    expect($('.theorie-seite')).toBeNull();
+
+    // Falsche Antwort: „Theorie dazu nachlesen“ öffnet den Dialog dieser Lektion
+    beantworten(l.schritte[0], false);
+    hauptKnopf().click();
+    expect($('.feedback')!.classList.contains('feedback-falsch')).toBe(true);
+    $<HTMLButtonElement>('.feedback-theorie')!.focus();
+    $<HTMLButtonElement>('.feedback-theorie')!.click();
+    const dialog = $<HTMLDialogElement>('dialog.theorie-dialog')!;
+    expect(dialog.getAttribute('aria-label')).toBe(`Theorie: ${l.titel}`);
+    dialog.querySelector<HTMLButtonElement>('.theorie-dialog-kopf .knopf-icon')!.click();
+    expect($('dialog.theorie-dialog')).toBeNull();
+    expect(document.activeElement).toBe($('.feedback-theorie'));
+    location.hash = '#/';
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    await warten();
+  });
+
+  it('zeigt den Modul-Check erst nach allen Lektionen eines Moduls und wertet pro Lektion aus', async () => {
+    const { aendern, zustand } = await import('../src/ui/app');
+    const { uebung } = await import('../src/engine/content');
+    const { curriculum } = await import('../src/engine/content');
+    const modul = curriculum.phasen[0].module[0];
+    const [l1, l2, l3] = modul.lektionen;
+    expect(zustand().lektionen[l1]).toBeDefined();
+    // Erkundungsmodus aus: nur echte Abschlüsse zählen
+    aendern((f) => { f.einstellungen.erkunden = false; delete f.lektionen[l3]; f.lektionen[l2] = { abgeschlossenAm: heute(), besteGenauigkeit: 1, durchgaenge: 1 }; });
+    location.hash = '#/?a';
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    await warten();
+    expect($('.knoten-check')).toBeNull();
+    location.hash = `#/modulcheck/${modul.id}`;
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    await warten();
+    expect($('#inhalt h1')!.textContent).toBe('Modul-Check noch nicht bereit');
+
+    aendern((f) => { f.lektionen[l3] = { abgeschlossenAm: heute(), besteGenauigkeit: 1, durchgaenge: 1 }; });
+    location.hash = '#/?b';
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    await warten();
+    const knoten = document.querySelectorAll<HTMLAnchorElement>('a.knoten-check');
+    expect(knoten).toHaveLength(1);
+    expect(knoten[0].getAttribute('href')).toBe(`#/modulcheck/${modul.id}`);
+    expect(knoten[0].closest('.modul')!.querySelector('.modul-nr')!.textContent).toBe(modul.id);
+    expect($('.modul-gefestigt')).toBeNull();
+
+    location.hash = knoten[0].getAttribute('href')!;
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    await warten();
+    $<HTMLButtonElement>('.modulcheck-start .knopf-primaer')!.click();
+    expect($('.knopf-theorie')).toBeNull(); // Prüfung: kein Theorie-Dialog
+
+    // Erste Übung falsch, Rest richtig
+    const gezeigt: string[] = [];
+    while (!$('.ergebnis')) {
+      const schluessel = $('.sitzung-buehne')!.dataset.schluessel!;
+      gezeigt.push(schluessel);
+      beantworten(uebung(schluessel)!.schritt, gezeigt.length > 1);
+      hauptKnopf().click();
+      if (gezeigt.length === 1) expect($('.feedback-theorie')).toBeNull();
+      hauptKnopf().click();
+    }
+    expect(gezeigt.length).toBeGreaterThanOrEqual(3);
+    expect(gezeigt.length).toBeLessThanOrEqual(10);
+    expect(new Set(gezeigt.map((s) => s.split('#')[0]))).toEqual(new Set([l1, l2, l3]));
+    for (let i = 1; i < gezeigt.length; i++) expect(gezeigt[i].split('#')[0]).not.toBe(gezeigt[i - 1].split('#')[0]);
+
+    expect($('.ergebnis h1')!.textContent).toBe('Modul-Check abgeschlossen!');
+    const zeilen = document.querySelectorAll('.check-zeile');
+    expect(zeilen).toHaveLength(3);
+    const schwach = document.querySelectorAll('.check-zeile.schwach');
+    expect(schwach).toHaveLength(1);
+    const falscheLektion = gezeigt[0].split('#')[0];
+    expect(schwach[0].querySelector<HTMLAnchorElement>('a[href^="#/ueben/"]')!.getAttribute('href')).toBe(`#/ueben/${falscheLektion}`);
+    expect(schwach[0].querySelector('[role="progressbar"]')).not.toBeNull();
+    const anteil = (gezeigt.length - 1) / gezeigt.length;
+    expect(zustand().modulChecks[modul.id].beste).toBeCloseTo(anteil);
+    expect(zustand().leitner[gezeigt[0]]).toEqual({ box: 1, faellig: heute() });
+
+    // Gefestigt (ab 80 %): Abzeichen im Lernpfad
+    location.hash = '#/?c';
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    await warten();
+    expect($('.modul-gefestigt') !== null).toBe(anteil >= 0.8);
+    expect($('a.knoten-check')!.classList.contains('gefestigt')).toBe(anteil >= 0.8);
+  });
+
+  it('zeigt die Lücken auf Wiederholen und übt eine Lektion gezielt', async () => {
+    const { zustand } = await import('../src/ui/app');
+    const { eintrag } = await import('../src/engine/content');
+    const { lueckenListe } = await import('../src/progress/modulcheck');
+    const erwartet = lueckenListe(zustand().leitner, heute());
+    expect(erwartet.length).toBeGreaterThan(0);
+    location.hash = '#/wiederholen?luecken';
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    await warten();
+    const eintraege = document.querySelectorAll('.luecken .luecke');
+    expect(eintraege.length).toBe(Math.min(erwartet.length, 8));
+    const erste = erwartet[0].lektionId;
+    expect(eintraege[0].textContent).toContain(eintrag(erste)!.lektion.titel);
+    expect(eintraege[0].textContent).toContain('in Box 1');
+    const ueben = eintraege[0].querySelector<HTMLAnchorElement>('a[href^="#/ueben/"]')!;
+    expect(ueben.textContent).toBe('Gezielt üben');
+
+    location.hash = ueben.getAttribute('href')!;
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    await warten();
+    const schluessel = $('.sitzung-buehne')!.dataset.schluessel!;
+    expect(schluessel.startsWith(`${erste}#`)).toBe(true);
+    expect(zustand().leitner[schluessel].box).toBe(1); // schwache zuerst
+    const buch = $<HTMLButtonElement>('.knopf-theorie');
+    expect(!!buch && !buch.hidden).toBe(!!eintrag(erste)!.lektion.theorie);
+  });
+
+  it('zeigt einen positiven Leer-Zustand ohne Lücken', async () => {
+    const { aendern } = await import('../src/ui/app');
+    aendern((f) => { for (const k of Object.values(f.leitner)) if (k.box === 1) k.box = 2; });
+    location.hash = '#/wiederholen?leer';
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    await warten();
+    expect($('.luecken .luecke')).toBeNull();
+    expect($('.luecken-leer')!.textContent).toContain('Keine Lücken');
+  });
+});
