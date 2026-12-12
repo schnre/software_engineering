@@ -9,6 +9,14 @@
     "`std::chrono` als Vorbild für typsichere Einheiten verstehen"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Viele teure Fehler sind schlicht vertauschte oder falsch gedeutete Zahlen. 1999 ging der Mars Climate Orbiter verloren, weil eine Software Impulse in Pfund-Sekunden lieferte und eine andere Newton-Sekunden erwartete.",
+    "kern": "Der Compiler prüft Typen, nicht Namen und nicht Bedeutungen. Zwei `double`-Parameter lassen sich vertauschen, ohne dass er etwas merkt, und `true, false, true` sagt beim Aufruf nichts.\n\n**Starke Typen** geben jeder Bedeutung einen eigenen Typ: `Meter`, `Sekunden`, `VentilId`. Ein `explicit`-Konstruktor verhindert, dass aus einer nackten Zahl still ein `Meter` wird. Zur Laufzeit kostet das nichts. Mit benutzerdefinierten Literalen wie `30.0_m` bleibt der Code lesbar. Das Vorbild in der Standardbibliothek ist `std::chrono`: Dauern tragen ihre Einheit im Typ.\n\n**`enum class`** ist der starke Typ für Auswahlen: Seine Werte stehen in einem eigenen Gültigkeitsbereich (`Ampel::Rot`) und werden nicht still zu `int`. Bei einem einfachen `enum` landen die Werte dagegen im umgebenden Gültigkeitsbereich.",
+    "merksatz": "Was der Compiler nicht unterscheiden kann, kann er nicht prüfen: Gib jeder Bedeutung einen eigenen Typ.",
+    "spickzettel": [
+      "architekturmuster"
+    ]
+  },
   "schritte": [
     {
       "typ": "code-lesen",
@@ -22,18 +30,19 @@
         ]
       },
       "optionen": [
-        "Nein. Beide Parameter sind `double`, die Vertauschung kompiliert ohne Warnung",
-        "Ja, der Compiler vergleicht die Variablennamen mit den Parameternamen",
-        "Ja, mit `-Wall` gibt es eine Warnung"
+        "Ja, der Compiler vergleicht Variablennamen mit Parameternamen",
+        "Ja, mit `-Wall` gibt es eine Warnung",
+        "Nein, die Vertauschung kompiliert ohne Warnung"
       ],
-      "korrekt": 0,
+      "korrekt": 2,
       "fest": true,
       "erklaerung": "Für den Compiler sind beide einfach Zahlen. Solche Fehler sind teuer: Die NASA verlor 1999 den *Mars Climate Orbiter*, weil eine Software Impulswerte in Pfund-Sekunden lieferte, eine andere aber Newton-Sekunden erwartete. **Starke Typen** machen diese Klasse von Fehlern zum Compilerfehler.",
       "begruendungen": [
-        "Richtig.",
-        "Namen spielen für den Compiler keine Rolle.",
-        "Auch mit allen Warnungen bemerkt der Compiler nichts."
-      ]
+        "Namen spielen für den Compiler keine Rolle, nur Typen.",
+        "Auch mit allen Warnungen bemerkt der Compiler nichts: `double` passt auf `double`.",
+        "Beide Parameter sind `double`. Für den Compiler sind Strecke und Zeit einfach zwei Zahlen, ihre Reihenfolge prüft er nicht."
+      ],
+      "hinweis": "Welche Information hat der Compiler über die beiden Argumente, ausser ihrem Typ?"
     },
     {
       "typ": "erklaerung",
@@ -74,7 +83,8 @@
         "inline",
         "m"
       ],
-      "erklaerung": "Ohne `explicit` könnte man `fahre(30.0, 2.5)` weiterhin aufrufen, und der Compiler würde still umwandeln. Eigene Literale müssen mit einem Unterstrich beginnen, Literale ohne Unterstrich sind der Standardbibliothek vorbehalten (`10ms`, `\"text\"s`)."
+      "erklaerung": "Ohne `explicit` könnte man `fahre(30.0, 2.5)` weiterhin aufrufen, und der Compiler würde still umwandeln. Eigene Literale müssen mit einem Unterstrich beginnen, Literale ohne Unterstrich sind der Standardbibliothek vorbehalten (`10ms`, `\"text\"s`).",
+      "hinweis": "Welches Schlüsselwort verhindert, dass aus einer nackten Zahl still ein `Meter` wird? Und wie heisst das Suffix, das der Literal-Operator definiert?"
     },
     {
       "typ": "erklaerung",
@@ -92,17 +102,18 @@
         ]
       },
       "optionen": [
-        "Compilerfehler: `Gruen` und `Rot` werden im selben Namensraum zweimal definiert",
-        "Alles in Ordnung, die Enums sind getrennt",
-        "Die Werte der zweiten Zeile überschreiben die der ersten"
+        "Compilerfehler, weil `Gruen` und `Rot` doppelt definiert sind",
+        "Alles in Ordnung, jedes `enum` hat seinen eigenen Namensraum",
+        "Die Werte der zweiten Zeile überschreiben still die der ersten"
       ],
       "korrekt": 0,
       "erklaerung": "Die Werte eines einfachen `enum` gehören zum umgebenden Gültigkeitsbereich. Mit `enum class Farbe` und `enum class Ampel` gäbe es `Farbe::Rot` und `Ampel::Rot` getrennt nebeneinander. In grossen Codebasen mit vielen Headern ist das ein echter Vorteil.",
       "begruendungen": [
-        "Richtig.",
-        "Einfache Enums teilen ihren Namensraum.",
+        "Die Werte eines einfachen `enum` gehören zum umgebenden Gültigkeitsbereich. `Gruen` und `Rot` stehen damit zweimal im selben Namensraum.",
+        "Das gilt erst für `enum class`. Einfache Enums teilen ihren Namensraum mit der Umgebung.",
         "Doppelte Definitionen sind ein Fehler, keine Überschreibung."
-      ]
+      ],
+      "hinweis": "In welchem Gültigkeitsbereich landen die Werte eines einfachen `enum`?"
     },
     {
       "typ": "zuordnen",
@@ -139,23 +150,38 @@
         ]
       },
       "fehlerZeile": 3,
-      "erklaerung": "Was bedeutet `true, false, true`? Ohne Blick in die Deklaration weiss das niemand, und vertauschte Werte kompilieren problemlos. Besser sind eigene Typen: `oeffneVentil(VentilId{4}, Zeitpunkt::Sofort, Protokoll::Aus, Modus::Notfall);`, gebaut aus `enum class`. Die Aufrufstelle wird selbsterklärend, und Vertauschungen sind Compilerfehler."
+      "erklaerung": "Was bedeutet `true, false, true`? Ohne Blick in die Deklaration weiss das niemand, und vertauschte Werte kompilieren problemlos. Besser sind eigene Typen: `oeffneVentil(VentilId{4}, Zeitpunkt::Sofort, Protokoll::Aus, Modus::Notfall);`, gebaut aus `enum class`. Die Aufrufstelle wird selbsterklärend, und Vertauschungen sind Compilerfehler.",
+      "hinweis": "Wo muss man nachschlagen, um zu verstehen, was dieser Aufruf tut?"
     },
     {
       "typ": "multiple-choice",
       "frage": "Was passiert bei `std::this_thread::sleep_for(500);`?",
       "optionen": [
-        "Compilerfehler: Eine Zahl ohne Einheit wird nicht in eine Dauer umgewandelt. Man muss `500ms` schreiben",
-        "Der Thread schläft 500 Millisekunden",
-        "Der Thread schläft 500 Sekunden"
+        "Compilerfehler, eine nackte Zahl wird nicht zur Dauer",
+        "Der Thread schläft 500 Millisekunden, die übliche Einheit",
+        "Der Thread schläft 500 Sekunden, der Grundeinheit von `chrono`"
       ],
       "korrekt": 0,
       "erklaerung": "`std::chrono` ist das Vorbild für starke Typen in der Standardbibliothek: Dauern tragen ihre Einheit im Typ, Umrechnungen zwischen Sekunden und Millisekunden passieren automatisch und verlustfrei, und eine nackte Zahl wird abgelehnt. Bibliotheken wie *mp-units* übertragen das auf physikalische Grössen.",
       "begruendungen": [
-        "Richtig.",
+        "`sleep_for` erwartet eine `std::chrono::duration`. Eine Zahl ohne Einheit wird nicht umgewandelt, man muss etwa `500ms` schreiben.",
         "Welche Einheit gemeint ist, müsste der Compiler raten. Das tut er bewusst nicht.",
-        "Auch Sekunden müsste man ausdrücklich angeben."
+        "Es gibt keine stille Grundeinheit, auch Sekunden müsste man ausdrücklich angeben."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "grenzwerte-typen-erklaeren",
+      "frage": "Die Funktion `setzeGrenzwerte(double min, double max, double hysterese)` wird an 25 Stellen aufgerufen. Im Review fällt auf, dass an zwei Stellen `max` und `hysterese` vertauscht sind. Wie verhinderst du solche Fehler künftig, und was kostet das zur Laufzeit?",
+      "kernpunkte": [
+        "Der Compiler sieht nur drei `double` und kann Vertauschungen nicht erkennen",
+        "Jede Bedeutung bekommt einen eigenen Typ, etwa `Minimum`, `Maximum`, `Hysterese`, mit `explicit`-Konstruktor",
+        "Vertauschte Argumente werden dann zum Compilerfehler",
+        "Zur Laufzeit kostet das nach der Optimierung praktisch nichts"
+      ],
+      "musterantwort": "Der Compiler sieht drei `double` und kann eine Vertauschung nicht erkennen. Ich gebe jeder Bedeutung einen eigenen Typ, etwa `Minimum`, `Maximum` und `Hysterese`, jeweils mit `explicit`-Konstruktor. Ein Aufruf mit vertauschten Argumenten ist dann ein Compilerfehler, und der Aufruf erklärt sich selbst. Zur Laufzeit kostet das nach der Optimierung praktisch nichts, weil jeder Typ nur ein `double` enthält.",
+      "erklaerung": "Eine leichtere Alternative ist ein Parameter-Struct mit benannten Feldern. Seit C++20 lässt es sich mit designated initializers aufrufen: `setzeGrenzwerte({.min = 10, .max = 80, .hysterese = 2})`. Das macht den Aufruf lesbar, der Compiler prüft aber nur die Feldnamen, nicht die Werte.",
+      "hinweis": "Was müsste anders sein, damit der Compiler `max` und `hysterese` auseinanderhalten kann?"
     }
   ],
   "praxis": "Starke Typen und `enum class` sind die billigste Art, ganze Fehlerklassen auszuschliessen, besonders an Schnittstellen zwischen Modulen und Teams. Im Review fallen auf: Funktionen mit mehreren Parametern gleichen Grundtyps, `bool`-Parameter in Aufrufen, einfache `enum` in Headern und Grössen ohne Einheit im Namen oder Typ, wie `int timeout`.",
