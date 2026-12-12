@@ -123,7 +123,7 @@
       "typ": "multiple-choice",
       "frage": "Warum gilt das Entfernen eines Includes aus einem öffentlichen Header als heikle Änderung?",
       "optionen": [
-        "Nutzer, die sich unbewusst darauf verlassen, kompilieren nicht mehr",
+        "Nutzer, die sich unbewusst darauf verlassen, kompilieren danach nicht mehr",
         "Weil der Linker danach Symbole aus diesem Header nicht mehr findet",
         "Weil sich dadurch Grösse und Layout der Klassen ändern, also die ABI"
       ],

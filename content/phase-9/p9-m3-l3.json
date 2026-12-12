@@ -119,7 +119,7 @@
       "typ": "multiple-choice",
       "frage": "Warum gehört eine `builtin-baseline` bzw. ein Lockfile ins Repository?",
       "optionen": [
-        "Damit jeder Build dieselben Versionen nutzt, lokal wie in der CI",
+        "Damit jeder Build dieselben Versionen nutzt, lokal wie in der CI-Pipeline",
         "Damit der Paketmanager Pakete schneller aus dem Cache laden kann",
         "Weil der Paketmanager ohne diese Datei gar nicht starten kann"
       ],

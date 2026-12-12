@@ -133,7 +133,7 @@
       "typ": "multiple-choice",
       "frage": "Warum sind Zyklen in grossen Projekten schlimmer als in kleinen?",
       "optionen": [
-        "Sie ziehen immer mehr Module in einen Klumpen, der nur als Ganzes baut",
+        "Sie ziehen immer mehr Module in einen Klumpen, der nur noch als Ganzes baut",
         "Grosse Projekte haben langsamere Compiler, die Zyklen schlecht auflösen",
         "Sie sind in grossen Projekten nicht schlimmer, nur häufiger"
       ],

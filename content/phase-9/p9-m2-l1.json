@@ -109,7 +109,7 @@
         ]
       },
       "optionen": [
-        "Nein, für Referenzen und Zeiger genügt die Vorwärtsdeklaration",
+        "Nein, für Referenzen und Zeiger genügt die Vorwärtsdeklaration allein",
         "Ja, sonst kann der Compiler die Grösse von `Anzeige` nicht berechnen",
         "Ja, weil `Sensor` in einer Memberfunktion als Parameter vorkommt"
       ],

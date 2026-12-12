@@ -107,7 +107,7 @@
       "typ": "multiple-choice",
       "frage": "Im Code findest du `DatenManager`, `ProtokollHelper` und `SystemUtils`. Was verraten solche Namen oft?",
       "optionen": [
-        "Dass die Aufgabe unklar ist und sich Verschiedenes dort sammelt",
+        "Dass die Aufgabe unklar ist und sich sehr Verschiedenes dort sammelt",
         "Dass es zentrale, gut getestete Hilfsklassen für alle Module sind",
         "Nichts Bestimmtes, Namen sind im Code reine Geschmackssache"
       ],
