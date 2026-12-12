@@ -9,6 +9,28 @@
     "C-Bibliotheken mit `extern \"C\"` korrekt einbinden"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Der Linker kennt nur Namen, keine Typen. C++ erlaubt aber mehrere Funktionen gleichen Namens mit verschiedenen Parametern, dazu Namespaces und Klassen. Ohne einen Trick könnte der Linker diese Funktionen nicht auseinanderhalten, und C-Bibliotheken liessen sich nicht einbinden.",
+    "kern": "Der C++-Compiler kodiert Namespace, Klasse und Parametertypen in den Symbolnamen. Das heisst **Name Mangling**. Aus `addiere(int, int)` wird bei GCC und Clang `_Z7addiereii`, aus `addiere(double, double)` wird `_Z7addieredd`. Für den Linker sind das zwei verschiedene Namen. `nm -C` und `c++filt` übersetzen sie zurück.\n\nC kennt kein Mangling: Eine C-Funktion `crc32` heisst im Object-File einfach `crc32`. Liest der C++-Compiler ihre Deklaration als normale C++-Deklaration, sucht er den gemangelten Namen und findet ihn nicht. `extern \"C\"` schaltet das Mangling für die betroffenen Deklarationen ab. Der Preis: Ohne Typen im Namen ist keine Überladung mehr möglich.",
+    "code": {
+      "sprache": "text",
+      "zeilen": [
+        "_Z  7addiere  i i",
+        "_ZN 5mathe 7addiere E  i i"
+      ],
+      "anmerkungen": [
+        {
+          "zeile": 1,
+          "text": "`_Z` markiert einen C++-Namen, `7` ist die Länge von `addiere`, `i i` sind zwei `int`-Parameter."
+        },
+        {
+          "zeile": 2,
+          "text": "`N ... E` umschliesst einen verschachtelten Namen: `mathe::addiere`."
+        }
+      ]
+    },
+    "merksatz": "Steht in `undefined reference` eine vollständige Parameterliste zu einer C-Funktion, fehlt `extern \"C\"`."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
@@ -21,7 +43,7 @@
       "korrekt": 0,
       "erklaerung": "Das heisst **Name Mangling**: Aus `addiere(int, int)` wird z. B. `_Z7addiereii`. Für den Linker sind das zwei völlig verschiedene Namen.",
       "begruendungen": [
-        "Richtig. Namespace, Klasse und Parametertypen stecken im Symbolnamen.",
+        "Name Mangling: Namespace, Klasse und Parametertypen stecken im Symbolnamen. Aus den zwei Überladungen werden zwei verschiedene Namen, `_Z7addiereii` und `_Z7addieredd`.",
         "Der Linker sieht nie Quelltext oder Header, nur Object-Files.",
         "Überladene Funktionen dürfen in beliebigen Dateien definiert sein."
       ]
@@ -90,15 +112,15 @@
         ]
       },
       "optionen": [
-        "Der Header der C-Bibliothek wurde ohne `extern \"C\"` eingebunden, deshalb sucht C++ einen gemangelten Namen",
-        "Die Bibliothek steht im Link-Befehl an der falschen Stelle",
-        "`crc32` ist in der Bibliothek als `static` definiert"
+        "Der Header wurde ohne `extern \"C\"` eingebunden, C++ sucht einen gemangelten Namen",
+        "Die Bibliothek muss vor `main.o` stehen, damit der Linker `crc32` kennt",
+        "`crc32` ist in der Bibliothek als `static` definiert und damit unsichtbar"
       ],
       "korrekt": 0,
       "erklaerung": "C kennt kein Mangling, die Bibliothek stellt schlicht `crc32` bereit. C++ hat den Header aber als C++-Deklaration gelesen und sucht deshalb `_Z5crc32PKhm`. Die Meldung zeigt sogar Parametertypen, also einen C++-Namen. Das ist das typische Erkennungszeichen.",
       "begruendungen": [
-        "Richtig. Ein Linkerfehler mit vollständiger Signatur zu einer C-Funktion deutet fast immer darauf hin.",
-        "Hier steht `-lcrc` nach `main.o`, also richtig. Um die Reihenfolge geht es in Modul 1.3.",
+        "C kennt kein Mangling, die Bibliothek exportiert schlicht `crc32`. Ohne `extern \"C\"` sucht C++ `_Z5crc32PKhm`. Erkennbar ist das an der Parameterliste in der Meldung.",
+        "Bei statischen Bibliotheken ist es umgekehrt: Sie gehören **nach** die Object-Files, die sie brauchen. Das ist hier der Fall. Mehr dazu in Modul 1.3.",
         "Dann zeigte `nm` ein kleines `t`. Es zeigt aber `T`, also ist die Funktion global."
       ]
     },
@@ -169,23 +191,38 @@
         "\"C\"",
         "\"C++\""
       ],
-      "erklaerung": "`#ifdef __cplusplus` blendet die Zeile für C-Compiler aus. `extern \"C\"` wählt C-Linkage. `extern \"C++\"` gibt es auch, es ist aber der Normalfall und würde hier nichts ändern."
+      "erklaerung": "`#ifdef __cplusplus` blendet die Zeile für C-Compiler aus. `extern \"C\"` wählt C-Linkage. `extern \"C++\"` gibt es auch, es ist aber der Normalfall und würde hier nichts ändern.",
+      "hinweis": "Ein C-Compiler darf Zeile 2 nie sehen. Woran erkennt der Präprozessor, dass gerade C++ übersetzt wird?"
     },
     {
       "typ": "multiple-choice",
       "frage": "Was ist mit Funktionen in einem `extern \"C\"`-Block **nicht** mehr möglich?",
       "optionen": [
-        "Zwei Funktionen mit gleichem Namen und verschiedenen Parametern (Überladung)",
-        "Zeiger als Parameter",
-        "Der Aufruf aus C++-Code"
+        "Überladung: gleicher Name, verschiedene Parameter",
+        "Zeiger auf Strukturen als Parameter oder Rückgabewert",
+        "Der Aufruf dieser Funktionen aus normalem C++-Code"
       ],
       "korrekt": 0,
       "erklaerung": "Ohne Mangling hängt der Symbolname nur am Funktionsnamen. Zwei Überladungen hätten denselben Namen, und der Linker könnte sie nicht unterscheiden. Deshalb haben C-Schnittstellen Namen wie `sensor_lesen_int` und `sensor_lesen_float`.",
       "begruendungen": [
-        "Richtig. Überladung braucht Mangling.",
+        "Ohne Mangling besteht das Symbol nur aus dem Funktionsnamen. Zwei Überladungen ergäben dasselbe Symbol, deshalb weist der Compiler die zweite zurück (`conflicting declaration of C function`).",
         "Zeiger sind in C-Schnittstellen völlig normal.",
         "Gerade dafür ist `extern \"C\"` da: C-Funktionen aus C++ aufrufen und umgekehrt."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "extern-c-plugin-erklaeren",
+      "frage": "Ein Programm lädt Plug-ins zur Laufzeit und sucht darin per `dlsym(handle, \"plugin_start\")` eine Funktion. Dein in C++ geschriebenes Plug-in definiert `int plugin_start();`, aber `dlsym` findet nichts. Erkläre die Ursache und die Lösung.",
+      "kernpunkte": [
+        "C++ mangelt den Namen, im Symbol steckt mehr als `plugin_start`",
+        "`dlsym` sucht genau den Text `plugin_start`",
+        "`extern \"C\"` an der Funktion schaltet das Mangling ab",
+        "Danach darf `plugin_start` nicht überladen werden"
+      ],
+      "musterantwort": "Der C++-Compiler kodiert die Parametertypen in den Symbolnamen, aus `plugin_start()` wird etwa `_Z12plugin_startv`. `dlsym` sucht aber wörtlich `plugin_start` und findet deshalb nichts. Mit `extern \"C\" int plugin_start();` bekommt die Funktion C-Linkage und heisst im Symbol genau so. Dafür kann es keine zweite Überladung `plugin_start(int)` mehr geben.",
+      "erklaerung": "Prüfen lässt sich das mit `nm -D plugin.so | grep plugin_start`: Ohne `extern \"C\"` steht dort der gemangelte Name. Plug-in- und FFI-Schnittstellen (Python `ctypes`, Rust, C#) sind deshalb fast immer C-Schnittstellen.",
+      "hinweis": "Welchen Namen trägt die Funktion im Object-File, und welchen Text übergibt das Programm an `dlsym`?"
     }
   ],
   "praxis": "Du brauchst `extern \"C\"`, wenn du C-Bibliotheken wie zlib, SQLite oder die HAL eines Mikrocontroller-Herstellers einbindest, oder wenn du selbst eine Schnittstelle anbietest, die aus C, Python (ctypes) oder per `dlsym` geladen wird. Siehst du `undefined reference` mit vollständiger Parameterliste zu einer Funktion, die eigentlich aus C kommt, fehlt fast sicher `extern \"C\"`.",

@@ -9,6 +9,31 @@
     "`undefined reference` und `multiple definition` sicher unterscheiden"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Zwei Linker-Meldungen machen den Grossteil aller Build-Abbrüche nach dem Kompilieren aus: `undefined reference` und `multiple definition`. Beide folgen aus einer einzigen Regel, die man kennen muss, um Header richtig zu schreiben.",
+    "kern": "Der Linker sammelt die Symboltabellen aller Object-Files. Für jedes offene Symbol (`U`) sucht er **genau eine** Definition. Das heisst **Symbolauflösung** (symbol resolution).\n\n- Findet er **keine**, meldet er `undefined reference`.\n- Findet er **mehrere**, meldet er `multiple definition`.\n\nDahinter steht die **One Definition Rule** (ODR): Jede Funktion und jede Variable, die nicht `inline` ist, darf im ganzen Programm nur einmal definiert sein. Deklarieren darf man sie beliebig oft.\n\nKlassen, Templates und `inline`-Funktionen dürfen in mehreren Übersetzungseinheiten definiert sein, solange alle Definitionen gleich sind. Darum dürfen sie in Headern stehen. Ein Include Guard ändert daran nichts: Er wirkt nur innerhalb **einer** Übersetzungseinheit.",
+    "code": {
+      "sprache": "cpp",
+      "datei": "werkzeug.h",
+      "zeilen": [
+        "#pragma once",
+        "int quadrat(int x);                    // Deklaration: beliebig oft",
+        "inline int doppelt(int x) { return 2 * x; }  // inline: darf mehrfach",
+        "struct Punkt { int x, y; };           // Klasse: darf mehrfach"
+      ],
+      "anmerkungen": [
+        {
+          "zeile": 2,
+          "text": "Die Definition steht in genau einer `.cpp`-Datei."
+        },
+        {
+          "zeile": 3,
+          "text": "Jede einbindende Datei bekommt eine Definition, der Linker behält eine."
+        }
+      ]
+    },
+    "merksatz": "Der Linker verlangt für jedes Symbol genau eine Definition: keine heisst `undefined reference`, zwei heissen `multiple definition`."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
@@ -64,15 +89,15 @@
         ]
       },
       "optionen": [
-        "`berechne.o` fehlt im Link-Befehl, oder `berechne` ist dort mit anderer Signatur definiert",
-        "In `main.cpp` fehlt das `#include` für `berechne`",
-        "Syntaxfehler in `main.cpp`, Zeile 13",
-        "Der Linker findet die Funktion `main` nicht"
+        "`berechne` wurde nicht mitgelinkt oder hat dort eine andere Signatur",
+        "In `main.cpp` fehlt das `#include` mit der Deklaration von `berechne`",
+        "In `main.cpp` steht in Zeile 13 ein Fehler beim Aufruf von `berechne`",
+        "Der Linker findet die Funktion `main` in `main.o` nicht"
       ],
       "korrekt": 0,
       "erklaerung": "`main.o` ruft `berechne(int)` auf, und keine der übergebenen Dateien definiert es. Hier wurde nur `main.o` gelinkt. Häufig ist auch die Signatur leicht anders, z. B. `berechne(long)` oder ein anderer Namespace.",
       "begruendungen": [
-        "Richtig. Genau diese zwei Ursachen stecken fast immer dahinter.",
+        "`main.o` enthält einen offenen Verweis auf `berechne(int)`, und keine gelinkte Datei definiert genau diese Signatur. Meist fehlt `berechne.o` im Befehl, oder Parameter oder Namespace weichen ab.",
         "Ein fehlendes `#include` wäre ein Compilerfehler (`was not declared in this scope`), kein Linkerfehler.",
         "`.text+0x13` ist eine Position im Maschinencode, keine Zeilennummer.",
         "`main` ist vorhanden, sie steht ja als Ort des Aufrufs in der Meldung (`in function main`)."
@@ -94,7 +119,8 @@
         ]
       },
       "fehlerZeile": 4,
-      "erklaerung": "In Zeile 4 beginnt eine Funktions**definition** im Header. Jede `.cpp`-Datei, die den Header einbindet, bekommt dadurch eine eigene Definition. Zwei Übersetzungseinheiten ergeben zwei Definitionen, und das verletzt die ODR. `#pragma once` hilft hier nicht: Es wirkt nur innerhalb *einer* Übersetzungseinheit."
+      "erklaerung": "In Zeile 4 beginnt eine Funktions**definition** im Header. Jede `.cpp`-Datei, die den Header einbindet, bekommt dadurch eine eigene Definition. Zwei Übersetzungseinheiten ergeben zwei Definitionen, und das verletzt die ODR. `#pragma once` hilft hier nicht: Es wirkt nur innerhalb *einer* Übersetzungseinheit.",
+      "hinweis": "Wie viele Definitionen von `gruss` stehen im Programm, wenn zwei `.cpp`-Dateien diesen Header einbinden?"
     },
     {
       "typ": "lueckentext",
@@ -124,7 +150,8 @@
         "extern",
         "virtual"
       ],
-      "erklaerung": "`inline` bedeutet in modernem C++ vor allem: Diese Definition darf in mehreren Übersetzungseinheiten stehen. Der Linker führt sie zusammen. `static` würde den Linkerfehler zwar auch beseitigen, aber jede Übersetzungseinheit bekäme eine eigene, private Kopie. Das ist eine andere Bedeutung und bei Variablen oft ein Fehler. Die Alternative ist, nur die Deklaration im Header zu lassen und die Definition in eine `.cpp`-Datei zu verschieben."
+      "erklaerung": "`inline` bedeutet in modernem C++ vor allem: Diese Definition darf in mehreren Übersetzungseinheiten stehen. Der Linker führt sie zusammen. `static` würde den Linkerfehler zwar auch beseitigen, aber jede Übersetzungseinheit bekäme eine eigene, private Kopie. Das ist eine andere Bedeutung und bei Variablen oft ein Fehler. Die Alternative ist, nur die Deklaration im Header zu lassen und die Definition in eine `.cpp`-Datei zu verschieben.",
+      "hinweis": "Gesucht ist keine private Kopie pro Datei, sondern eine gemeinsame Funktion, deren Definition mehrfach vorkommen darf."
     },
     {
       "typ": "terminal-deuten",
@@ -138,14 +165,14 @@
         ]
       },
       "optionen": [
-        "`a.o` und `b.o` enthalten beide eine Definition von `gruss()`",
-        "`b.o` ruft `gruss()` auf, ohne es zu definieren",
-        "`gruss()` ist in keiner Datei definiert"
+        "`a.o` und `b.o` enthalten je eine Definition von `gruss()`",
+        "`b.o` ruft `gruss()` nur auf, ohne es selbst zu definieren",
+        "`gruss()` ist in keiner der beiden Dateien definiert"
       ],
       "korrekt": 0,
       "erklaerung": "Der Linker nennt beide Fundorte: die zweite Definition in `b.o` und die erste in `a.o` (*first defined here*). Kommen beide aus demselben Header, ist das ein starkes Indiz für eine Definition ohne `inline` im Header. Der Zusatz `[abi:cxx11]` markiert bei GCC Funktionen, die `std::string` zurückgeben, und spielt hier keine Rolle.",
       "begruendungen": [
-        "Richtig. Die Meldung nennt beide Fundorte.",
+        "Die Meldung nennt beide Fundorte: die Definition in `b.o` und die erste in `a.o` (*first defined here*). Zwei Definitionen verletzen die ODR.",
         "Ein reiner Aufruf ohne Definition wäre ein `U` in der Symboltabelle und kein Problem.",
         "Das wäre `undefined reference`, das Gegenteil."
       ]
@@ -172,6 +199,20 @@
         }
       ],
       "erklaerung": "Die Faustregel: Betrifft der Fehler eine einzelne Übersetzungseinheit, meldet ihn der Compiler mit Datei und Zeile. Betrifft er das Zusammenspiel mehrerer Object-Files, meldet ihn der Linker, oft mit `ld` oder `collect2` in der Ausgabe."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "variable-im-header-erklaeren",
+      "frage": "`config.h` enthält `int version = 3;` und hat einen Include Guard. Solange nur `main.cpp` den Header einbindet, klappt alles. Sobald auch `log.cpp` ihn einbindet, scheitert der Build mit `multiple definition of 'version'`. Erkläre, warum, und nenne eine Lösung.",
+      "kernpunkte": [
+        "`#include` kopiert die Definition in beide Übersetzungseinheiten",
+        "`version` hat externe Linkage, der Linker sieht zwei Definitionen (ODR verletzt)",
+        "Der Include Guard wirkt nur innerhalb einer Übersetzungseinheit",
+        "Lösung: `inline int version = 3;` oder `extern` im Header und Definition in einer `.cpp`"
+      ],
+      "musterantwort": "`#include` kopiert `int version = 3;` in `main.cpp` und in `log.cpp`. Jede Übersetzungseinheit enthält damit eine Definition mit externer Linkage, und der Linker findet zwei. Das verletzt die One Definition Rule. Der Include Guard hilft nicht, weil er nur doppeltes Einfügen in derselben Übersetzungseinheit verhindert. Lösung: `inline int version = 3;` (C++17) oder im Header nur `extern int version;` und die Definition in genau einer `.cpp`-Datei.",
+      "erklaerung": "Ist der Wert konstant, genügt `constexpr int version = 3;`: `constexpr`-Variablen auf Namespace-Ebene haben interne Linkage, jede Übersetzungseinheit hat ihre eigene Kopie, und das stört bei einer Konstante nicht.",
+      "hinweis": "Was steht in jeder der beiden Übersetzungseinheiten, nachdem der Präprozessor fertig ist? Und wofür ist ein Include Guard eigentlich da?"
     }
   ],
   "praxis": "Die Meldung `multiple definition of ...` deutet fast immer auf eine Funktions- oder Variablendefinition in einem Header ohne `inline` hin. Bei `undefined reference` prüfst du drei Dinge: Wird die Datei oder Bibliothek mitgelinkt? Stimmt die Signatur exakt? Stimmt der Namespace? In Code-Reviews sind nicht-`inline`-Definitionen in Headern ein häufiger Befund.",
