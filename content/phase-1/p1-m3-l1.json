@@ -9,6 +9,35 @@
     "Eine statische Bibliothek mit `ar` erstellen und linken"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Kaum ein Programm besteht nur aus eigenem Code. Ob fremder Code ins Programm kopiert oder beim Start nachgeladen wird, entscheidet über Grösse, Auslieferung und darüber, wie ein Sicherheitsupdate zu den Nutzern kommt.",
+    "kern": "Eine **statische Bibliothek** (static library, `.a`) ist ein Archiv von Object-Files. Der Linker kopiert daraus die benötigten Teile **ins** Programm. Danach braucht das Programm die `.a`-Datei nie wieder.\n\nEine **dynamische Bibliothek** (shared library, `.so`, unter Windows `.dll`) bleibt eine eigene Datei. Der Linker trägt ins Programm nur ein, **welche** Bibliothek es braucht. Beim Start lädt der **dynamische Loader** sie in den Prozess. Mehrere Programme können sich ihren Code im RAM teilen.\n\nDaraus folgen alle Vor- und Nachteile: Statisch ist in sich geschlossen, aber jedes Update heisst neu linken. Dynamisch lässt sich zentral aktualisieren, aber die passende Datei muss beim Start auffindbar sein.",
+    "tabelle": {
+      "kopf": [
+        "",
+        "statisch (`.a`)",
+        "dynamisch (`.so`)"
+      ],
+      "zeilen": [
+        [
+          "Code liegt",
+          "im Programm",
+          "in eigener Datei"
+        ],
+        [
+          "Zur Laufzeit nötig",
+          "nichts",
+          "die Bibliothek in passender Version"
+        ],
+        [
+          "Sicherheitsupdate",
+          "jedes Programm neu linken",
+          "Bibliothek austauschen, Programme neu starten"
+        ]
+      ]
+    },
+    "merksatz": "Statisch heisst kopiert, dynamisch heisst verwiesen: Was kopiert ist, ändert sich nur durch neues Linken."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
@@ -21,7 +50,7 @@
       "korrekt": 0,
       "erklaerung": "Beim statischen Linken kopiert der Linker den benötigten Code der Bibliothek **in** jedes Programm. Danach hat das Programm keine Verbindung mehr zur Bibliotheksdatei. Ein Fix erreicht nur Programme, die neu gelinkt werden.",
       "begruendungen": [
-        "Richtig. Der alte Code steckt fest in jedem Binary.",
+        "Beim statischen Linken wurde der fehlerhafte Code in jedes der zehn Programme kopiert. Nur neu gelinkte und neu ausgelieferte Programme enthalten den Fix.",
         "Die `.a`-Datei wird nach dem Linken nicht mehr gebraucht und auch nicht gelesen.",
         "Es gibt kein Laden zur Laufzeit. Das ist gerade der Unterschied zu dynamischen Bibliotheken."
       ]
@@ -102,9 +131,9 @@
       ],
       "erklaerung": "Statisch gelinkte Programme sind in sich geschlossen. Das ist praktisch für die Auslieferung, z. B. als einzelne Datei in einem Container oder auf einem Embedded-System. Dafür wächst jedes Binary, und Updates erfordern einen neuen Build.",
       "begruendungen": [
-        "Richtig. Der Code ist im Binary enthalten.",
+        "Der benötigte Bibliothekscode wurde beim Linken ins Binary kopiert, auf dem Zielsystem muss nichts installiert sein.",
         "Das ist ein Vorteil dynamischer Bibliotheken. Statisch hat jedes Programm seine eigene Kopie.",
-        "Richtig. Der alte Code ist im Binary eingebacken.",
+        "Der alte Code ist im Binary eingebacken. Eine neue `.a` wirkt erst, wenn das Programm neu gelinkt wird.",
         "Umgekehrt: Das statisch gelinkte Binary enthält den Bibliothekscode und ist grösser."
       ]
     },
@@ -137,7 +166,8 @@
         "-llibmathe",
         "-shared"
       ],
-      "erklaerung": "`ar rcs` fügt Dateien ins Archiv ein (`r`), legt es bei Bedarf an (`c`) und schreibt einen Symbolindex (`s`), damit der Linker schnell suchen kann. `-lmathe` sucht nach `libmathe.a` oder `libmathe.so`. Das Präfix `lib` und die Endung ergänzt der Linker selbst. `-L.` fügt das aktuelle Verzeichnis zum Suchpfad hinzu."
+      "erklaerung": "`ar rcs` fügt Dateien ins Archiv ein (`r`), legt es bei Bedarf an (`c`) und schreibt einen Symbolindex (`s`), damit der Linker schnell suchen kann. `-lmathe` sucht nach `libmathe.a` oder `libmathe.so`. Das Präfix `lib` und die Endung ergänzt der Linker selbst. `-L.` fügt das aktuelle Verzeichnis zum Suchpfad hinzu.",
+      "hinweis": "Für `-l` lässt du einen Teil des Dateinamens weg, den der Linker selbst ergänzt. Welche Teile von `libmathe.a` sind das?"
     },
     {
       "typ": "erklaerung",
@@ -177,17 +207,31 @@
         ]
       },
       "optionen": [
-        "Beim Programmstart: Der dynamische Loader findet die Bibliothek nicht",
-        "Beim Linken: `-lmathe` wurde nicht gefunden",
+        "Beim Start: Der Loader findet die Bibliothek nicht",
+        "Beim Linken: `-lmathe` wurde in keinem Suchpfad gefunden",
         "Zur Laufzeit beim ersten Aufruf einer Funktion aus `libmathe`"
       ],
       "korrekt": 0,
       "erklaerung": "Bevor `main` überhaupt startet, lädt der dynamische Loader (`ld-linux.so`) alle benötigten Bibliotheken. Er sucht dabei nicht im Verzeichnis, das du beim Linken mit `-L` angegeben hast. Wie man das löst, zeigt die übernächste Lektion.",
       "begruendungen": [
-        "Richtig. `error while loading shared libraries` kommt vom Loader.",
+        "`error while loading shared libraries` meldet der dynamische Loader, bevor `main` beginnt. Er sucht nicht in dem Verzeichnis, das beim Linken mit `-L` angegeben war.",
         "Der Build war ja erfolgreich, der Linker hat die Bibliothek also gefunden.",
         "Standardmässig werden alle Bibliotheken beim Start geladen, nicht erst beim ersten Aufruf."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "statisch-oder-dynamisch-erklaeren",
+      "frage": "Zwei Projekte: (1) ein Messgerät mit Embedded Linux ohne Paketmanager, das eine einzige Datei ausgeliefert bekommt; (2) ein Server-Dienst, dessen OpenSSL der Paketmanager der Distribution aktualisiert. Welche Linkart wählst du jeweils für die Bibliotheken, und warum?",
+      "kernpunkte": [
+        "Gerät: statisch, weil der Code im Programm steckt und auf dem Ziel nichts fehlen kann",
+        "Preis statisch: jedes Sicherheitsupdate heisst neu linken und neu ausliefern",
+        "Server: dynamisch, ein Update der `.so` wirkt für alle Programme nach einem Neustart",
+        "Preis dynamisch: Die passende Bibliothek muss beim Start vorhanden sein"
+      ],
+      "musterantwort": "Für das Gerät statisch: Der Bibliothekscode steckt im Programm, auf dem Ziel muss nichts installiert sein, und es gibt keine Versionskonflikte. Dafür heisst jedes Sicherheitsupdate neu linken und neu ausliefern. Für den Server dynamisch: Aktualisiert der Paketmanager OpenSSL, nutzen alle Programme nach einem Neustart die neue Version, ohne neu gebaut zu werden. Dafür muss die passende Bibliothek beim Start vorhanden sein.",
+      "erklaerung": "Die Entscheidung hängt weniger an der Technik als am Weg, auf dem Updates ausgeliefert werden. Wer statisch linkt, muss Sicherheitslücken in Abhängigkeiten selbst verfolgen.",
+      "hinweis": "Wo steckt der Bibliothekscode jeweils, und wer sorgt dafür, dass ein Sicherheitsfix beim Nutzer ankommt?"
     }
   ],
   "praxis": "In der Praxis entscheidet oft das Deployment: Embedded-Systeme und einzelne CLI-Tools linken gern statisch, Desktop- und Serversysteme nutzen Shared Libraries aus dem Paketmanager. Fragen im Code-Review: Wird eine Bibliothek mit Sicherheitsrelevanz (z. B. OpenSSL) statisch gelinkt? Dann braucht es einen Prozess, der bei Updates neu baut. Und erlaubt die Lizenz (z. B. LGPL) das statische Linken überhaupt?",

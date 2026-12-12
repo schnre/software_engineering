@@ -9,6 +9,23 @@
     "Zyklische Abhängigkeiten zwischen Bibliotheken erkennen"
   ],
   "dauerMinuten": 5,
+  "theorie": {
+    "warum": "Kaum ein Linkerfehler kostet so viel Zeit wie dieser: `nm` zeigt, dass die Bibliothek das Symbol enthält, und trotzdem meldet der Linker `undefined reference`. Die Ursache ist fast immer die Reihenfolge im Link-Befehl.",
+    "kern": "Der GNU-Linker liest seine Eingaben **einmal von links nach rechts** und führt eine Liste offener Symbole:\n\n- Bei einem Object-File übernimmt er es ganz und ergänzt dessen offene Symbole (`U`) in der Liste.\n- Bei einem Archiv (`.a`) nimmt er **nur** die Object-Files heraus, die ein gerade offenes Symbol liefern. Danach schaut er das Archiv nicht mehr an.\n\nWas erst später offen wird, findet er in einem früher gelesenen Archiv nicht mehr. Daraus folgt die Regel: **Nutzer stehen links von ihren Lieferanten.** Zuerst die eigenen Object-Files, dann die Bibliotheken von den speziellen zu den grundlegenden. Brauchen sich zwei Archive gegenseitig, reicht ein einziger Durchgang nicht.",
+    "code": {
+      "sprache": "bash",
+      "zeilen": [
+        "g++ main.o sensor.o -lnetz -lbasis -o app"
+      ],
+      "anmerkungen": [
+        {
+          "zeile": 1,
+          "text": "`main.o` und `sensor.o` brauchen `libnetz`, `libnetz` braucht `libbasis`. Jeder steht links von dem, was er braucht."
+        }
+      ]
+    },
+    "merksatz": "Wer etwas braucht, steht links von dem, der es liefert."
+  },
   "schritte": [
     {
       "typ": "terminal-deuten",
@@ -22,14 +39,14 @@
         ]
       },
       "optionen": [
-        "Die Bibliothek steht vor `main.o` – zu dem Zeitpunkt wurde `skalar` noch nicht gebraucht",
-        "`-L.` muss nach `-lmathe` stehen",
+        "`-lmathe` steht vor `main.o`, `skalar` war da noch nicht offen",
+        "`-L.` muss rechts von `-lmathe` stehen, sonst gilt der Pfad nicht",
         "Die Bibliothek ist beschädigt und muss neu erstellt werden"
       ],
       "korrekt": 0,
       "erklaerung": "Der GNU-Linker liest die Eingaben von links nach rechts. Als er `libmathe.a` liest, gibt es noch kein offenes Symbol `skalar`. Also nimmt er nichts aus dem Archiv. Danach kommt `main.o` und braucht `skalar`, aber die Bibliothek ist schon vorbei.",
       "begruendungen": [
-        "Richtig. Bei statischen Bibliotheken zählt die Reihenfolge.",
+        "Als der Linker `libmathe.a` las, war `skalar` noch kein offenes Symbol, also nahm er nichts heraus. `main.o` kam erst danach, und das Archiv wird nicht nochmals gelesen.",
         "`-L` ist eine Pfadangabe und gilt für alle `-l`, egal wo sie steht.",
         "`nm` zeigt das Symbol, die Bibliothek ist in Ordnung."
       ]
@@ -88,20 +105,21 @@
         "-lmathe",
         "-lmain"
       ],
-      "erklaerung": "Erst die Bibliothek, die `main.o` direkt braucht, dann deren Abhängigkeit. Stünde `-lmathe` vorne, wären die von `libgrafik` benötigten Mathe-Symbole beim Lesen von `libmathe` noch nicht offen."
+      "erklaerung": "Erst die Bibliothek, die `main.o` direkt braucht, dann deren Abhängigkeit. Stünde `-lmathe` vorne, wären die von `libgrafik` benötigten Mathe-Symbole beim Lesen von `libmathe` noch nicht offen.",
+      "hinweis": "Folge den Abhängigkeiten von `main.o` aus: Was braucht `main.o` direkt, und was braucht diese Bibliothek wiederum?"
     },
     {
       "typ": "multiple-choice",
       "frage": "`liba` braucht etwas aus `libb`, und `libb` braucht etwas aus `liba`. Wie bekommt man das gelinkt?",
       "optionen": [
-        "Mit `-Wl,--start-group -la -lb -Wl,--end-group` oder indem man eine Bibliothek doppelt angibt",
+        "Mit `--start-group`/`--end-group` oder eine Bibliothek doppelt angeben",
         "Gar nicht, das ist mit statischen Bibliotheken unmöglich",
         "Die Reihenfolge ist bei gegenseitiger Abhängigkeit egal"
       ],
       "korrekt": 0,
       "erklaerung": "Innerhalb einer Gruppe durchsucht der Linker die Archive so lange wiederholt, bis keine neuen Symbole mehr aufgelöst werden. Das funktioniert, ist aber ein Symptom: Zwei Bibliotheken, die sich gegenseitig brauchen, sind eigentlich eine. Besser ist es, den Zyklus aufzulösen. Wie das geht, zeigt Phase 9.",
       "begruendungen": [
-        "Richtig. Technisch lösbar, architektonisch aber ein Warnsignal.",
+        "Innerhalb einer Gruppe (`-Wl,--start-group -la -lb -Wl,--end-group`) liest der Linker die Archive wiederholt, bis nichts Neues mehr aufgelöst wird. Technisch lösbar, architektonisch ein Warnsignal.",
         "Es geht, mit Gruppen oder Wiederholung.",
         "Mit einem einzigen Durchgang bleibt immer eine Richtung offen."
       ]
@@ -115,17 +133,31 @@
       "typ": "multiple-choice",
       "frage": "In CMake schreibst du `target_link_libraries(app PRIVATE grafik)` und `target_link_libraries(grafik PUBLIC mathe)`. Warum musst du dich dann nicht um die Reihenfolge kümmern?",
       "optionen": [
-        "CMake kennt den Abhängigkeitsgraphen und erzeugt die Link-Zeile in passender Reihenfolge",
+        "CMake kennt die Abhängigkeiten und sortiert die Link-Zeile passend",
         "CMake verwendet einen anderen Linker, bei dem die Reihenfolge egal ist",
-        "CMake linkt grundsätzlich alles dynamisch"
+        "CMake linkt grundsätzlich alles dynamisch, dort zählt die Reihenfolge nicht"
       ],
       "korrekt": 0,
       "erklaerung": "Weil du Abhängigkeiten pro Target angibst, kann CMake die Link-Zeile topologisch sortieren: `app` vor `grafik` vor `mathe`. Das ist ein Grund, warum Target-basiertes CMake so viel robuster ist als von Hand gepflegte Link-Befehle.",
       "begruendungen": [
-        "Richtig. Die Abhängigkeiten stehen bei den Targets, CMake leitet die Reihenfolge ab.",
+        "Die Abhängigkeiten stehen bei den Targets. CMake leitet daraus die Reihenfolge `app`, `grafik`, `mathe` ab und schreibt die Link-Zeile entsprechend.",
         "CMake ruft denselben Linker auf wie du von Hand.",
         "Ob statisch oder dynamisch, entscheidet `add_library` bzw. `BUILD_SHARED_LIBS`, nicht die Link-Reihenfolge."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "neue-abhaengigkeit-reihenfolge-erklaeren",
+      "frage": "Der Befehl `g++ main.o -llog -lbasis -o app` lief jahrelang. Nach einem Refactoring ruft `libbasis` neu eine Funktion aus `liblog` auf, und der Link scheitert mit `undefined reference` aus `libbasis.a`. Erkläre die Ursache und korrigiere den Befehl.",
+      "kernpunkte": [
+        "Der Linker liest die Archive einmal von links nach rechts",
+        "Beim Lesen von `liblog` war das Symbol aus `libbasis` noch nicht offen",
+        "`liblog` wird danach nicht mehr durchsucht",
+        "Korrektur: `g++ main.o -lbasis -llog -o app`"
+      ],
+      "musterantwort": "Der Linker geht einmal von links nach rechts durch. Als er `liblog.a` las, waren nur die Symbole offen, die `main.o` braucht. Was `libbasis` von `liblog` braucht, wird erst beim Lesen von `libbasis.a` offen, und `liblog.a` schaut er dann nicht mehr an. Weil `libbasis` jetzt `liblog` nutzt, muss `liblog` rechts davon stehen: `g++ main.o -lbasis -llog -o app`.",
+      "erklaerung": "Solche Fehler entstehen, wenn Link-Befehle von Hand gepflegt werden. Mit `target_link_libraries(basis PUBLIC log)` in CMake steht die Abhängigkeit beim Target, und die Reihenfolge stimmt automatisch.",
+      "hinweis": "Welche Symbole sind offen, wenn der Linker bei `liblog.a` ankommt? Und liest er ein Archiv ein zweites Mal?"
     }
   ],
   "praxis": "Ein `undefined reference`, obwohl die Bibliothek das Symbol nachweislich enthält, ist der klassische Reihenfolge-Fehler. Prüfe dann, ob die Bibliothek rechts von den Dateien steht, die sie brauchen. Mit `-Wl,--trace-symbol=skalar` zeigt der Linker, wo er ein Symbol sieht. In CMake-Projekten tritt der Fehler meist auf, wenn jemand eine Abhängigkeit nicht beim richtigen Target eingetragen hat.",

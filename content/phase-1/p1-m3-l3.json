@@ -9,6 +9,11 @@
     "`rpath` mit `$ORIGIN` und das soname-Schema einsetzen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "„Bei mir läuft es“ ist bei Shared Libraries ein Klassiker: Das Programm baut fehlerfrei, startet aber auf einem anderen Rechner oder im Container nicht. Der Grund ist, dass Bauen und Starten getrennte Suchpfade haben.",
+    "kern": "Beim Linken trägt der Linker ins Programm nur ein, **welche** Bibliotheken es braucht (`NEEDED libmathe.so.1`), nicht wo sie lagen. `-L` gilt nur für den Linker.\n\nBeim Start sucht der **dynamische Loader** (`ld-linux.so`) jede Bibliothek, vereinfacht in dieser Reihenfolge: im **RUNPATH**, den man beim Linken mit `-Wl,-rpath,...` ins Programm schreibt, in `LD_LIBRARY_PATH`, im Cache `/etc/ld.so.cache` und in Standardverzeichnissen wie `/usr/lib`. Im RUNPATH steht `$ORIGIN` für das Verzeichnis des Programms selbst.\n\nGesucht wird nach dem **soname**, z. B. `libmathe.so.1`. Er enthält nur die Hauptversion und ändert sich, wenn die Bibliothek **ABI-inkompatibel** wird. Kompatible Updates ersetzen die Datei hinter dem soname, inkompatible bekommen einen neuen.",
+    "merksatz": "`-L` hilft dem Linker beim Bauen, RUNPATH und soname helfen dem Loader beim Start."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
@@ -21,7 +26,7 @@
       "korrekt": 0,
       "erklaerung": "Linker und Loader sind verschiedene Programme zu verschiedenen Zeitpunkten. Der Linker trägt ins Programm nur ein, **welche** Bibliothek es braucht (`NEEDED libmathe.so`), nicht wo sie lag.",
       "begruendungen": [
-        "Richtig. Build-Zeit und Laufzeit haben getrennte Suchpfade.",
+        "Linker und Loader sind verschiedene Programme. `-L` gilt nur beim Bauen; ins Programm wird nur der Name der Bibliothek eingetragen, nicht der Pfad.",
         "Bei Shared Libraries wird nichts kopiert. Genau deshalb muss die Datei beim Start auffindbar sein.",
         "Der Loader sucht nicht relativ zum aktuellen Verzeichnis, es sei denn, man konfiguriert das ausdrücklich."
       ]
@@ -53,7 +58,7 @@
       "korrekt": 0,
       "erklaerung": "`ldd` zeigt für jede benötigte Bibliothek, wo der Loader sie findet. `not found` ist der Übeltäter. `linux-vdso.so.1` ist keine Datei, sondern eine kleine Bibliothek, die der Kernel selbst einblendet. Deshalb steht dort kein Pfad.",
       "begruendungen": [
-        "Richtig: `=> not found`.",
+        "`=> not found` heisst: Der Loader hat `libmathe.so` in keinem seiner Suchpfade gefunden. Alle anderen Zeilen nennen einen Fundort.",
         "Wurde unter `/lib/x86_64-linux-gnu` gefunden.",
         "Wird vom Kernel bereitgestellt und braucht keinen Pfad.",
         "Wurde gefunden."
@@ -80,7 +85,8 @@
         "./lib",
         "/lib"
       ],
-      "erklaerung": "`$ORIGIN` ersetzt der Loader durch das Verzeichnis, in dem das Programm liegt. So bleibt die Installation verschiebbar. `./lib` wäre relativ zum **aktuellen Arbeitsverzeichnis** beim Start und funktioniert nur zufällig. `/lib` ist ein Systemverzeichnis. Die einfachen Anführungszeichen verhindern, dass die Shell `$ORIGIN` als Variable auflöst."
+      "erklaerung": "`$ORIGIN` ersetzt der Loader durch das Verzeichnis, in dem das Programm liegt. So bleibt die Installation verschiebbar. `./lib` wäre relativ zum **aktuellen Arbeitsverzeichnis** beim Start und funktioniert nur zufällig. `/lib` ist ein Systemverzeichnis. Die einfachen Anführungszeichen verhindern, dass die Shell `$ORIGIN` als Variable auflöst.",
+      "hinweis": "Worauf bezieht sich ein relativer Pfad beim Start eines Programms, und wie könnte der Loader stattdessen vom Ort des Programms ausgehen?"
     },
     {
       "typ": "erklaerung",
@@ -132,17 +138,31 @@
       "typ": "multiple-choice",
       "frage": "Viele Bibliotheken werden mit `-fvisibility=hidden` gebaut und exportieren nur ausgewählte Funktionen mit einem Makro wie `MATHE_API`. Was ist der Hauptgrund?",
       "optionen": [
-        "Nur die bewusst exportierten Symbole gehören zur ABI. Interna bleiben änderbar, und das Laden geht schneller",
+        "Nur bewusst exportierte Symbole gehören zur ABI, Interna bleiben änderbar",
         "Der Code wird dadurch vor Reverse Engineering geschützt",
         "Ohne diese Option kompiliert C++-Code für Shared Libraries nicht"
       ],
       "korrekt": 0,
       "erklaerung": "Standardmässig exportiert GCC unter Linux **jedes** Symbol einer Shared Library. Dann hängen Nutzer womöglich von internen Funktionen ab, und jede interne Änderung kann die ABI brechen. Unter Windows ist es umgekehrt: Dort exportiert eine DLL nur, was mit `__declspec(dllexport)` markiert ist.",
       "begruendungen": [
-        "Richtig. Eine kleine, bewusst gewählte Schnittstelle ist leichter stabil zu halten.",
+        "Was nicht exportiert ist, kann niemand von aussen verwenden. Interna lassen sich ändern, ohne die ABI zu brechen, und der Loader hat weniger Symbole aufzulösen.",
         "Versteckte Symbole lassen sich weiterhin disassemblieren. Ein Schutz ist das nicht.",
         "Ohne die Option funktioniert alles. Es wird nur mehr exportiert als nötig."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "soname-hauptversion-erklaeren",
+      "frage": "`app` wurde gegen `libmathe.so.1` gebaut. Auf dem Zielsystem ersetzt jemand die Bibliothek durch `libmathe.so.2` und löscht Version 1. Jetzt startet `app` nicht mehr. Warum nimmt der Loader nicht einfach die neue Version, und ist das sinnvoll?",
+      "kernpunkte": [
+        "Im Programm steht der soname `libmathe.so.1` als benötigte Bibliothek",
+        "Eine neue Hauptversion im soname heisst: ABI-inkompatibel",
+        "Mit falscher ABI drohen Abstürze oder falsche Ergebnisse zur Laufzeit",
+        "Lösung: Version 1 parallel installieren oder `app` gegen Version 2 neu bauen"
+      ],
+      "musterantwort": "Beim Linken wurde der soname `libmathe.so.1` als `NEEDED` ins Programm geschrieben, und genau diesen Namen sucht der Loader. Die Hauptversion steigt nur, wenn die Bibliothek ABI-inkompatibel wird, etwa weil sich Signaturen oder Klassenlayouts geändert haben. Würde der Loader Version 2 laden, könnte `app` abstürzen oder falsch rechnen. Der harte Fehler beim Start ist deshalb gewollt. Lösung: Version 1 parallel installieren oder `app` gegen Version 2 neu bauen.",
+      "erklaerung": "Deshalb können `libmathe.so.1` und `libmathe.so.2` nebeneinander installiert sein. Mit `readelf -d app | grep NEEDED` siehst du, welchen soname ein Programm erwartet.",
+      "hinweis": "Was hat der Linker genau ins Programm geschrieben, und was bedeutet es, wenn sich die Zahl im soname ändert?"
     }
   ],
   "praxis": "Typische Situation: Auf deinem Rechner läuft das Programm, beim Kollegen oder im Docker-Container kommt `cannot open shared object file`. Dann zeigt `ldd`, was fehlt. `readelf -d app | grep -E 'RUNPATH|NEEDED'` zeigt, was eingetragen ist. `LD_LIBRARY_PATH` ist für Tests in Ordnung. Für ausgelieferte Software installiert man Bibliotheken in Systempfade (plus `ldconfig`) oder setzt `RUNPATH` mit `$ORIGIN`.",
