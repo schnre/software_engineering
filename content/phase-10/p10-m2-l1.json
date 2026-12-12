@@ -9,6 +9,14 @@
     "Schichten im Build verbindlich machen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Embedded-Produkte leben oft zehn Jahre oder länger, die Hardware darunter wechselt öfter. Wer Registerzugriffe und Fachlogik mischt, muss bei jedem neuen Chip die ganze Software anfassen und kann die Logik nie ohne Hardware testen.",
+    "kern": "Eine **Schichtenarchitektur** ordnet Module übereinander, typischerweise Anwendung, Dienste, Hardware Abstraction Layer (HAL), Treiber und Hardware. Die eine Regel: **Abhängigkeiten zeigen nur nach unten.** Eine höhere Schicht benutzt die tieferen, eine tiefere weiss nichts von den höheren.\n\nDaraus folgt der Nutzen: Ein neuer Chip betrifft nur die Treiber, ein neues Produkt meist nur die Anwendung. Alles oberhalb der HAL enthält keine Registernamen, Chip-Header oder Pin-Nummern und lässt sich auf dem PC bauen und testen.\n\nMuss eine tiefere Schicht etwas nach oben melden, etwa ein empfangenes Byte, tut sie das über einen Callback oder eine Schnittstelle, die sie selbst definiert (Dependency Inversion).\n\nSchichten, die nur als Ordner existieren, halten nicht lange. Verbindlich werden sie erst im Build: als CMake-Targets, die nur erlaubte Abhängigkeiten linken.",
+    "merksatz": "Abhängigkeiten zeigen nach unten. Meldungen nach oben laufen über Schnittstellen, die die untere Schicht selbst definiert.",
+    "spickzettel": [
+      "architekturmuster"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
@@ -21,7 +29,7 @@
       "korrekt": 0,
       "erklaerung": "In einer Schichtenarchitektur hängen höhere Schichten von tieferen ab, nie umgekehrt. Ein Treiber, der die Anwendung kennt, lässt sich in einem anderen Produkt nicht wiederverwenden und nicht allein testen. Muss er nach oben melden, tut er das über einen Callback oder eine Schnittstelle, die er selbst definiert.",
       "begruendungen": [
-        "Richtig.",
+        "Treiber liegen ganz unten. Kennen sie die Anwendung, zeigt die Abhängigkeit nach oben, und der Treiber ist ohne diese Anwendung weder wiederverwendbar noch testbar.",
         "Das ist die erlaubte Richtung.",
         "Ebenfalls die erlaubte Richtung."
       ]
@@ -82,7 +90,8 @@
         ]
       },
       "fehlerZeile": 4,
-      "erklaerung": "Die Anwendung schreibt direkt in ein Hardware-Register (hier das GPIO-Set-Register eines STM32). Damit ist sie an genau diesen Chip und diesen Pin gebunden und auf dem PC nicht testbar. Richtig wäre `heizung_.ein();` über eine HAL-Schnittstelle, deren Treiber das Register kennt."
+      "erklaerung": "Die Anwendung schreibt direkt in ein Hardware-Register (hier das GPIO-Set-Register eines STM32). Damit ist sie an genau diesen Chip und diesen Pin gebunden und auf dem PC nicht testbar. Richtig wäre `heizung_.ein();` über eine HAL-Schnittstelle, deren Treiber das Register kennt.",
+      "hinweis": "Welche Zeile würde sich ändern, wenn die Heizung an einem anderen Pin oder Chip hängt?"
     },
     {
       "typ": "erklaerung",
@@ -93,17 +102,31 @@
       "typ": "multiple-choice",
       "frage": "Die Schichten existieren nur als Ordner. Im Build darf jedes Modul jedes andere einbinden. Was passiert über die Jahre?",
       "optionen": [
-        "Verstösse schleichen sich ein, weil der Build sie erlaubt. Besser sind CMake-Targets mit erlaubten Abhängigkeiten und eine Prüfung in der CI",
-        "Nichts, ein gutes Team hält sich an die Ordner",
-        "Der Compiler meldet Verstösse automatisch"
+        "Verstösse schleichen sich ein, weil der Build sie nicht verhindert",
+        "Nichts, ein erfahrenes Team hält sich auch ohne Regeln an die Ordner",
+        "Der Compiler erkennt Schichtverstösse anhand der Ordnernamen"
       ],
       "korrekt": 0,
       "erklaerung": "Unter Zeitdruck ist der direkte Include immer der schnellste Weg. Was der Build nicht verhindert, passiert irgendwann. Wenn `drivers` gar nicht gegen `app` linkt und `app` die Treiber nur über `hal` sieht, ist der Verstoss ein Compilerfehler statt einer Review-Diskussion.",
       "begruendungen": [
-        "Richtig.",
-        "Gute Absicht allein hält unter Termindruck selten.",
-        "Ohne Build-Regeln kennt der Compiler keine Schichten."
+        "Unter Zeitdruck ist der direkte Include der schnellste Weg. Erst CMake-Targets mit erlaubten Abhängigkeiten und eine Prüfung in der CI machen aus der Absicht eine Regel.",
+        "Gute Absicht allein hält unter Termindruck selten, und neue Teammitglieder kennen die ungeschriebenen Regeln nicht.",
+        "Ohne Build-Regeln kennt der Compiler keine Schichten, Ordnernamen bedeuten ihm nichts."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "regler-zweites-produkt-erklaeren",
+      "frage": "Die Regelung eurer Heizungssteuerung soll künftig auch in einem zweiten Produkt mit einem anderen Mikrocontroller laufen. Heute schreibt der `Heizungsregler` direkt in GPIO-Register. Was änderst du, und warum lohnt es sich?",
+      "kernpunkte": [
+        "Der Regler gehört zur Anwendung und darf keine Register oder Pins kennen",
+        "Eine HAL-Schnittstelle wie `IHeizung` mit `ein()` und `aus()` einführen",
+        "Pro Chip ein Treiber, der die Schnittstelle mit Registerzugriffen umsetzt",
+        "Der Regler läuft dann unverändert auf beiden Produkten und ist auf dem PC testbar"
+      ],
+      "musterantwort": "Der Regler gehört zur Anwendung und darf keine Register oder Pins kennen. Ich führe eine HAL-Schnittstelle ein, etwa `IHeizung` mit `ein()` und `aus()`, und der Regler bekommt sie injiziert. Für jeden Mikrocontroller gibt es einen Treiber, der diese Schnittstelle mit den passenden Registerzugriffen umsetzt. Dann läuft derselbe Regler auf beiden Produkten und lässt sich mit einem Fake auf dem PC testen.",
+      "erklaerung": "Der Umbau ist klein, wenn man ihn früh macht: eine Schnittstelle, ein Treiber, eine Zeile in der Composition Root. Spät, mit Registerzugriffen an vielen Stellen, wird daraus ein Projekt.",
+      "hinweis": "Welcher Teil des Codes wäre in beiden Produkten gleich, und welcher hängt am Chip?"
     }
   ],
   "praxis": "Schichten sind in Embedded-Projekten der wichtigste Hebel für Wiederverwendung und Testbarkeit: Wer die Anwendung über einer sauberen HAL hat, kann sie auf dem PC testen, auf einem neuen Chip weiterverwenden und mit simulierter Hardware vorführen. Im Review achtest du auf Registernamen, Chip-Header und Pin-Nummern oberhalb der HAL. Das sind klare Befunde.",
