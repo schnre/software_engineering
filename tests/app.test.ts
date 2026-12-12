@@ -105,9 +105,10 @@ describe('App', () => {
         expect($('.feedback')!.classList.contains(falsch ? 'feedback-falsch' : 'feedback-richtig')).toBe(true);
         // Selbsteinschätzung nur nach einer richtigen Antwort im ersten Versuch, „Sicher gewusst“ ist vorausgewählt.
         const sicherheit = $('.feedback .sicherheit');
-        expect(sicherheit !== null).toBe(!falsch && n < lektion.schritte.length);
+        // Bei „Erklären“ ist die Kernpunkt-Checkliste schon die Selbstbewertung: keine S/G-Frage (ADR 0012).
+        expect(sicherheit !== null).toBe(!falsch && n < lektion.schritte.length && s.typ !== 'erklaeren');
         if (sicherheit) expect($('.sicherheit-knopf[aria-pressed="true"]')!.textContent).toContain('Sicher gewusst');
-        if (i === zweiteUebung && n < lektion.schritte.length) {
+        if (i === zweiteUebung && n < lektion.schritte.length && sicherheit) {
           document.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', bubbles: true }));
           expect($('.sicherheit-knopf[aria-pressed="true"]')!.textContent).toContain('Eher geraten');
         }
@@ -218,14 +219,13 @@ describe('App', () => {
       abschluss: (a) => { antworten = a; },
     }));
 
-    // 1. richtig beantwortet (alle Kernpunkte abgehakt); S/G im Textfeld ändern nichts
+    // 1. richtig beantwortet (alle Kernpunkte abgehakt): keine S/G-Frage, zählt als „sicher“ (ADR 0012).
     beantworten(refs[0].schritt, true);
     hauptKnopf().click();
     expect($('.feedback')!.classList.contains('feedback-richtig')).toBe(true);
-    const feld = $<HTMLTextAreaElement>('.erklaeren-feld')!;
-    feld.focus();
-    feld.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', bubbles: true }));
-    expect($('.sicherheit-knopf[aria-pressed="true"]')!.textContent).toContain('Sicher gewusst');
+    expect($('.feedback .sicherheit')).toBeNull();
+    // Auch die Taste G ändert nichts mehr.
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', bubbles: true }));
     hauptKnopf().click();
 
     // 2. „Ich weiss es nicht“ → falsch, keine Selbsteinschätzung
