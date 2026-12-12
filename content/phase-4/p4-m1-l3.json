@@ -9,20 +9,28 @@
     "Erkennen, wann Code wegen fester Abhängigkeiten nicht testbar ist"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Code, der direkt auf Sensoren, Datenbanken oder das Netz zugreift, lässt sich nur mit dem echten System testen: langsam, selten, und Fehlerfälle wie ein defekter Sensor lassen sich kaum herstellen.",
+    "kern": "Testbar wird solcher Code durch eine **Naht** (seam): Die Abhängigkeit liegt hinter einem **Interface** und wird von aussen übergeben, statt im Code fest erzeugt zu werden. Im Test übergibt man dann ein **Test Double**, das genau die Werte liefert, die der Test braucht.\n\nTest Doubles reichen von einfachen Platzhaltern mit festen Antworten bis zu Objekten, die ihre eigenen Aufrufe prüfen. Der wichtige Unterschied: Manche Tests prüfen **Zustand** (Was kommt heraus?), andere prüfen **Interaktion** (Was wurde wie oft aufgerufen?).\n\n**GoogleMock** erzeugt solche Objekte mit `MOCK_METHOD`. Mit `EXPECT_CALL` legt man fest, welche Aufrufe erwartet werden und was sie liefern. Nicht erfüllte Erwartungen meldet der Mock, wenn er am Ende des Tests zerstört wird.\n\nJe mehr Interaktionen ein Test festschreibt, desto enger hängt er an der Umsetzung statt am Verhalten.",
+    "merksatz": "Testbar ist, was seine Abhängigkeiten übergeben bekommt. Interaktionen prüft man nur, wenn sie fachlich zählen.",
+    "spickzettel": [
+      "architekturmuster"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Ein `Heizungsregler` liest die Temperatur direkt von einem Sensor über I²C. Wie testest du seine Logik ohne Hardware?",
       "optionen": [
         "Den Sensor hinter ein Interface legen und im Test eine Ersatzimplementierung übergeben",
-        "Gar nicht, Regler-Logik testet man nur auf dem echten Gerät",
-        "Im Test die I²C-Register direkt beschreiben"
+        "Gar nicht: Regelungslogik lässt sich nur auf dem echten Gerät im Labor sinnvoll prüfen",
+        "Im Test die I²C-Register des Sensors direkt mit Testwerten beschreiben"
       ],
       "korrekt": 0,
       "erklaerung": "Der Regler soll nur wissen: Ich bekomme eine Temperatur. Woher sie kommt, ist ein Detail. Mit einem Interface kann der Test eine Ersatzimplementierung einsetzen, ein **Test Double**, die genau die Werte liefert, die der Test braucht: 18 °C, 25 °C, Sensorfehler.",
       "begruendungen": [
-        "Richtig. Das ist der Kern testbarer Architektur.",
-        "Dann wären Tests langsam, selten und Fehlerfälle kaum herzustellen.",
+        "Der Regler hängt dann nur vom Interface ab. Der Test übergibt ein Test Double, das 18 °C, 25 °C oder einen Sensorfehler liefert.",
+        "Dann wären Tests langsam und selten, und Fehlerfälle liessen sich kaum herstellen.",
         "Das testet die Hardware-Anbindung, nicht die Regel-Logik, und funktioniert nur auf dem Gerät."
       ]
     },
@@ -134,7 +142,8 @@
         "Times",
         "ON_CALL"
       ],
-      "erklaerung": "`WillOnce` legt die Antwort für einen Aufruf fest, `WillRepeatedly` für alle weiteren. `ON_CALL` setzt nur ein Standardverhalten, ohne eine Erwartung an die Anzahl der Aufrufe zu stellen. Das ist nützlich, wenn der Test die Aufrufe gar nicht prüfen will."
+      "erklaerung": "`WillOnce` legt die Antwort für einen Aufruf fest, `WillRepeatedly` für alle weiteren. `ON_CALL` setzt nur ein Standardverhalten, ohne eine Erwartung an die Anzahl der Aufrufe zu stellen. Das ist nützlich, wenn der Test die Aufrufe gar nicht prüfen will.",
+      "hinweis": "Ein Makro erzeugt die Mock-Methode, ein anderes Wort legt die Antwort für genau einen Aufruf fest."
     },
     {
       "typ": "terminal-deuten",
@@ -151,31 +160,31 @@
       },
       "optionen": [
         "Der Regler hat `heizung.ein()` nie aufgerufen, obwohl der Test das erwartet",
-        "`MockHeizung` ist falsch definiert",
-        "`ein()` wurde zu oft aufgerufen"
+        "`MockHeizung` ist falsch definiert, `ein()` fehlt in der Mock-Klasse",
+        "`ein()` wurde mehr als einmal aufgerufen, erwartet war genau ein Aufruf"
       ],
       "korrekt": 0,
       "erklaerung": "Bei 18 °C und Sollwert 21 °C hätte der Regler heizen müssen. Entweder ist die Regel-Logik falsch, z. B. ein vertauschter Vergleich, oder `schritt()` liest den Sensor gar nicht. Die Meldung erscheint, wenn der Mock zerstört wird, also am Ende des Tests.",
       "begruendungen": [
-        "Richtig: *never called*.",
+        "*Expected: to be called once* und *Actual: never called* heissen: Die Erwartung aus `EXPECT_CALL` blieb bis zum Testende unerfüllt.",
         "Dann käme ein Compilerfehler, kein Fehlschlag zur Laufzeit.",
-        "Dann stünde dort z. B. *called twice*."
+        "Dann stünde dort etwa *called twice*, nicht *never called*."
       ]
     },
     {
       "typ": "multiple-choice",
       "frage": "Was ist das Hauptrisiko, wenn Tests sehr viele Interaktionen mit Mocks festschreiben?",
       "optionen": [
-        "Die Tests prüfen die Umsetzung statt des Verhaltens und brechen bei jedem Refactoring, obwohl das Ergebnis stimmt",
-        "Mocks machen Tests langsam",
-        "Mocks funktionieren nur mit virtuellen Funktionen"
+        "Die Tests prüfen die Umsetzung statt des Verhaltens und brechen bei jedem Refactoring",
+        "Mocks machen Tests langsam, weil jeder Aufruf aufgezeichnet und ausgewertet wird",
+        "Die Mocks verdecken echte Fehler, weil sie immer die erwarteten Werte liefern"
       ],
       "korrekt": 0,
       "erklaerung": "Wenn ein Test festlegt, dass `lies()` genau dreimal und in einer bestimmten Reihenfolge aufgerufen wird, scheitert er nach einer harmlosen Optimierung. Faustregel: Mocks für Interaktionen, die fachlich zählen (wird geheizt, wird ein Alarm gesendet?). Für alles andere Stubs und Fakes mit Prüfung des Ergebnisses.",
       "begruendungen": [
-        "Richtig. Solche Tests nennt man fragil.",
-        "Mocks sind in der Regel schnell.",
-        "Das ist eine Eigenschaft, kein Risiko. Mit Templates gibt es auch Mocks ohne `virtual`."
+        "Legt ein Test fest, wie oft und in welcher Reihenfolge Methoden laufen, scheitert er nach harmlosen Umbauten, obwohl das Ergebnis stimmt. Solche Tests nennt man fragil.",
+        "Mocks sind in der Regel schnell, das Aufzeichnen kostet kaum etwas.",
+        "Das gilt für jeden Stub mit festen Antworten. Das Hauptrisiko vieler festgeschriebener Interaktionen ist ein anderes."
       ]
     },
     {
@@ -198,7 +207,22 @@
         ]
       },
       "fehlerZeile": 5,
-      "erklaerung": "Der Regler erzeugt seinen Sensor selbst und fest verdrahtet. Kein Test kann ihn ersetzen. Die Lösung: Abhängigkeiten von aussen übergeben (`Regler(ITemperaturSensor&, IHeizung&, double)`). Das heisst **Dependency Injection** und ist Thema in Phase 9. Auch `Heizung heizung_` in Zeile 10 ist fest verdrahtet, die Ursache für den Sensor liegt aber in Zeile 5."
+      "erklaerung": "Der Regler erzeugt seinen Sensor selbst und fest verdrahtet. Kein Test kann ihn ersetzen. Die Lösung: Abhängigkeiten von aussen übergeben (`Regler(ITemperaturSensor&, IHeizung&, double)`). Das heisst **Dependency Injection** und ist Thema in Phase 9. Auch `Heizung heizung_` in Zeile 10 ist fest verdrahtet, die Ursache für den Sensor liegt aber in Zeile 5.",
+      "hinweis": "Wo entsteht der Sensor, und kann ein Test ihn von aussen ersetzen?"
+    },
+    {
+      "typ": "erklaeren",
+      "id": "fragiler-mock-test",
+      "frage": "Ein Test für `Regler` verlangt `EXPECT_CALL(sensor, lies()).Times(3)`. Nach einer Optimierung liest `schritt()` den Sensor nur noch einmal, das Regelverhalten ist gleich geblieben. Der Test wird rot. Was ist am Test falsch, und wie sollte er aussehen?",
+      "kernpunkte": [
+        "Der Test schreibt ein Umsetzungsdetail fest, nicht das Verhalten",
+        "Wie oft `lies()` aufgerufen wird, zählt fachlich nicht",
+        "Für den Sensor genügt ein Stub, etwa mit `ON_CALL` oder `WillRepeatedly`",
+        "Prüfen, was fachlich zählt: ob die Heizung eingeschaltet wird"
+      ],
+      "musterantwort": "Der Test legt fest, wie der Regler arbeitet, nicht was er tut. Wie oft er den Sensor liest, ist ein Umsetzungsdetail, deshalb bricht der Test bei einer harmlosen Optimierung. Den Sensor sollte man nur als Stub verwenden, etwa mit `ON_CALL(...).WillByDefault(Return(18.0))`. Prüfen sollte der Test, was fachlich zählt: dass bei 18 °C und Sollwert 21 °C die Heizung eingeschaltet wird.",
+      "erklaerung": "GoogleMock unterscheidet dafür ausdrücklich: `ON_CALL` legt nur ein Verhalten fest, `EXPECT_CALL` zusätzlich eine Erwartung. Ein `NiceMock` unterdrückt Warnungen zu Aufrufen, für die keine Erwartung besteht.",
+      "hinweis": "Welche der geprüften Interaktionen bemerkt ein Benutzer des Reglers wirklich?"
     }
   ],
   "praxis": "Wenn ein Stück Code „nicht testbar“ ist, liegt das fast immer an fest verdrahteten Abhängigkeiten: `new` oder lokale Objekte konkreter Klassen, Singletons, direkte Hardware- oder Dateizugriffe, `std::chrono::system_clock::now()` mitten in der Logik. Im Review fragst du deshalb: Wie würde ein Test diese Klasse mit einem Sensorfehler füttern? Gibt es keine Antwort, ist das ein Design-Befund.",
