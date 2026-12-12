@@ -9,6 +9,14 @@
     "Mit `std::visit` und dem Overload-Muster alle Fälle behandeln"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Fehlende Werte, Fehler und Alternativen wurden früher mit Sonderwerten wie `-1` oder `nullptr`, mit einem `gueltig`-Flag oder mit einer `union` und einer Typkennung ausgedrückt. Ob jemand das Prüfen vergessen hatte, merkte der Compiler nicht.",
+    "kern": "Drei Vokabeltypen (vocabulary types) machen solche Fälle im Typ sichtbar, alle ohne Heap:\n\n- **`std::optional<T>`**: ein `T` oder nichts. Der Typ sagt, dass der Wert fehlen kann.\n- **`std::expected<T, E>`** (C++23): ein Wert oder ein Fehler mit Ursache.\n- **`std::variant<A, B, C>`**: genau einer aus einer festen Liste von Typen, eine typsichere `union`. Er merkt sich den aktiven Typ in einem Index und ist so gross wie der grösste Typ plus dieser Index.\n\nAm sichersten greift man mit `std::visit` auf ein `variant` zu: Es ruft die Funktion auf, die zum aktiven Typ passt, und übersetzt nur, wenn **jeder** Typ behandelt ist. `std::get<T>` wirft dagegen `std::bad_variant_access`, wenn gerade ein anderer Typ aktiv ist. Die Typliste ist geschlossen: Ein neuer Typ heisst, die Liste und alle Besucher anzupassen.",
+    "merksatz": "`optional` für fehlende Werte, `variant` für eine geschlossene Menge von Typen, und `std::visit`, damit kein Fall vergessen wird.",
+    "spickzettel": [
+      "architekturmuster"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
@@ -21,9 +29,9 @@
       "korrekt": 0,
       "erklaerung": "`std::optional<T>` enthält entweder einen `T` oder nichts, im Objekt selbst und ohne Heap. Der Typ sagt, dass der Wert fehlen kann. Ein Zeiger lässt offen, wem das Objekt gehört und wie lange es lebt. Ab C++23 lassen sich Optionals mit `and_then`, `transform` und `or_else` verketten.",
       "begruendungen": [
-        "Richtig.",
-        "Dann kann man das Prüfen leicht vergessen, und der Typ muss einen sinnlosen Standardzustand haben.",
-        "Zeiger werfen Fragen nach Besitz und Lebensdauer auf."
+        "Der Typ sagt selbst, dass der Wert fehlen kann, und enthält ihn ohne Heap und ohne Fragen nach Besitz.",
+        "Dann kann man das Prüfen leicht vergessen, und der Typ braucht einen sinnlosen Standardzustand.",
+        "Zeiger werfen Fragen nach Besitz und Lebensdauer auf, und `nullptr` sagt nicht, warum nichts gefunden wurde."
       ]
     },
     {
@@ -51,17 +59,18 @@
         ]
       },
       "optionen": [
-        "`std::visit` ruft das Lambda auf, das zum aktiven Typ passt. Das `Overload`-Template fasst mehrere Lambdas zu einem Objekt mit mehreren `operator()` zusammen",
-        "Alle drei Lambdas werden nacheinander aufgerufen",
-        "Das Programm prüft zur Laufzeit mit `dynamic_cast`, welcher Typ vorliegt"
+        "`std::visit` ruft das Lambda zum aktiven Typ auf; `Overload` bündelt alle Lambdas in einem Objekt",
+        "Alle drei Lambdas laufen nacheinander, jedes prüft selbst, ob sein Typ gerade aktiv ist",
+        "`std::visit` ermittelt den aktiven Typ zur Laufzeit per `dynamic_cast` auf die Alternativen"
       ],
       "korrekt": 0,
       "erklaerung": "Das **Overload-Muster** erbt von allen Lambdas und holt ihre Aufrufoperatoren in eine gemeinsame Überladungsmenge. Fehlt ein Fall, übersetzt der Code nicht. Fügt jemand später `Notaus` zum Variant hinzu, zeigt der Compiler jede Stelle, die ihn noch nicht behandelt. Das ist der grosse Vorteil gegenüber `switch` über eine Typkennung.",
       "begruendungen": [
-        "Richtig.",
-        "Nur das passende Lambda läuft.",
+        "`Overload` erbt von allen Lambdas und holt ihre Aufrufoperatoren in eine Überladungsmenge. `std::visit` wählt anhand des gespeicherten Index den passenden.",
+        "Es läuft nur das Lambda, dessen Parametertyp zum aktiven Typ passt.",
         "Es gibt keine Vererbungshierarchie und kein RTTI, nur einen gespeicherten Index."
-      ]
+      ],
+      "hinweis": "Was erbt `Overload` von den Lambdas, und wie viele davon laufen pro Aufruf?"
     },
     {
       "typ": "fehler-finden",
@@ -78,7 +87,8 @@
         ]
       },
       "fehlerZeile": 5,
-      "erklaerung": "Enthält `m` einen `Fehler`, wirft `std::get<float>` eine Exception, oder bei `-fno-exceptions` bricht das Programm ab. Mit `std::visit` und einem Fall für jeden Typ wäre das nicht vergessen worden. Wenn man einen Typ nur vermutet, ist `std::get_if<float>(&m)` sicherer: Es liefert einen Zeiger oder `nullptr`."
+      "erklaerung": "Enthält `m` einen `Fehler`, wirft `std::get<float>` eine Exception, oder bei `-fno-exceptions` bricht das Programm ab. Mit `std::visit` und einem Fall für jeden Typ wäre das nicht vergessen worden. Wenn man einen Typ nur vermutet, ist `std::get_if<float>(&m)` sicherer: Es liefert einen Zeiger oder `nullptr`.",
+      "hinweis": "Welche Alternative des Variants behandelt die Funktion gar nicht?"
     },
     {
       "typ": "zuordnen",
@@ -95,17 +105,31 @@
       "typ": "multiple-choice",
       "frage": "Wann ist ein Interface mit virtuellen Funktionen besser als ein `std::variant`?",
       "optionen": [
-        "Wenn neue Typen hinzukommen sollen, ohne den bestehenden Code zu ändern, etwa Plugins oder Treiber von Dritten",
-        "Wenn alle Typen bekannt sind und neue Operationen oft hinzukommen",
-        "Nie, `variant` ist immer besser"
+        "Wenn neue Typen dazukommen sollen, ohne bestehenden Code zu ändern, etwa Treiber von Dritten",
+        "Wenn alle Typen von Anfang an bekannt sind und immer wieder neue Operationen auf ihnen dazukommen",
+        "Wenn die Typen klein sind und ohne Heap als Werte in einem Container liegen sollen"
       ],
       "korrekt": 0,
       "erklaerung": "Das ist das klassische **Expression Problem**: Vererbung macht neue Typen einfach und neue Operationen schwer, `variant` umgekehrt. Bei Befehlen eines Protokolls ist die Menge geschlossen, `variant` passt. Bei austauschbaren Treibern ist sie offen, ein Interface passt. Modul 10.5 vertieft den Vergleich.",
       "begruendungen": [
-        "Richtig.",
-        "Das ist gerade der Fall, für den `variant` mit `visit` gut geeignet ist.",
-        "Beide haben ihren Platz."
+        "Ein Interface ist offen: Dritte leiten neue Klassen ab, ohne dass bestehender Code angepasst werden muss.",
+        "Das ist gerade der Fall, für den `variant` mit `visit` gut passt: Eine neue Operation ist nur ein neuer Besucher.",
+        "Genau dafür ist `variant` gemacht. Polymorphe Objekte liegen meist hinter Zeigern, oft auf dem Heap."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "visit-statt-if-kette",
+      "frage": "Die Befehle `Start`, `Stopp` und `SetzeDrehzahl` sind ein `std::variant`. Bisher wird mit `if (std::holds_alternative<Start>(b)) … else if …` verzweigt. Jetzt kommt `Notaus` dazu. Warum ist `std::visit` mit einem Fall pro Typ hier sicherer als die `if`-Kette?",
+      "kernpunkte": [
+        "`std::visit` übersetzt nur, wenn jeder Typ behandelt ist",
+        "Der Compiler meldet jede Stelle, an der `Notaus` noch fehlt",
+        "Die `if`-Kette übersetzt weiter und übergeht `Notaus` still",
+        "Bei der `if`-Kette zeigt sich der Fehler erst zur Laufzeit"
+      ],
+      "musterantwort": "Mit `std::visit` und einem Lambda pro Typ übersetzt der Code nur, wenn für jeden Typ ein passender Fall existiert. Kommt `Notaus` dazu, meldet der Compiler jede Stelle, die ihn noch nicht behandelt. Die `if`-Kette übersetzt dagegen weiter und lässt `Notaus` einfach durchfallen. Das fällt erst zur Laufzeit auf, ausgerechnet bei einem Notaus.",
+      "erklaerung": "Der Schutz gilt nur ohne Auffangfall: Ein generisches Lambda `[](const auto&) { … }` im `Overload` passt auf jeden Typ und schaltet die Prüfung ab, ähnlich wie `default` in einem `switch`.",
+      "hinweis": "Was passiert jeweils beim Übersetzen, wenn ein neuer Typ zur Liste kommt?"
     }
   ],
   "praxis": "`optional`, `variant` und `expected` machen Code ehrlicher: Der Typ sagt, was passieren kann. Im Embedded-Bereich passen sie besonders gut, weil sie ohne Heap auskommen. Für Zustandsautomaten mit `variant` gibt es ein bewährtes Muster: Jeder Zustand ist eine Struktur mit seinen Daten, Übergänge sind Funktionen `(Zustand, Ereignis) -> Zustand`, ausgewertet mit `visit`.",
