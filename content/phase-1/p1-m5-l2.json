@@ -9,6 +9,11 @@
     "Eine CMake-Toolchain-Datei lesen und anpassen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Ein Mikrocontroller oder ein kleines ARM-Gerät ist zu langsam oder zu knapp ausgestattet, um grosse C++-Projekte selbst zu übersetzen. Man baut deshalb auf dem PC oder CI-Server Code für eine andere CPU.",
+    "kern": "Beim **Cross-Kompilieren** sind zwei Systeme beteiligt (GNU-Begriffe): der **Build**-Rechner, auf dem kompiliert wird, und der **Host**, auf dem das Programm läuft. Maschinencode ist CPU-spezifisch, deshalb braucht es einen **Cross-Compiler**: Er läuft auf dem Build-Rechner und erzeugt Code für den Host, z. B. `aarch64-linux-gnu-g++`.\n\nDer Cross-Compiler darf nicht die Header und Bibliotheken des Build-Rechners verwenden, sondern die des Zielsystems. Sie liegen in einer **Sysroot**, einem Verzeichnis, das das Dateisystem des Ziels nachbildet (`--sysroot=...`).\n\nIn CMake beschreibt eine **Toolchain-Datei** Compiler, Zielsystem und Sysroot. Sie legt auch fest, dass `find_library` und `find_package` nur in der Sysroot suchen. Sonst landen Bibliotheken der falschen Architektur im Link.",
+    "merksatz": "Beim Cross-Build muss alles zum Ziel passen: Compiler, Header und jede einzelne Bibliothek."
+  },
   "schritte": [
     {
       "typ": "terminal-deuten",
@@ -20,14 +25,14 @@
         ]
       },
       "optionen": [
-        "Das Programm enthält x86-64-Maschinencode, den die ARM-CPU nicht ausführen kann",
+        "Die Datei enthält x86-64-Code, die ARM-CPU kann ihn nicht ausführen",
         "Die Datei hat beim Kopieren ihre Ausführungsrechte verloren",
-        "Auf dem Pi fehlt die passende `libstdc++.so`"
+        "Auf dem Pi fehlt die passende `libstdc++.so` für das Programm"
       ],
       "korrekt": 0,
       "erklaerung": "`Exec format error` meldet der Kernel, wenn das Format oder die Architektur nicht passen. Maschinencode ist CPU-spezifisch. Du brauchst einen Compiler, der auf dem PC läuft, aber ARM-Code erzeugt: einen **Cross-Compiler**.",
       "begruendungen": [
-        "Richtig. `file app` würde `x86-64` anzeigen.",
+        "`Exec format error` meldet der Kernel, wenn Format oder Architektur nicht passen. `g++` hat für deinen PC gebaut, `file app` würde `x86-64` anzeigen.",
         "Fehlende Rechte ergeben `Permission denied`.",
         "Eine fehlende Bibliothek meldet der Loader mit `error while loading shared libraries`. So weit kommt es hier gar nicht."
       ]
@@ -58,7 +63,8 @@
         "x86_64-linux-gnu",
         "arm-none-eabi"
       ],
-      "erklaerung": "Der Pi mit 64-Bit-OS ist `aarch64` mit Linux und glibc. `arm-none-eabi` erzeugt Code für Mikrocontroller ohne Betriebssystem. Damit liesse sich kein Linux-Programm bauen. `--sysroot` sorgt dafür, dass `#include` und `-l` im Zielsystem suchen."
+      "erklaerung": "Der Pi mit 64-Bit-OS ist `aarch64` mit Linux und glibc. `arm-none-eabi` erzeugt Code für Mikrocontroller ohne Betriebssystem. Damit liesse sich kein Linux-Programm bauen. `--sysroot` sorgt dafür, dass `#include` und `-l` im Zielsystem suchen.",
+      "hinweis": "Das Triple beschreibt CPU, Betriebssystem und C-Bibliothek des Ziels. Welche CPU hat ein Pi mit 64-Bit-OS, und läuft dort ein Betriebssystem?"
     },
     {
       "typ": "erklaerung",
@@ -98,14 +104,14 @@
       "typ": "multiple-choice",
       "frage": "Warum steht in der Toolchain-Datei `CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY`?",
       "optionen": [
-        "Damit `find_library` und `find_package` keine x86-Bibliotheken des Build-Rechners finden",
-        "Damit CMake schneller sucht",
+        "Damit CMake keine x86-Bibliotheken des Build-Rechners findet",
+        "Damit CMake schneller sucht, weil es nur ein Verzeichnis durchsucht",
         "Damit nur statische Bibliotheken verwendet werden"
       ],
       "korrekt": 0,
       "erklaerung": "Findet CMake versehentlich `/usr/lib/x86_64-linux-gnu/libssl.so` deines PCs, scheitert der Link mit kryptischen Meldungen wie `file in wrong format` oder `incompatible target`. `ONLY` beschränkt die Suche auf die Sysroot.",
       "begruendungen": [
-        "Richtig. Gemischte Architekturen sind der häufigste Cross-Build-Fehler.",
+        "`ONLY` beschränkt `find_library` und `find_package` auf die Sysroot. Sonst findet CMake Bibliotheken des PCs, und der Link scheitert mit `file in wrong format`.",
         "Es geht um richtige Ergebnisse, nicht um Geschwindigkeit.",
         "Die Einstellung betrifft den Suchort, nicht die Art der Bibliothek."
       ]
@@ -137,17 +143,31 @@
       "typ": "multiple-choice",
       "frage": "Wie führst du in der CI Unit-Tests für cross-kompilierten ARM-Code aus?",
       "optionen": [
-        "In einem Emulator wie QEMU oder auf echter Ziel-Hardware, oft zusätzlich zu einem nativen Test-Build für den Build-Rechner",
-        "Gar nicht: Cross-kompilierter Code ist nicht testbar",
+        "In QEMU oder auf Ziel-Hardware, dazu ein nativer Test-Build",
+        "Gar nicht, cross-kompilierter Code lässt sich nicht automatisch testen",
         "Direkt auf dem x86-CI-Server, die Tests brauchen keine passende CPU"
       ],
       "korrekt": 0,
       "erklaerung": "Bewährt hat sich eine Kombination: Die plattformunabhängige Logik wird zusätzlich nativ gebaut und schnell getestet. Der Cross-Build läuft in QEMU (`qemu-aarch64 -L /opt/pi-sysroot ./tests`) oder auf einem Hardware-Testplatz. Dafür muss der Code gut von der Hardware getrennt sein. Darum geht es in Phase 10 (Hardware Abstraction Layer).",
       "begruendungen": [
-        "Richtig. So bekommt man schnelle und realistische Tests.",
+        "Ein Emulator wie QEMU oder ein Hardware-Testplatz führt den ARM-Code wirklich aus. Ein zusätzlicher nativer Build testet die plattformunabhängige Logik schnell auf dem CI-Server.",
         "Mit Emulator oder Hardware ist er sehr wohl testbar.",
         "Das scheitert mit `Exec format error`, wie am Anfang dieser Lektion."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "skipping-incompatible-erklaeren",
+      "frage": "Ein Cross-Build für ARM bricht ab mit `skipping incompatible /usr/lib/x86_64-linux-gnu/libssl.so when searching for -lssl` und danach `cannot find -lssl`. Erkläre, was passiert ist, und wie du es behebst.",
+      "kernpunkte": [
+        "Der Linker hat in Verzeichnissen des Build-Rechners gesucht",
+        "Er fand eine x86-64-Bibliothek, die nicht zur ARM-Architektur passt, und übersprang sie",
+        "Eine ARM-Version von `libssl` fehlt in der Sysroot oder wird dort nicht gesucht",
+        "Behebung: `libssl` für ARM in die Sysroot, und nur dort suchen lassen"
+      ],
+      "musterantwort": "Der Linker hat `-lssl` in `/usr/lib/x86_64-linux-gnu` gesucht, also bei den Bibliotheken des Build-Rechners. Die gefundene Datei enthält x86-64-Code, passt nicht zum ARM-Ziel und wird übersprungen. Eine passende ARM-Version findet er nirgends, daher `cannot find -lssl`. Abhilfe: `libssl` für ARM in die Sysroot installieren und mit `--sysroot` bzw. `CMAKE_SYSROOT` und `CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY` nur dort suchen.",
+      "erklaerung": "Ein Pfad wie `/usr/lib/x86_64-linux-gnu` in einem ARM-Build ist immer ein Warnsignal. `file` oder `readelf -h` zeigen bei jeder Bibliothek, für welche Architektur sie gebaut ist.",
+      "hinweis": "Für welche Architektur ist die Datei im genannten Pfad gebaut, und wo hätte der Linker eigentlich suchen sollen?"
     }
   ],
   "praxis": "Cross-Builds begegnen dir überall dort, wo Code nicht auf einem PC läuft: Embedded-Linux, Mikrocontroller, Fahrzeuge, Industrie-PCs mit ARM. Typische Fehler im Alltag: `file in wrong format` oder `skipping incompatible ... when searching for -lfoo`. Beides heisst: Eine Bibliothek der falschen Architektur wurde gefunden. Prüfe dann mit `file`, welche Architektur die Bibliothek hat, und kontrolliere Sysroot und Suchpfade.",

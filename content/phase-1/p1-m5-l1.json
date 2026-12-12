@@ -9,6 +9,11 @@
     "Erklären, warum Bibliotheken mit unterschiedlicher Standardbibliothek nicht zusammenpassen"
   ],
   "dauerMinuten": 5,
+  "theorie": {
+    "warum": "„Bei mir baut es“ heisst oft: Auf meinem Rechner ist eine andere Toolchain installiert. Wer weiss, aus welchen Teilen eine Toolchain besteht und welche davon zusammenpassen müssen, findet solche Unterschiede schnell.",
+    "kern": "Eine **Toolchain** ist alles, was aus Quelltext ein lauffähiges Programm für ein bestimmtes Zielsystem macht:\n\n- **Compiler**: GCC, Clang oder MSVC\n- **Binutils**: Assembler, Linker, `ar`, `nm`, `objdump`, `strip`\n- **C-Bibliothek**: glibc, musl oder newlib\n- **C++-Standardbibliothek**: libstdc++ (GCC) oder libc++ (LLVM)\n- **Sysroot**: Header und Bibliotheken des Zielsystems\n\nDas Zielsystem beschreibt ein **Target-Triple** wie `aarch64-linux-gnu`: CPU, Betriebssystem, C-Bibliothek bzw. ABI.\n\nDer C++-Standard legt fest, wie sich `std::string` **verhält**, nicht wie es im Speicher aussieht oder wie seine Symbole heissen. Das ist die **ABI** (Application Binary Interface). libstdc++ und libc++ haben verschiedene ABIs. Gehen Standardtypen über eine Schnittstelle, müssen beide Seiten dieselbe Standardbibliothek verwenden.",
+    "merksatz": "Gleicher Standard heisst gleiches Verhalten, nicht gleiche ABI."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
@@ -26,9 +31,9 @@
       ],
       "erklaerung": "Eine **Toolchain** ist alles, was nötig ist, um aus Quelltext ein lauffähiges Programm für ein bestimmtes Zielsystem zu machen. Die IDE ist bequem, aber austauschbar. Sie ruft die Toolchain nur auf.",
       "begruendungen": [
-        "Richtig. Unter Linux kommen Assembler und Linker aus den GNU Binutils.",
-        "Richtig. Ohne sie gäbe es weder `printf` noch `std::vector`.",
-        "Richtig. Beim Cross-Kompilieren ist das die Sysroot, mehr dazu in der nächsten Lektion.",
+        "Compiler, Assembler und Linker machen aus Quelltext ein Programm. Unter Linux kommen Assembler und Linker aus den GNU Binutils.",
+        "Ohne C- und C++-Standardbibliothek gäbe es weder `printf` noch `std::vector`, und der Linker fände viele Symbole nicht.",
+        "Gebaut wird gegen die Header und Bibliotheken des Zielsystems. Beim Cross-Kompilieren ist das die Sysroot, mehr dazu in der nächsten Lektion.",
         "Die IDE gehört nicht dazu. Dasselbe Projekt baut auch auf der Kommandozeile."
       ]
     },
@@ -82,7 +87,7 @@
       "korrekt": 0,
       "erklaerung": "Die Zeile `Target:` verrät das Zielsystem. Hier läuft vermutlich ein natives GCC auf einem Raspberry Pi oder einem ARM-Server. Mit `g++ -dumpmachine` bekommst du nur das Triple.",
       "begruendungen": [
-        "Richtig: `aarch64-linux-gnu`.",
+        "Die Zeile `Target:` nennt das Triple `aarch64-linux-gnu`: 64-Bit-ARM als CPU, Linux als Betriebssystem, glibc als C-Bibliothek.",
         "„Debian“ ist die Distribution, aus der der Compiler stammt. Das Ziel ist ARM.",
         "Dann stünde dort `arm-none-eabi`."
       ]
@@ -96,14 +101,14 @@
       "typ": "multiple-choice",
       "frage": "Du bekommst eine vorkompilierte Bibliothek, gebaut mit `clang++ -stdlib=libc++`. Ihre Funktionen nehmen `std::string`. Dein Projekt nutzt GCC mit libstdc++. Was passiert?",
       "optionen": [
-        "Linkerfehler wie `undefined reference to ...std::__1::basic_string...`, weil die Typen in beiden Bibliotheken verschieden heissen",
-        "Es funktioniert, weil `std::string` standardisiert ist",
-        "Compilerfehler im Header der Bibliothek"
+        "Linkerfehler: libc++ nennt seine Typen `std::__1::...`, libstdc++ nicht",
+        "Es funktioniert, weil `std::string` im Standard festgelegt ist",
+        "Compilerfehler im Header der Bibliothek, sobald GCC ihn liest"
       ],
       "korrekt": 0,
       "erklaerung": "Der C++-Standard legt fest, wie sich `std::string` verhält, nicht wie es im Speicher aussieht. Deshalb müssen alle Teile eines Programms dieselbe Standardbibliothek in einer kompatiblen Version verwenden. Wer Bibliotheken über Toolchain-Grenzen hinweg ausliefern will, nutzt an der Schnittstelle nur C-Typen.",
       "begruendungen": [
-        "Richtig. Der Namespace `std::__1` macht den Unterschied sogar im Symbolnamen sichtbar.",
+        "libc++ legt seine Typen in den Namespace `std::__1`. Die Bibliothek erwartet `std::__1::basic_string`, dein Code liefert den `std::string` von libstdc++: andere Symbolnamen, anderes Layout.",
         "Standardisiert ist das Verhalten, nicht die ABI.",
         "Der Header kompiliert mit beiden Standardbibliotheken, das Problem zeigt sich erst beim Linken."
       ]
@@ -135,7 +140,22 @@
         "glibc",
         "newlib"
       ],
-      "erklaerung": "newlib findest du vor allem in Toolchains für Mikrocontroller wie `arm-none-eabi`. Dort gibt es keine glibc, weil kein Linux läuft."
+      "erklaerung": "newlib findest du vor allem in Toolchains für Mikrocontroller wie `arm-none-eabi`. Dort gibt es keine glibc, weil kein Linux läuft.",
+      "hinweis": "Zwei der Namen verweisen auf GNU, einer ist der kürzeste und gehört zu LLVM. Welcher ist C++, welcher C?"
+    },
+    {
+      "typ": "erklaeren",
+      "id": "c-schnittstelle-binaer-erklaeren",
+      "frage": "Dein Team liefert eine Bibliothek nur als vorkompilierte `.so` an Kunden aus, die verschiedene Compiler und Standardbibliotheken verwenden. Eine Kollegin schlägt vor, an der Schnittstelle `const char*` und eine Länge statt `std::string` zu verwenden. Erkläre, warum.",
+      "kernpunkte": [
+        "Der Standard legt das Verhalten von `std::string` fest, nicht Speicherlayout oder Symbolnamen",
+        "libstdc++ und libc++ haben verschiedene ABIs",
+        "`std::string` an der Schnittstelle zwingt Kunden auf dieselbe Standardbibliothek",
+        "Zeiger und Länge haben auf einer Plattform eine feste, gemeinsame ABI"
+      ],
+      "musterantwort": "Der C++-Standard legt nur fest, wie sich `std::string` verhält, nicht sein Speicherlayout oder seine Symbolnamen. libstdc++ und libc++ setzen ihn verschieden um, libc++ sogar im Namespace `std::__1`. Mit `std::string` an der Schnittstelle müssten alle Kunden dieselbe Standardbibliothek wie wir verwenden, sonst gibt es Linkerfehler oder Abstürze. `const char*` und eine Länge sind einfache Typen, deren ABI auf einer Plattform für alle Compiler gleich ist.",
+      "erklaerung": "Intern darf die Bibliothek beliebig C++ verwenden. Nur was über die Grenze geht, muss eine stabile ABI haben. Viele Bibliotheken bieten deshalb eine schmale C-Schnittstelle und darüber einen kleinen Header-only-Wrapper in C++.",
+      "hinweis": "Was garantiert der C++-Standard für `std::string`, und was nicht? Und welche Standardbibliothek verwenden die Kunden?"
     }
   ],
   "praxis": "Wenn ein Projekt auf deinem Rechner baut und in der CI nicht (oder umgekehrt), vergleiche zuerst die Toolchains: `g++ --version`, `g++ -dumpmachine`, Standardbibliothek, Version der Binutils. Viele Teams legen die Toolchain deshalb in einem Docker-Image fest. Beim Einbinden vorkompilierter Bibliotheken fragst du immer: Mit welchem Compiler, welcher Standardbibliothek und welchen Flags wurde sie gebaut?",
