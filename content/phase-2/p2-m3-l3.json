@@ -9,6 +9,11 @@
     "Klassen nach der Rule of Zero entwerfen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Der Compiler schreibt Kopieren, Verschieben und Zerstören für jede Klasse selbst. Für Klassen mit einem rohen Zeiger oder Handle ist das falsch, und wer die Funktionen selbst schreibt, macht leicht neue Fehler. Die Rule of Zero zeigt, wie man beides vermeidet.",
+    "kern": "Fünf **spezielle Memberfunktionen** erzeugt der Compiler bei Bedarf selbst: Destruktor, Kopierkonstruktor, Kopierzuweisung, Move-Konstruktor und Move-Zuweisung. Die erzeugten Versionen arbeiten **memberweise**: Jedes Member wird kopiert, verschoben oder zerstört.\n\nFür Member wie `std::vector` oder `std::string` ist das genau richtig. Für einen rohen Zeiger, der Speicher besitzt, ist es falsch: Kopiert wird nur die Adresse.\n\n- **Rule of Zero**: Jede Ressource steckt in einem Member, der sich selbst verwaltet. Dann braucht die Klasse keine eigene Spezialfunktion.\n- **Rule of Five**: Verwaltet eine Klasse eine Ressource selbst, braucht sie in der Regel alle fünf, sorgfältig zusammen geschrieben oder mit `= delete` verboten.\n\nFalle: Deklariert man **irgendeinen** Destruktor, erzeugt der Compiler keine Move-Operationen mehr. Verschieben fällt dann still auf Kopieren zurück.",
+    "merksatz": "Ressourcen gehören in kleine RAII-Bausteine; alle anderen Klassen schreiben keine einzige Spezialfunktion."
+  },
   "schritte": [
     {
       "typ": "code-lesen",
@@ -32,17 +37,18 @@
         ]
       },
       "optionen": [
-        "Doppeltes `delete[]`: Beide Objekte geben denselben Block frei (Undefined Behavior)",
+        "Doppeltes `delete[]`: Beide geben denselben Block frei",
         "Alles in Ordnung: `b` hat eine eigene Kopie der Daten",
         "Compilerfehler, weil kein Kopierkonstruktor definiert ist"
       ],
       "korrekt": 0,
       "erklaerung": "Der vom Compiler erzeugte Kopierkonstruktor kopiert jedes Member, also auch den Zeiger. `a` und `b` zeigen auf denselben Block, und beide Destruktoren rufen `delete[]` auf. Sobald eine Klasse eine Ressource selbst verwaltet, reicht das automatisch erzeugte Kopieren nicht.",
       "begruendungen": [
-        "Richtig. Oft stürzt das Programm mit `double free detected` ab.",
+        "Der erzeugte Kopierkonstruktor kopiert nur den Zeiger. `a` und `b` zeigen auf denselben Block, und beide Destruktoren rufen `delete[]` auf: Undefined Behavior, oft `double free detected`.",
         "Kopiert wird nur der Zeiger, nicht der Speicher dahinter.",
         "Der Compiler erzeugt einen Kopierkonstruktor automatisch, er ist hier nur falsch."
-      ]
+      ],
+      "hinweis": "Was kopiert der vom Compiler erzeugte Kopierkonstruktor bei einem Zeiger-Member: den Zeiger oder den Speicher dahinter?"
     },
     {
       "typ": "erklaerung",
@@ -76,7 +82,8 @@
         "shared_ptr",
         "array"
       ],
-      "erklaerung": "`std::vector` kopiert tief, verschiebt effizient und gibt im Destruktor frei. `Puffer` erbt dieses Verhalten automatisch. `std::unique_ptr<int[]>` wäre nicht kopierbar, `std::shared_ptr` würde beim Kopieren die Daten teilen statt sie zu kopieren, und `std::array` braucht die Grösse schon beim Kompilieren."
+      "erklaerung": "`std::vector` kopiert tief, verschiebt effizient und gibt im Destruktor frei. `Puffer` erbt dieses Verhalten automatisch. `std::unique_ptr<int[]>` wäre nicht kopierbar, `std::shared_ptr` würde beim Kopieren die Daten teilen statt sie zu kopieren, und `std::array` braucht die Grösse schon beim Kompilieren.",
+      "hinweis": "Gesucht ist ein Member-Typ, der selbst tief kopiert, effizient verschiebt und freigibt, bei einer Grösse, die erst zur Laufzeit feststeht."
     },
     {
       "typ": "zuordnen",
@@ -126,17 +133,18 @@
         ]
       },
       "optionen": [
-        "`werte` wird kopiert, weil der eigene Destruktor den Move-Konstruktor unterdrückt",
-        "`werte` wird verschoben",
-        "Compilerfehler: `Messung` ist nicht verschiebbar"
+        "Kopiert, weil der eigene Destruktor den Move unterdrückt",
+        "Verschoben, weil `std::move(a)` immer verschiebt",
+        "Compilerfehler, weil `Messung` keinen Move-Konstruktor hat"
       ],
       "korrekt": 0,
       "erklaerung": "Wegen des Destruktors gibt es keinen impliziten Move-Konstruktor. `std::move(a)` ist zwar ein rvalue, bindet aber an den Kopierkonstruktor (`const Messung&` nimmt auch rvalues). Ergebnis: eine vollständige Kopie des Vektors. clang-tidy erkennt das mit `cppcoreguidelines-special-member-functions`.",
       "begruendungen": [
-        "Richtig. Still und teuer.",
+        "Wegen des eigenen Destruktors gibt es keinen impliziten Move-Konstruktor. `std::move(a)` bindet an den Kopierkonstruktor, und der Vektor wird vollständig kopiert.",
         "Das wäre nur ohne den eigenen Destruktor so (oder mit `Messung(Messung&&) = default;`).",
         "Es kompiliert, es wird nur kopiert statt verschoben."
-      ]
+      ],
+      "hinweis": "Welche speziellen Memberfunktionen erzeugt der Compiler noch, wenn eine Klasse einen eigenen Destruktor deklariert?"
     },
     {
       "typ": "multiple-choice",
@@ -149,10 +157,24 @@
       "korrekt": 0,
       "erklaerung": "Code, den man nicht schreibt, hat keine Fehler. Eine einzelne RAII-Klasse pro Ressourcenart (z. B. `Datei`, `Socket`) folgt der Rule of Five, alles andere wird aus solchen Bausteinen zusammengesetzt und folgt der Rule of Zero. So steht die schwierige Logik an genau einer Stelle.",
       "begruendungen": [
-        "Richtig.",
+        "Member wie `std::vector` oder `std::unique_ptr` verwalten sich selbst. Dann ist das vom Compiler erzeugte Verhalten korrekt, und es gibt keinen eigenen Code, der Fehler enthalten könnte.",
         "Handgeschriebene Spezialfunktionen sind fehleranfällig und müssen bei jedem neuen Member angepasst werden.",
         "Das schränkt die Klasse unnötig ein und zwingt zu Heap-Allokationen."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "rule-of-zero-socket-erklaeren",
+      "frage": "Die Klasse `Verbindung` hat die Member `std::string host_`, `std::vector<char> puffer_` und `int socket_`. Ihr Destruktor ruft `close(socket_)`. Wie baust du sie um, damit sie der Rule of Zero folgt?",
+      "kernpunkte": [
+        "`std::string` und `std::vector` verwalten sich bereits selbst",
+        "Nur der Socket ist eine rohe Ressource ohne eigenen Destruktor",
+        "Den Socket in eine kleine RAII-Klasse packen, nicht kopierbar, nur verschiebbar",
+        "Dann braucht `Verbindung` keinen eigenen Destruktor und keine Kopier- oder Move-Funktionen"
+      ],
+      "musterantwort": "`host_` und `puffer_` kopieren, verschieben und zerstören sich schon richtig. Das Problem ist nur `int socket_`: eine Ressource ohne Destruktor. Ich lege dafür eine kleine Klasse `Socket` an, die im Destruktor `close` aufruft, Kopieren verbietet und Verschieben erlaubt (Rule of Five an einer Stelle). `Verbindung` bekommt einen `Socket`-Member und keinen eigenen Destruktor mehr. Die Spezialfunktionen erzeugt der Compiler, `Verbindung` wird damit automatisch verschiebbar, aber nicht kopierbar.",
+      "erklaerung": "So steht die heikle Logik genau einmal im Code, in `Socket`. Kommt später ein neuer Member dazu, muss niemand daran denken, handgeschriebene Kopier- oder Move-Funktionen anzupassen.",
+      "hinweis": "Welcher der drei Member verwaltet etwas, das der Compiler nicht kennt, und wo sollte die Verantwortung dafür stehen?"
     }
   ],
   "praxis": "Ein eigener Destruktor in einer Klasse ohne eigene Ressource ist im Review ein Warnsignal, oft wegen Logging oder „Aufräumen“, das gar nicht nötig ist. Die Frage lautet: Welcher Member verwaltet hier etwas, das der Compiler nicht kennt? Gibt es keinen, gehört der Destruktor weg. Gibt es einen, gehört er in eine eigene RAII-Klasse.",
