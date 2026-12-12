@@ -120,16 +120,16 @@
         ]
       },
       "optionen": [
-        "`Division durch null`",
         "`0`",
+        "`Division durch null`",
         "Eine Exception beendet das Programm"
       ],
-      "korrekt": 0,
+      "korrekt": 1,
       "fest": true,
       "erklaerung": "`std::expected` enthält entweder einen Wert (`*r`, `r.value()`) oder einen Fehler (`r.error()`). `if (r)` prüft, was davon vorliegt. Mit `and_then` und `transform` lassen sich mehrere Schritte verketten, ohne nach jedem `if` zu schreiben.",
       "begruendungen": [
-        "`teile(10, 0)` gibt `std::unexpected` zurück. `if (r)` ist falsch, also läuft der `else`-Zweig und gibt mit `r.error()` den gespeicherten Text aus.",
         "Es wird gar nicht dividiert.",
+        "`teile(10, 0)` gibt `std::unexpected` zurück. `if (r)` ist falsch, also läuft der `else`-Zweig und gibt mit `r.error()` den gespeicherten Text aus.",
         "`std::unexpected` ist ein Rückgabewert, keine Exception."
       ],
       "hinweis": "Was enthält `r` nach `teile(10, 0)`, einen Wert oder einen Fehler, und welcher Zweig läuft deshalb?"

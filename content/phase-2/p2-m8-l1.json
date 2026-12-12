@@ -9,19 +9,24 @@
     "Erklären, warum statische Analyse indirekte Aufrufe oft nicht sieht"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "In einem neuen Projekt mit Hunderttausenden Zeilen ist das erste Ticket oft ein Fehler irgendwo tief im System. Alles zu lesen dauert Wochen. Wer gezielt einem Aufrufpfad folgt, findet die Stelle in Stunden.",
+    "kern": "Ein Programm beginnt nicht nur in `main()`. Weitere **Einstiegspunkte** (entry points) sind Konstruktoren globaler Objekte, Threads, Callbacks und Event-Handler, Interrupt-Service-Routinen und Plug-ins, die sich selbst registrieren.\n\nVon einem Einstiegspunkt aus verfolgt man den **Aufrufpfad** (call path) bis zur gesuchten Stelle, mit drei Werkzeugarten:\n\n- **Textsuche** (`rg`) und **IDE** (Call Hierarchy) zeigen, welche Aufrufe im Code *möglich* sind.\n- Der **Debugger** mit Breakpoint und Backtrace (`bt`) zeigt, welcher Pfad *tatsächlich* läuft. Frame `#0` ist die innerste Funktion; von unten gelesen ergibt sich die Aufrufreihenfolge.\n- Die **Git-Historie** erklärt, *warum* der Code so ist.\n\nStatische Werkzeuge versagen bei **indirekten Aufrufen**: virtuelle Funktionen, Funktionszeiger, `std::function`, Signal/Slot. Dann sucht man nach der Stelle, an der etwas registriert oder erzeugt wird, oder fragt den Debugger.",
+    "merksatz": "Die Suche zeigt, was aufgerufen werden könnte; der Backtrace zeigt, was wirklich aufgerufen wurde."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Du bist neu in einem Projekt mit 500 000 Zeilen. Dein erstes Ticket: Der CSV-Export schreibt falsche Datumswerte. Wie beginnst du am sinnvollsten?",
       "optionen": [
-        "Vom Einstiegspunkt des Exports aus (z. B. dem Menü-Handler oder CLI-Befehl) den Aufrufpfad bis zur Datumsformatierung verfolgen",
+        "Vom Einstiegspunkt des Exports dem Aufrufpfad bis zum Datum folgen",
         "Alle Dateien der Reihe nach lesen, um das System zu verstehen",
         "Die grösste Datei zuerst lesen, dort steckt vermutlich die meiste Logik"
       ],
       "korrekt": 0,
       "erklaerung": "Niemand versteht 500 000 Zeilen auf einmal, auch Seniors nicht. Man verfolgt gezielt den einen Pfad, der für die Aufgabe zählt, und baut so ein Teilbild auf, das mit jeder Aufgabe wächst.",
       "begruendungen": [
-        "Richtig. Ein konkreter Faden durch das System.",
+        "Ein konkreter Faden durch das System: Vom Menü-Handler oder CLI-Befehl aus folgst du nur dem Pfad, der für den fehlerhaften Export zählt.",
         "Das dauert Wochen, und das meiste davon ist für die Aufgabe irrelevant.",
         "Grösse sagt nichts darüber, ob eine Datei für dein Problem relevant ist."
       ]
@@ -72,14 +77,14 @@
         ]
       },
       "optionen": [
-        "Die Event-Loop verteilt ein Ereignis an den Menü-Handler, der den Export startet. Von unten nach oben gelesen ist das die Aufrufreihenfolge",
-        "`schreibeZeile` ruft `main` auf",
-        "Der Export läuft in einem eigenen Thread"
+        "Die Event-Loop ruft den Menü-Handler, der den Export startet",
+        "`schreibeZeile` ruft nacheinander die Funktionen bis `main` auf",
+        "Der Export läuft in einem eigenen Thread neben der Event-Loop"
       ],
       "korrekt": 0,
       "erklaerung": "Frame `#0` ist die innerste Funktion, also die, in der du gerade stehst. Von unten (`main`) nach oben gelesen ergibt sich der Ablauf. Mit `frame 2` springst du in den Menü-Handler und kannst dort Variablen ansehen.",
       "begruendungen": [
-        "Richtig.",
+        "Frame `#0` ist die innerste Funktion. Von unten gelesen: `main` startet die Event-Loop, sie verteilt ein Ereignis an den Menü-Handler, und der startet den Export.",
         "Die Reihenfolge ist umgekehrt: `main` steht ganz unten, weil es zuerst aufgerufen wurde.",
         "Der Stack führt durchgehend bis `main`, also läuft alles im Haupt-Thread."
       ]
@@ -93,14 +98,14 @@
       "typ": "multiple-choice",
       "frage": "Die Volltextsuche findet keinen Aufruf von `CsvExporter::exportiere()`, die Funktion läuft aber nachweislich. Was ist die wahrscheinlichste Erklärung?",
       "optionen": [
-        "Der Aufruf erfolgt indirekt, z. B. virtuell über `IExporter&` oder über einen registrierten Callback",
+        "Der Aufruf ist indirekt, z. B. virtuell über `IExporter&`",
         "Der Compiler ruft ungenutzte Funktionen automatisch auf",
         "Die Suche funktioniert nicht für Memberfunktionen"
       ],
       "korrekt": 0,
       "erklaerung": "Gesucht wird oft nach `CsvExporter::exportiere`, aufgerufen wird aber `exporter.exportiere(...)` auf einer Referenz vom Interface-Typ. Suche deshalb nach dem Funktionsnamen allein und nach der Stelle, an der ein `CsvExporter` erzeugt und weitergegeben wird.",
       "begruendungen": [
-        "Richtig.",
+        "Aufgerufen wird z. B. `exporter.exportiere(...)` über eine Referenz vom Interface-Typ oder über einen registrierten Callback. Der Text `CsvExporter::exportiere` steht dann nirgends.",
         "Der Compiler ruft nichts von sich aus auf.",
         "Die Suche findet Text. Steht der Text so nicht im Code, findet sie ihn nicht."
       ]
@@ -116,6 +121,20 @@
         "Den Fix umsetzen und den Test grün machen"
       ],
       "erklaerung": "Ohne Reproduktion weiss man nicht, ob der Fix wirkt. Der Test vor dem Fix beweist, dass er den Fehler wirklich erfasst, und schützt später vor einem Rückfall (Regression)."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "indirekter-aufruf-finden-erklaeren",
+      "frage": "Die Funktion `aktualisiereStatus()` läuft nachweislich jede Sekunde, aber die Volltextsuche findet keinen Aufruf `aktualisiereStatus(`. Erkläre, woran das liegen kann und wie du herausfindest, wer sie aufruft.",
+      "kernpunkte": [
+        "Der Aufruf ist vermutlich indirekt, z. B. Callback, `std::function` oder virtuell",
+        "Nach der Registrierung suchen, also nach dem Namen ohne Klammern",
+        "Einen Breakpoint auf die Funktion setzen und mit `bt` den Backtrace ansehen",
+        "Statische Suche zeigt Mögliches, der Debugger den tatsächlichen Pfad"
+      ],
+      "musterantwort": "Wahrscheinlich wird die Funktion indirekt aufgerufen, etwa als Callback eines Timers, über `std::function` oder virtuell. Dann steht im Code nirgends `aktualisiereStatus(`, sondern z. B. `timer.registriere(&aktualisiereStatus)`. Ich suche deshalb nach dem Namen ohne Klammern und nach Registrierungen. Am sichersten setze ich einen Breakpoint auf die Funktion und lese mit `bt` den Backtrace: Er zeigt den Pfad, der wirklich läuft.",
+      "erklaerung": "Den gefundenen Pfad notiert man sich in zwei, drei Sätzen. Aus solchen Notizen entsteht mit der Zeit ein Bild des Systems, das auch neuen Kolleginnen hilft.",
+      "hinweis": "Auf welche Arten kann eine Funktion aufgerufen werden, ohne dass ihr Name mit Klammern im Code steht? Und welches Werkzeug zeigt den echten Aufrufer?"
     }
   ],
   "praxis": "In den ersten Wochen in einem neuen Projekt sind diese Werkzeuge deine wichtigsten: eine gut eingerichtete IDE mit `compile_commands.json`, `rg` (ripgrep) für schnelle Suche, gdb für echte Aufrufpfade und `git log`/`git blame` für die Geschichte. Notiere dir jeden verstandenen Pfad in zwei, drei Sätzen. Daraus wird später deine Einarbeitungsdoku für die nächste Person.",
