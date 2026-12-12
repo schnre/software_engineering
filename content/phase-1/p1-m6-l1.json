@@ -9,6 +9,28 @@
     "Fehlende Header-Abhängigkeiten als Fehlerquelle erkennen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Ein grosses Projekt komplett neu zu übersetzen dauert Minuten bis Stunden. Ein Build-System soll nach einer Änderung nur das Nötige neu bauen, aber auch nichts vergessen. Vergisst es etwas, entstehen die gefürchteten Fehler, die nach `make clean` verschwinden.",
+    "kern": "Make arbeitet mit **Regeln**: ein **Ziel** (target), seine **Voraussetzungen** (prerequisites) und darunter der Befehl, eingerückt mit einem **Tabulator**. Aus allen Regeln entsteht ein **Abhängigkeitsgraph**.\n\nMake baut ein Ziel neu, wenn es fehlt oder wenn eine Voraussetzung eine **neuere Änderungszeit** hat. Das prüft es rekursiv vom gewünschten Ziel aus. So wird nach einer Änderung genau der betroffene Teil des Graphen neu gebaut (inkrementeller Build).\n\nMake weiss aber nur, was in den Regeln steht. Liest der Compiler einen Header, der nicht als Voraussetzung eingetragen ist, bemerkt Make dessen Änderung nicht. Deshalb lässt man den Compiler die Header-Abhängigkeiten selbst aufschreiben (`-MMD -MP`).",
+    "code": {
+      "sprache": "make",
+      "zeilen": [
+        "main.o: main.cpp vektor.h",
+        "\tg++ -c main.cpp"
+      ],
+      "anmerkungen": [
+        {
+          "zeile": 1,
+          "text": "Ziel `main.o` hängt von zwei Dateien ab. Ist eine davon neuer als `main.o`, wird neu gebaut."
+        },
+        {
+          "zeile": 2,
+          "text": "Der Befehl beginnt mit einem Tabulator, nicht mit Leerzeichen."
+        }
+      ]
+    },
+    "merksatz": "Make baut neu, was älter ist als seine Voraussetzungen, und es kennt nur die Voraussetzungen, die jemand aufgeschrieben hat."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
@@ -21,7 +43,7 @@
       "korrekt": 0,
       "erklaerung": "Ein Build-System kennt den **Abhängigkeitsgraphen**: welche Datei aus welchen anderen entsteht. Es baut genau das neu, was von der Änderung betroffen ist. Das nennt man **inkrementell**.",
       "begruendungen": [
-        "Richtig. Nicht mehr, aber auch nicht weniger.",
+        "Die 10 Übersetzungseinheiten enthalten den geänderten Header und müssen neu übersetzt werden, die übrigen 90 nicht. Danach wird neu gelinkt.",
         "Das ist korrekt, aber langsam. In grossen Projekten macht es aus Sekunden Stunden.",
         "Header werden zwar nicht eigenständig kompiliert, sind aber Teil der Übersetzungseinheiten, die sie einbinden. Die müssen neu übersetzt werden."
       ]
@@ -75,19 +97,20 @@
       },
       "optionen": [
         "`g++ -c vektor.cpp`, dann den Link-Befehl",
-        "Alle drei Befehle",
-        "Nur den Link-Befehl",
-        "Keinen, `app` existiert ja"
+        "Alle drei `g++`-Befehle der Reihe nach",
+        "Nur den Link-Befehl `g++ main.o vektor.o -o app`",
+        "Keinen, denn `app` existiert schon"
       ],
       "korrekt": 0,
       "fest": true,
       "erklaerung": "`vektor.cpp` ist neuer als `vektor.o`, also wird `vektor.o` neu erzeugt. Danach ist `vektor.o` neuer als `app`, also wird neu gelinkt. `main.o` hängt nicht von `vektor.cpp` ab und bleibt.",
       "begruendungen": [
-        "Richtig.",
+        "`vektor.cpp` ist neuer als `vektor.o`, also wird es neu übersetzt. Danach ist `vektor.o` neuer als `app`, also wird neu gelinkt. `main.o` bleibt aktuell.",
         "`main.o` ist weiterhin aktuell.",
         "Ohne neues `vektor.o` würde der Link die alte Version einbauen.",
         "Make vergleicht Zeitstempel über die ganze Kette, nicht nur das Endziel."
-      ]
+      ],
+      "hinweis": "Geh die Kette durch: Welche Ziele haben jetzt eine Voraussetzung, die neuer ist als sie selbst?"
     },
     {
       "typ": "fehler-finden",
@@ -107,7 +130,8 @@
         ]
       },
       "fehlerZeile": 4,
-      "erklaerung": "In Zeile 4 fehlt `vektor.h` als Voraussetzung. Make baut `main.o` deshalb nicht neu. `main.o` rechnet weiter mit dem alten Layout von `Vektor`, `vektor.o` mit dem neuen. Das verletzt die One Definition Rule, und der Linker merkt davon nichts. Von Hand gepflegte Header-Abhängigkeiten veralten immer irgendwann. Deshalb lässt man sie den Compiler erzeugen."
+      "erklaerung": "In Zeile 4 fehlt `vektor.h` als Voraussetzung. Make baut `main.o` deshalb nicht neu. `main.o` rechnet weiter mit dem alten Layout von `Vektor`, `vektor.o` mit dem neuen. Das verletzt die One Definition Rule, und der Linker merkt davon nichts. Von Hand gepflegte Header-Abhängigkeiten veralten immer irgendwann. Deshalb lässt man sie den Compiler erzeugen.",
+      "hinweis": "Welche Dateien liest der Compiler beim Übersetzen von `main.cpp`, und welche davon kennt Make als Voraussetzung von `main.o`?"
     },
     {
       "typ": "erklaerung",
@@ -181,14 +205,14 @@
         ]
       },
       "optionen": [
-        "Der Befehl in Zeile 2 ist mit Leerzeichen statt mit einem Tabulator eingerückt",
-        "In Zeile 2 fehlt ein Doppelpunkt",
-        "Der Compiler wurde nicht gefunden"
+        "Zeile 2 ist mit Leerzeichen statt einem Tabulator eingerückt",
+        "In Zeile 2 fehlt der Doppelpunkt zwischen Ziel und Voraussetzung",
+        "Make findet den Compiler `g++` aus Zeile 2 nicht"
       ],
       "korrekt": 0,
       "erklaerung": "Make verlangt vor Befehlen zwingend einen Tabulator. Viele Editoren ersetzen Tabs automatisch durch Leerzeichen, deshalb ist das einer der häufigsten Make-Fehler. In `.editorconfig` legt man für Makefiles deshalb `indent_style = tab` fest.",
       "begruendungen": [
-        "Richtig. Ein Klassiker.",
+        "Make erkennt Befehlszeilen nur am führenden Tabulator. Mit Leerzeichen hält es die Zeile für eine Regel ohne Trennzeichen und meldet `missing separator`.",
         "Ein fehlender Doppelpunkt führt zu anderen Meldungen. `missing separator` bei einer Befehlszeile heisst fast immer: kein Tab.",
         "Dann käme `g++: command not found`, und zwar erst beim Ausführen."
       ]
@@ -197,17 +221,31 @@
       "typ": "multiple-choice",
       "frage": "Wozu dient `.PHONY: clean`?",
       "optionen": [
-        "Damit `make clean` auch dann ausgeführt wird, wenn zufällig eine Datei namens `clean` existiert",
-        "Damit `clean` nach jedem Build automatisch läuft",
-        "Damit Fehler beim Löschen ignoriert werden"
+        "Damit `make clean` auch läuft, wenn eine Datei `clean` existiert",
+        "Damit `clean` nach jedem Build automatisch ausgeführt wird",
+        "Damit Fehler beim Löschen von Dateien ignoriert werden"
       ],
       "korrekt": 0,
       "erklaerung": "Ohne `.PHONY` hält Make `clean` für einen Dateinamen. Gäbe es diese Datei und hätte sie keine Voraussetzungen, wäre das Ziel immer aktuell, und Make würde nichts tun.",
       "begruendungen": [
-        "Richtig. Phony-Ziele sind Aktionen, keine Dateien.",
+        "Ohne `.PHONY` hält Make `clean` für eine Datei. Existiert sie und hat keine Voraussetzungen, gilt das Ziel als aktuell, und Make tut nichts.",
         "Make führt nur aus, was man anfordert oder was als Voraussetzung gebraucht wird.",
         "Das erledigt hier `rm -f`. Allgemein ignoriert ein `-` vor dem Befehl Fehler."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "make-clean-symptom-erklaeren",
+      "frage": "Ein Kollege sagt: „Wenn der Build komisch ist, mache ich halt `make clean`, dann geht es wieder.“ Erkläre, warum das ein Symptom eines Fehlers im Build-System ist, und wie man die Ursache behebt.",
+      "kernpunkte": [
+        "Make baut nur neu, was laut seinen Regeln veraltet ist",
+        "Fehlt eine Abhängigkeit, etwa ein Header, bleibt ein veraltetes Object-File stehen",
+        "Alte und neue Stände werden ohne Fehlermeldung zusammengelinkt",
+        "Abhilfe: Header-Abhängigkeiten vom Compiler erzeugen lassen (`-MMD -MP`)"
+      ],
+      "musterantwort": "Make baut nur neu, was laut seinen Regeln älter ist als seine Voraussetzungen. Fehlt in einer Regel eine Abhängigkeit, typischerweise ein Header, wird das betroffene Object-File nach einer Änderung nicht neu gebaut. Dann linkt Make alte und neue Stände zusammen, oft ohne jede Fehlermeldung, und das Programm verhält sich seltsam. `make clean` baut alles neu und versteckt den Fehler nur. Die Ursache behebt man, indem der Compiler die Header-Abhängigkeiten mit `-MMD -MP` selbst erzeugt.",
+      "erklaerung": "CMake mit Ninja oder Make erledigt das automatisch. Wer trotzdem regelmässig sauber bauen muss, hat fast immer eine von Hand gepflegte oder generierte Abhängigkeit, die das Build-System nicht kennt.",
+      "hinweis": "Woran entscheidet Make, ob ein Ziel neu gebaut wird, und was passiert, wenn eine Datei, die der Compiler liest, in keiner Regel steht?"
     }
   ],
   "praxis": "Selbst wenn du nie ein Makefile von Hand schreibst: CMake erzeugt oft welche, und viele ältere Projekte und Embedded-SDKs nutzen Make direkt. Wenn ein Build „komisch“ ist und erst nach `make clean` funktioniert, ist fast immer eine fehlende Abhängigkeit schuld. Das ist ein echter Bug im Build-System und gehört behoben, nicht mit `clean` umgangen.",
