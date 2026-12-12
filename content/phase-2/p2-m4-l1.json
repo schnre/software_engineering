@@ -12,7 +12,10 @@
   "theorie": {
     "warum": "`virtual` erlaubt, über eine Referenz auf die Basisklasse die Funktion der tatsächlichen Klasse aufzurufen, obwohl der Compiler diese beim Übersetzen nicht kennt. Wer weiss, wie das gebaut ist, versteht die Kosten, merkwürdige Linkerfehler und das Verhalten im Konstruktor.",
     "kern": "Für jede Klasse mit virtuellen Funktionen erzeugt der Compiler eine **vtable**: eine Tabelle mit den Adressen der Funktionen, die für diese Klasse gelten, einmal pro Klasse, schreibgeschützt abgelegt.\n\nJedes Objekt einer solchen Klasse enthält zusätzlich einen versteckten Zeiger, den **vptr**. Der **Konstruktor** setzt ihn auf die vtable seiner Klasse. Bei abgeleiteten Klassen läuft zuerst der Basis-Konstruktor; der vptr zeigt erst dann auf die vtable der abgeleiteten Klasse, wenn deren Konstruktor beginnt.\n\nEin virtueller Aufruf `t.f()` liest den vptr aus dem Objekt, holt aus der vtable den Eintrag für `f` und springt indirekt dorthin. Die Kosten: ein Zeiger pro Objekt und ein indirekter Sprung, der Inlining meist verhindert. Steht der dynamische Typ fest, etwa bei `final`, darf der Compiler direkt aufrufen.",
-    "merksatz": "Der vptr im Objekt entscheidet, welche Funktion läuft, und den setzt der Konstruktor, Stufe für Stufe."
+    "merksatz": "Der vptr im Objekt entscheidet, welche Funktion läuft, und den setzt der Konstruktor, Stufe für Stufe.",
+    "spickzettel": [
+      "build-fehler"
+    ]
   },
   "schritte": [
     {

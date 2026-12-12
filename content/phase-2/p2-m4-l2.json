@@ -12,7 +12,10 @@
   "theorie": {
     "warum": "Polymorphe Objekte werden oft über Basis-Zeiger verwaltet und in Containern gesammelt. Zwei Fehler sind dabei häufig und still: Beim Löschen läuft nur der Basis-Destruktor, oder beim Kopieren geht der abgeleitete Teil verloren.",
     "kern": "**Virtueller Destruktor:** `delete p` mit `Basis* p` sucht den Destruktor wie jede andere Funktion. Ist er nicht `virtual`, wird nur `~Basis` über den statischen Typ aufgerufen; laut Standard ist das Undefined Behavior, in der Praxis laufen `~Abgeleitet` und die Destruktoren seiner Member nicht. Regel (Core Guidelines C.35): Ein Basis-Destruktor ist entweder `public` und `virtual` oder `protected` und nicht virtuell. Auch `std::unique_ptr<Basis>` löscht über `Basis*`.\n\n**Object Slicing:** Wird ein abgeleitetes Objekt **als Wert** vom Basistyp kopiert, entsteht ein neues Basis-Objekt. Nur der Basis-Teil wird kopiert, und der Konstruktor setzt den vptr der Basis. Polymorphie funktioniert deshalb nur über **Referenzen und Zeiger**. Container polymorpher Objekte speichern `std::unique_ptr<Basis>`.",
-    "merksatz": "Polymorph heisst: über Zeiger oder Referenz benutzen, über einen virtuellen Destruktor löschen, nie als Wert kopieren."
+    "merksatz": "Polymorph heisst: über Zeiger oder Referenz benutzen, über einen virtuellen Destruktor löschen, nie als Wert kopieren.",
+    "spickzettel": [
+      "ressourcen-und-besitz"
+    ]
   },
   "schritte": [
     {

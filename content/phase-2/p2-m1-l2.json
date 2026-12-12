@@ -12,7 +12,10 @@
   "theorie": {
     "warum": "Ein Zeiger auf eine lokale Variable, der die Funktion überlebt, ist einer der häufigsten C++-Fehler. Er funktioniert oft zufällig und stürzt dann beim Kunden ab. Wer den Stack Frame versteht, erkennt solche Fehler und auch Stack-Überläufe sofort.",
     "kern": "Jeder Funktionsaufruf bekommt einen **Stack Frame** (Stapelrahmen): Rücksprungadresse, gesicherte Register und lokale Variablen. Der Aufruf verschiebt nur den **Stack Pointer**, deshalb ist er so billig.\n\nBeim Return wird der Stack Pointer zurückgesetzt. Der Speicher wird weder gelöscht noch geschützt, der **nächste** Aufruf verwendet ihn einfach wieder. Ein Zeiger oder eine Referenz auf eine lokale Variable zeigt danach auf fremde Daten: ein **hängender Zeiger** (dangling pointer). Der Zugriff ist Undefined Behavior, und weil die alten Bytes oft noch dastehen, scheint er manchmal zu funktionieren.\n\nDer Stack hat eine **feste Grösse**. Grosse lokale Arrays oder sehr tiefe Rekursion lassen ihn überlaufen (**Stack Overflow**). Unter Linux stürzt das Programm mit `SIGSEGV` ab, auf Mikrocontrollern werden oft still andere Daten überschrieben.",
-    "merksatz": "Nach dem Return gehört der Frame niemandem mehr; wer dorthin zeigt, zeigt ins Leere."
+    "merksatz": "Nach dem Return gehört der Frame niemandem mehr; wer dorthin zeigt, zeigt ins Leere.",
+    "spickzettel": [
+      "ressourcen-und-besitz"
+    ]
   },
   "schritte": [
     {

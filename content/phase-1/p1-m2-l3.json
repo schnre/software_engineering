@@ -29,7 +29,10 @@
         }
       ]
     },
-    "merksatz": "Steht in `undefined reference` eine vollständige Parameterliste zu einer C-Funktion, fehlt `extern \"C\"`."
+    "merksatz": "Steht in `undefined reference` eine vollständige Parameterliste zu einer C-Funktion, fehlt `extern \"C\"`.",
+    "spickzettel": [
+      "build-fehler"
+    ]
   },
   "schritte": [
     {

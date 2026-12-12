@@ -32,7 +32,10 @@
         ]
       ]
     },
-    "merksatz": "Der Compiler begnügt sich mit dem Versprechen (Deklaration), erst der Linker verlangt die Einlösung (Definition)."
+    "merksatz": "Der Compiler begnügt sich mit dem Versprechen (Deklaration), erst der Linker verlangt die Einlösung (Definition).",
+    "spickzettel": [
+      "build-fehler"
+    ]
   },
   "schritte": [
     {

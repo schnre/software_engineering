@@ -12,7 +12,10 @@
   "theorie": {
     "warum": "Der Compiler schreibt Kopieren, Verschieben und Zerstören für jede Klasse selbst. Für Klassen mit einem rohen Zeiger oder Handle ist das falsch, und wer die Funktionen selbst schreibt, macht leicht neue Fehler. Die Rule of Zero zeigt, wie man beides vermeidet.",
     "kern": "Fünf **spezielle Memberfunktionen** erzeugt der Compiler bei Bedarf selbst: Destruktor, Kopierkonstruktor, Kopierzuweisung, Move-Konstruktor und Move-Zuweisung. Die erzeugten Versionen arbeiten **memberweise**: Jedes Member wird kopiert, verschoben oder zerstört.\n\nFür Member wie `std::vector` oder `std::string` ist das genau richtig. Für einen rohen Zeiger, der Speicher besitzt, ist es falsch: Kopiert wird nur die Adresse.\n\n- **Rule of Zero**: Jede Ressource steckt in einem Member, der sich selbst verwaltet. Dann braucht die Klasse keine eigene Spezialfunktion.\n- **Rule of Five**: Verwaltet eine Klasse eine Ressource selbst, braucht sie in der Regel alle fünf, sorgfältig zusammen geschrieben oder mit `= delete` verboten.\n\nFalle: Deklariert man **irgendeinen** Destruktor, erzeugt der Compiler keine Move-Operationen mehr. Verschieben fällt dann still auf Kopieren zurück.",
-    "merksatz": "Ressourcen gehören in kleine RAII-Bausteine; alle anderen Klassen schreiben keine einzige Spezialfunktion."
+    "merksatz": "Ressourcen gehören in kleine RAII-Bausteine; alle anderen Klassen schreiben keine einzige Spezialfunktion.",
+    "spickzettel": [
+      "ressourcen-und-besitz"
+    ]
   },
   "schritte": [
     {

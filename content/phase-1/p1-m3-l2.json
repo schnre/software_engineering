@@ -24,7 +24,10 @@
         }
       ]
     },
-    "merksatz": "Wer etwas braucht, steht links von dem, der es liefert."
+    "merksatz": "Wer etwas braucht, steht links von dem, der es liefert.",
+    "spickzettel": [
+      "build-fehler"
+    ]
   },
   "schritte": [
     {

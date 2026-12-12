@@ -12,7 +12,10 @@
   "theorie": {
     "warum": "„Bei mir läuft es“ ist bei Shared Libraries ein Klassiker: Das Programm baut fehlerfrei, startet aber auf einem anderen Rechner oder im Container nicht. Der Grund ist, dass Bauen und Starten getrennte Suchpfade haben.",
     "kern": "Beim Linken trägt der Linker ins Programm nur ein, **welche** Bibliotheken es braucht (`NEEDED libmathe.so.1`), nicht wo sie lagen. `-L` gilt nur für den Linker.\n\nBeim Start sucht der **dynamische Loader** (`ld-linux.so`) jede Bibliothek, vereinfacht in dieser Reihenfolge: im **RUNPATH**, den man beim Linken mit `-Wl,-rpath,...` ins Programm schreibt, in `LD_LIBRARY_PATH`, im Cache `/etc/ld.so.cache` und in Standardverzeichnissen wie `/usr/lib`. Im RUNPATH steht `$ORIGIN` für das Verzeichnis des Programms selbst.\n\nGesucht wird nach dem **soname**, z. B. `libmathe.so.1`. Er enthält nur die Hauptversion und ändert sich, wenn die Bibliothek **ABI-inkompatibel** wird. Kompatible Updates ersetzen die Datei hinter dem soname, inkompatible bekommen einen neuen.",
-    "merksatz": "`-L` hilft dem Linker beim Bauen, RUNPATH und soname helfen dem Loader beim Start."
+    "merksatz": "`-L` hilft dem Linker beim Bauen, RUNPATH und soname helfen dem Loader beim Start.",
+    "spickzettel": [
+      "build-fehler"
+    ]
   },
   "schritte": [
     {

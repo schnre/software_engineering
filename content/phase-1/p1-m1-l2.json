@@ -30,7 +30,10 @@
         }
       ]
     },
-    "merksatz": "Der Compiler sieht nie deine Dateien, sondern nur den Text, den der Präprozessor daraus zusammengesetzt hat."
+    "merksatz": "Der Compiler sieht nie deine Dateien, sondern nur den Text, den der Präprozessor daraus zusammengesetzt hat.",
+    "spickzettel": [
+      "build-fehler"
+    ]
   },
   "schritte": [
     {

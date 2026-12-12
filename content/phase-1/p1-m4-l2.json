@@ -12,7 +12,10 @@
   "theorie": {
     "warum": "Auf einem Mikrocontroller gibt es kein Betriebssystem, das ein Programm lädt. Wer bestimmt, was im Flash und was im RAM liegt, und wer setzt globale Variablen auf ihre Startwerte? Ohne diese Antworten sind Meldungen wie `region FLASH overflowed` ein Rätsel.",
     "kern": "Ein **Linker-Skript** (linker script) beschreibt die Speicherbereiche (`MEMORY`) und legt fest, welche Sektion wohin kommt (`SECTIONS`). Unter Linux nutzt der Linker unbemerkt ein Standardskript, auf Mikrocontrollern liefert es der Hersteller.\n\n- Code und Konstanten bleiben im **Flash**: Sie überleben das Ausschalten und werden nur gelesen.\n- `.bss` braucht nur **RAM**: Der Startup-Code füllt sie mit Nullen.\n- `.data` braucht **beides**: Die Startwerte liegen dauerhaft im Flash (Ladeadresse, LMA), gearbeitet wird im RAM (Laufzeitadresse, VMA). Der Startup-Code kopiert sie vor `main()` hinüber.\n\nDer Linker kennt die Grösse jedes Bereichs und bricht ab, wenn etwas nicht passt. Mit `-Wl,-Map=app.map` schreibt er ein **Map-File**: Es zeigt pro Sektion und Object-File Adresse und Grösse.",
-    "merksatz": "Flash bewahrt, RAM arbeitet: `.data` braucht deshalb beides, und das Map-File zeigt, wer wie viel belegt."
+    "merksatz": "Flash bewahrt, RAM arbeitet: `.data` braucht deshalb beides, und das Map-File zeigt, wer wie viel belegt.",
+    "spickzettel": [
+      "build-fehler"
+    ]
   },
   "schritte": [
     {

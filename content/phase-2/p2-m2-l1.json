@@ -12,7 +12,10 @@
   "theorie": {
     "warum": "Die meisten Speicherfehler in C++ sind keine Rechenfehler, sondern Lebenszeitfehler: Ein Zeiger oder eine Referenz zeigt auf ein Objekt, das schon zerstört ist. Der Compiler meldet das oft nicht, und das Programm scheint lange zu funktionieren.",
     "kern": "Jedes Objekt hat eine **Lebenszeit** (lifetime): von der fertigen Konstruktion bis zum Beginn des Destruktors. Zeiger und Referenzen verlängern sie nicht. Lebt der Verweis länger als das Objekt, **hängt** er (dangling), und jeder Zugriff ist Undefined Behavior.\n\n- Eine **Referenz** ist ein zweiter Name für ein Objekt: muss gebunden werden, ist nie null, bleibt immer an dasselbe Objekt gebunden.\n- Ein **Zeiger** ist eine eigene Variable mit einer Adresse: darf `nullptr` sein und neu zeigen.\n- `std::string_view` und `std::span` sind Klassen, die wie Zeiger nur **verweisen**.\n\nFaustregel der C++ Core Guidelines: Rohe Zeiger, Referenzen und Views **besitzen nichts**. Besitz drückt man mit Werten, Containern oder Smart Pointern aus. Bei jedem Verweis lautet die Frage: Wer garantiert, dass das Objekt länger lebt?",
-    "merksatz": "Ein Verweis lebt nie länger als das, worauf er zeigt, sonst hängt er."
+    "merksatz": "Ein Verweis lebt nie länger als das, worauf er zeigt, sonst hängt er.",
+    "spickzettel": [
+      "ressourcen-und-besitz"
+    ]
   },
   "schritte": [
     {

@@ -12,7 +12,10 @@
   "theorie": {
     "warum": "Manche Fehler treten nur im Release-Build auf, verschwinden mit einer zusätzlichen `printf`-Zeile oder erst nach einem Compiler-Update. Fast immer steckt Undefined Behavior dahinter. Wer verstanden hat, wie der Compiler damit umgeht, sucht an der richtigen Stelle.",
     "kern": "Der C++-Standard unterscheidet:\n\n- **Undefined Behavior** (UB): keinerlei Anforderungen, z. B. Überlauf eines `int`, Zugriff über einen Nullzeiger.\n- **Implementierungsdefiniert**: Der Compiler wählt und dokumentiert, z. B. `sizeof(long)`.\n- **Unspezifiziert**: eine von mehreren erlaubten Möglichkeiten, ohne Dokumentation, z. B. die Auswertungsreihenfolge von Funktionsargumenten.\n\nDer entscheidende Mechanismus: Der Optimierer darf **annehmen, dass UB nie vorkommt**. Aus dieser Annahme leitet er Fakten ab und streicht damit Prüfungen, vereinfacht Bedingungen und baut Schleifen um. Ein Programm mit UB kann deshalb im Debug-Build richtig laufen und im Release-Build falsch, ohne dass der Compiler einen Fehler gemacht hat. „Funktioniert bei mir“ beweist bei UB nichts.",
-    "merksatz": "Bei UB rechnet der Compiler mit einem Programm, das es nicht gibt, und optimiert entsprechend."
+    "merksatz": "Bei UB rechnet der Compiler mit einem Programm, das es nicht gibt, und optimiert entsprechend.",
+    "spickzettel": [
+      "build-fehler"
+    ]
   },
   "schritte": [
     {

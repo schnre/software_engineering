@@ -12,7 +12,10 @@
   "theorie": {
     "warum": "Ein Mikrocontroller oder ein kleines ARM-Gerät ist zu langsam oder zu knapp ausgestattet, um grosse C++-Projekte selbst zu übersetzen. Man baut deshalb auf dem PC oder CI-Server Code für eine andere CPU.",
     "kern": "Beim **Cross-Kompilieren** sind zwei Systeme beteiligt (GNU-Begriffe): der **Build**-Rechner, auf dem kompiliert wird, und der **Host**, auf dem das Programm läuft. Maschinencode ist CPU-spezifisch, deshalb braucht es einen **Cross-Compiler**: Er läuft auf dem Build-Rechner und erzeugt Code für den Host, z. B. `aarch64-linux-gnu-g++`.\n\nDer Cross-Compiler darf nicht die Header und Bibliotheken des Build-Rechners verwenden, sondern die des Zielsystems. Sie liegen in einer **Sysroot**, einem Verzeichnis, das das Dateisystem des Ziels nachbildet (`--sysroot=...`).\n\nIn CMake beschreibt eine **Toolchain-Datei** Compiler, Zielsystem und Sysroot. Sie legt auch fest, dass `find_library` und `find_package` nur in der Sysroot suchen. Sonst landen Bibliotheken der falschen Architektur im Link.",
-    "merksatz": "Beim Cross-Build muss alles zum Ziel passen: Compiler, Header und jede einzelne Bibliothek."
+    "merksatz": "Beim Cross-Build muss alles zum Ziel passen: Compiler, Header und jede einzelne Bibliothek.",
+    "spickzettel": [
+      "build-fehler"
+    ]
   },
   "schritte": [
     {

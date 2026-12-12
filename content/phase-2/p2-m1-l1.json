@@ -12,7 +12,10 @@
   "theorie": {
     "warum": "In C++ entscheidest du selbst, wo ein Objekt liegt, und damit auch, wie lange es lebt und was es kostet. Wer das nicht weiss, produziert Speicherlecks, hängende Zeiger oder Abstürze durch einen übergelaufenen Stack.",
     "kern": "Ein laufendes Programm hat vier Speicherbereiche. Entscheidend ist jeweils, **wer** den Speicher freigibt:\n\n- Der **Stack** gehört den Funktionsaufrufen. Lokale Variablen verschwinden automatisch am Blockende. Anlegen kostet fast nichts, der Platz ist aber knapp (Linux typisch 8 MB, Mikrocontroller oft wenige KB).\n- Der **Heap** ist gross und flexibel. Was dort mit `new` entsteht, lebt, bis jemand es mit `delete` freigibt, auch wenn kein Zeiger mehr darauf zeigt.\n- **Statischer Speicher** (`.data`, `.bss`) gilt für globale und `static`-Variablen: von Programmstart bis Programmende.\n- Der **Code** (`.text`) wird nur gelesen und ausgeführt.\n\nEin Zeiger ist selbst nur eine Variable: Er kann auf dem Stack liegen und auf den Heap zeigen. Container wie `std::vector` nutzen genau das: kleines Verwaltungsobjekt lokal, Daten auf dem Heap.",
-    "merksatz": "Der Stack räumt selbst auf, der Heap nur, wenn jemand `delete` sagt."
+    "merksatz": "Der Stack räumt selbst auf, der Heap nur, wenn jemand `delete` sagt.",
+    "spickzettel": [
+      "ressourcen-und-besitz"
+    ]
   },
   "schritte": [
     {

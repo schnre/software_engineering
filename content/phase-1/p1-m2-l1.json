@@ -32,7 +32,10 @@
         }
       ]
     },
-    "merksatz": "Der Linker verlangt für jedes Symbol genau eine Definition: keine heisst `undefined reference`, zwei heissen `multiple definition`."
+    "merksatz": "Der Linker verlangt für jedes Symbol genau eine Definition: keine heisst `undefined reference`, zwei heissen `multiple definition`.",
+    "spickzettel": [
+      "build-fehler"
+    ]
   },
   "schritte": [
     {

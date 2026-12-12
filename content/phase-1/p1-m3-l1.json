@@ -36,7 +36,10 @@
         ]
       ]
     },
-    "merksatz": "Statisch heisst kopiert, dynamisch heisst verwiesen: Was kopiert ist, ändert sich nur durch neues Linken."
+    "merksatz": "Statisch heisst kopiert, dynamisch heisst verwiesen: Was kopiert ist, ändert sich nur durch neues Linken.",
+    "spickzettel": [
+      "build-fehler"
+    ]
   },
   "schritte": [
     {

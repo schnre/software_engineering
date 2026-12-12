@@ -12,7 +12,10 @@
   "theorie": {
     "warum": "Vor C++11 wurde beim Zurückgeben, Einfügen oder Umsortieren grosser Objekte oft kopiert, obwohl das Original danach nicht mehr gebraucht wurde. Eine Million Texte zu kopieren heisst eine Million Allokationen. Verschieben übernimmt stattdessen nur die Verwaltungsdaten.",
     "kern": "Ein Objekt, das eine Ressource besitzt, etwa einen Heap-Block, besteht oft nur aus wenigen Verwaltungsdaten: Zeiger, Grösse, Kapazität. Der **Move-Konstruktor** (Parameter `T&&`) übernimmt diese Daten und setzt sie im Quellobjekt zurück, damit dessen Destruktor nichts freigibt. Das kostet konstante Zeit.\n\n`std::move(x)` verschiebt selbst **nichts**. Es ist nur ein Cast, der `x` als rvalue kennzeichnet, damit die Überladung mit `T&&` gewählt wird. Gibt es keine, wird kopiert.\n\nDas Quellobjekt lebt danach weiter. Die Standardbibliothek garantiert nur, dass es **gültig, aber unspezifiziert** ist: zuweisen, leeren und zerstören ist erlaubt, sich auf einen Inhalt zu verlassen nicht.\n\nEin Move-Konstruktor sollte `noexcept` sein. Container wie `std::vector` verschieben ihre Elemente beim Wachsen nur dann, sonst kopieren sie, um ihre Garantien bei Exceptions zu halten.",
-    "merksatz": "`std::move` erlaubt das Verschieben, es tut es nicht; verschoben wird im Move-Konstruktor."
+    "merksatz": "`std::move` erlaubt das Verschieben, es tut es nicht; verschoben wird im Move-Konstruktor.",
+    "spickzettel": [
+      "ressourcen-und-besitz"
+    ]
   },
   "schritte": [
     {

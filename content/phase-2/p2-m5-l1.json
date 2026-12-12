@@ -12,7 +12,10 @@
   "theorie": {
     "warum": "Templates sind die Grundlage der Standardbibliothek. Sie erklären aber auch typische Ärgernisse: `undefined reference` auf eine Template-Funktion, seitenlange Fehlermeldungen und Builds, die mit jedem neuen Header langsamer werden.",
     "kern": "Ein Template ist ein **Bauplan**, kein Code. Code entsteht erst bei der **Instanziierung** mit konkreten Typen, und zwar in der Übersetzungseinheit, die das Template benutzt. Dafür muss der Compiler dort die **Definition** sehen, nicht nur eine Deklaration. Deshalb stehen Template-Definitionen in Headern.\n\nFür jeden verwendeten Satz von Typen entsteht eine eigene Instanz. Benutzen mehrere Übersetzungseinheiten dieselbe Instanz, wird sie mehrfach erzeugt und als **schwaches Symbol** markiert; der Linker behält eine. Das ist erlaubt, solange alle gleich sind. Der Preis: Jede Übersetzungseinheit parst, instanziiert und optimiert erneut.\n\nSeit C++20 beschreiben **Concepts**, was ein Typ können muss, z. B. `template <std::integral T>`. Passt ein Typ nicht, meldet der Compiler das direkt beim Aufruf statt tief im Inneren des Templates.",
-    "merksatz": "Ein Template wird dort zu Code, wo es benutzt wird, und dort muss seine Definition sichtbar sein."
+    "merksatz": "Ein Template wird dort zu Code, wo es benutzt wird, und dort muss seine Definition sichtbar sein.",
+    "spickzettel": [
+      "build-fehler"
+    ]
   },
   "schritte": [
     {

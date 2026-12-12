@@ -41,7 +41,10 @@
         ]
       ]
     },
-    "merksatz": "Erst die Stufe bestimmen, dann suchen: Präprozessor heisst Include-Pfad, Compiler heisst Code, Linker heisst fehlende Definition oder Bibliothek."
+    "merksatz": "Erst die Stufe bestimmen, dann suchen: Präprozessor heisst Include-Pfad, Compiler heisst Code, Linker heisst fehlende Definition oder Bibliothek.",
+    "spickzettel": [
+      "build-fehler"
+    ]
   },
   "schritte": [
     {

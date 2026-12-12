@@ -12,7 +12,10 @@
   "theorie": {
     "warum": "Undefined Behavior entsteht fast immer aus einer Handvoll Mustern. Wer sie kennt, findet sie im Review, bevor ein Kunde sie findet, und weiss, welches Werkzeug sie zur Laufzeit aufdeckt.",
     "kern": "Die häufigsten Ursachen:\n\n- Zugriff **ausserhalb** von Arrays, Vektoren und Strings: `operator[]` prüft nicht.\n- **Use after free** und hängende Verweise, auch über **ungültig gewordene Iteratoren**: Ändert man einen Container, während man über ihn iteriert, kann er Elemente verschieben oder Speicher neu anlegen.\n- Lesen **nicht initialisierter** lokaler Variablen.\n- **Überlauf** vorzeichenbehafteter Ganzzahlen und ungültige Shift-Weiten.\n- **Data Races**: Mehrere Threads greifen ohne Synchronisation zu, mindestens einer schreibt.\n\nGegenmittel im Code: Range-`for`, Algorithmen wie `std::erase_if` statt Hand-Schleifen, jede Variable bei der Deklaration initialisieren. Zur Laufzeit finden **Sanitizer** solche Fehler mit Datei und Zeile: AddressSanitizer (Speicher), UndefinedBehaviorSanitizer (Arithmetik und mehr), ThreadSanitizer (Data Races).",
-    "merksatz": "Grenzen, Lebenszeit, Initialisierung, Überlauf, Threads: fünf Fragen, die fast jedes UB finden."
+    "merksatz": "Grenzen, Lebenszeit, Initialisierung, Überlauf, Threads: fünf Fragen, die fast jedes UB finden.",
+    "spickzettel": [
+      "build-fehler"
+    ]
   },
   "schritte": [
     {

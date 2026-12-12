@@ -12,7 +12,10 @@
   "theorie": {
     "warum": "`new` und `delete` von Hand führen zu Lecks, doppeltem Freigeben und der ewigen Frage, wer ein Objekt löschen muss. Smart Pointer sind RAII für Heap-Objekte: Ihr Typ sagt, wem das Objekt gehört, und sie geben es automatisch frei.",
     "kern": "Drei Smart Pointer drücken drei Besitzverhältnisse aus:\n\n- `std::unique_ptr<T>`: **genau ein** Besitzer. Nicht kopierbar, nur verschiebbar (`std::move`). So klein und schnell wie ein roher Zeiger. Die erste Wahl.\n- `std::shared_ptr<T>`: **geteilter** Besitz. Ein **Kontrollblock** zählt die Besitzer. Jede Kopie erhöht den Zähler, jeder zerstörte `shared_ptr` senkt ihn, bei null wird das Objekt freigegeben. Die Zähler ändern sich atomar, Kopieren kostet also etwas.\n- `std::weak_ptr<T>`: **beobachtet** ein von `shared_ptr` verwaltetes Objekt, ohne den Zähler zu erhöhen. Mit `lock()` bekommt man vorübergehend einen `shared_ptr`, falls das Objekt noch lebt.\n\nHalten sich zwei Objekte gegenseitig per `shared_ptr` fest, fällt der Zähler nie auf null: ein Leck. Eine Richtung muss deshalb `weak_ptr` oder ein nicht besitzender Zeiger sein. Angelegt wird mit `std::make_unique` und `std::make_shared`.",
-    "merksatz": "`unique_ptr` zuerst; `shared_ptr` nur, wenn wirklich offen ist, wer zuletzt geht; Rückverweise mit `weak_ptr`."
+    "merksatz": "`unique_ptr` zuerst; `shared_ptr` nur, wenn wirklich offen ist, wer zuletzt geht; Rückverweise mit `weak_ptr`.",
+    "spickzettel": [
+      "ressourcen-und-besitz"
+    ]
   },
   "schritte": [
     {

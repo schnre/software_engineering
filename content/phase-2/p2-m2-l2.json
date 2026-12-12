@@ -28,7 +28,10 @@
         }
       ]
     },
-    "merksatz": "Wer eine Ressource erwirbt, tut es im Konstruktor; freigegeben wird sie im Destruktor, und den vergisst C++ nie."
+    "merksatz": "Wer eine Ressource erwirbt, tut es im Konstruktor; freigegeben wird sie im Destruktor, und den vergisst C++ nie.",
+    "spickzettel": [
+      "ressourcen-und-besitz"
+    ]
   },
   "schritte": [
     {
