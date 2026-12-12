@@ -178,14 +178,14 @@ export function sitzungAnsicht(opt: SitzungsOptionen): HTMLElement {
         ergebnis.korrekt ? zufall(LOB) : zufall(TROST)),
       // Bei `erklaeren` ist die Kernpunkt-Checkliste schon die Selbstbewertung: richtig zählt als „sicher“ (ADR 0012).
       ergebnis.korrekt && ersterVersuch && schritt.typ !== 'erklaeren' ? selbsteinschaetzung(index) : null,
+      !ergebnis.korrekt && theorie
+        ? h('button', { type: 'button', class: 'knopf knopf-text knopf-klein feedback-theorie', onClick: () => theorie() }, icon('buch'), 'Theorie dazu nachlesen')
+        : null,
       ergebnis.loesung ? h('div', { class: 'feedback-loesung' }, h('strong', {}, 'Richtig wäre: '), h('div', { html: ergebnis.loesung })) : null,
       erklaerung ? h('div', { class: 'feedback-text', html: md(erklaerung) }) : null,
       ergebnis.details?.length ? h('details', { class: 'feedback-details', open: !ergebnis.korrekt },
         h('summary', {}, 'Warum die einzelnen Optionen richtig oder falsch sind'),
         h('ul', {}, ergebnis.details.map((d) => h('li', { html: d })))) : null,
-      !ergebnis.korrekt && theorie
-        ? h('button', { type: 'button', class: 'knopf knopf-text knopf-klein feedback-theorie', onClick: () => theorie() }, icon('buch'), 'Theorie dazu nachlesen')
-        : null,
       wirdWiederholt ? h('p', { class: 'feedback-hinweis' }, icon('wiederholen'), 'Diese Übung kommt am Ende nochmals – lies die Erklärung in Ruhe.') : null,
     ]);
     feedback.hidden = false;

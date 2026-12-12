@@ -889,7 +889,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--akzent-weich) 40%, transpa
 .vorab-text p:last-child { margin-bottom: 0; }
 .vorab-hinweis { margin: 8px 0 0; }
 
-.feedback-theorie { margin-top: 8px; padding-inline: 10px; }
+.feedback-theorie { margin: -4px 0 8px -10px; padding-inline: 10px; }
 .zustand-falsch .feedback-theorie { color: var(--falsch-dunkel); }
 .zustand-falsch .feedback-theorie:hover { background: rgb(255 255 255 / 0.5); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .zustand-falsch .feedback-theorie:hover { background: rgb(0 0 0 / 0.25); } }
