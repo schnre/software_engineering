@@ -9,6 +9,14 @@
     "Algorithmen mit dem Strategy-Muster austauschbar machen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Ein Sensor, der Anzeige, Protokoll und Alarm direkt aufruft, muss bei jedem neuen Interessenten geändert werden, ein Regler mit fest eingebauter Regelstrategie ebenso. Beide Muster lösen dasselbe Grundproblem: Der Aufrufer soll nicht wissen müssen, was genau er aufruft.",
+    "kern": "Beim **Observer** melden sich Interessenten beim Subjekt an. Ändert sich etwas, ruft das Subjekt alle Angemeldeten auf, ohne sie zu kennen. In modernem C++ ist ein Beobachter oft einfach ein `std::function`-Callback.\n\nDie Tücke ist die **Lebenszeit**: Ein Callback, der eine Referenz fängt, verlängert die Lebenszeit des Objekts nicht. Stirbt der Beobachter, ohne sich abzumelden, ruft das Subjekt ins Leere. Abhilfe ist ein **Abmelde-Token**, ein RAII-Objekt, das im Destruktor abmeldet.\n\nBeim **Strategy**-Muster bekommt eine Klasse einen Algorithmus übergeben, statt ihn fest einzubauen: als Schnittstelle, `std::function` oder Template-Parameter. `std::function` ist bequem und zur Laufzeit austauschbar, kostet aber einen indirekten Aufruf und kann Heap-Speicher anfordern. Ein Template legt die Wahl beim Kompilieren fest und erlaubt Inlining.",
+    "merksatz": "Observer entkoppelt, wer benachrichtigt wird, Strategy entkoppelt, wie gerechnet wird. Bei beiden zählt: Wer lebt wie lange?",
+    "spickzettel": [
+      "architekturmuster"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
@@ -21,7 +29,7 @@
       "korrekt": 0,
       "erklaerung": "Beim **Observer**-Muster melden sich Interessenten beim Subjekt an. Bei einer Änderung benachrichtigt das Subjekt alle angemeldeten Beobachter, ohne zu wissen, wer sie sind. Neue Beobachter kommen hinzu, ohne den Sensor zu ändern (Open/Closed).",
       "begruendungen": [
-        "Richtig.",
+        "Beim Observer melden sich Interessenten beim Sensor an, und er benachrichtigt alle, ohne zu wissen, wer sie sind.",
         "Ein Singleton regelt, wie viele Instanzen es gibt, nicht die Benachrichtigung.",
         "Eine Facade vereinfacht den Zugang zu einem Teilsystem."
       ]
@@ -46,17 +54,18 @@
         ]
       },
       "optionen": [
-        "Undefined Behavior: Der Callback benutzt `anzeige`, die am Ende des Blocks schon zerstört wurde",
-        "Die Anzeige zeigt 21.5 an",
-        "Nichts, der Callback wurde automatisch entfernt"
+        "Undefiniertes Verhalten, denn `anzeige` existiert nicht mehr",
+        "Die Anzeige zeigt 21.5 an, die Referenz hält sie am Leben",
+        "Nichts, der Callback wurde am Blockende automatisch entfernt"
       ],
       "korrekt": 0,
       "erklaerung": "Der Callback hat eine Referenz auf `anzeige` gefangen, nicht die Anzeige selbst. Der Sensor kann nicht wissen, dass sie nicht mehr existiert. Mit einem Abmelde-Token als Member der Anzeige wäre der Callback beim Zerstören der Anzeige automatisch entfernt worden.",
       "begruendungen": [
-        "Richtig.",
-        "Die Anzeige existiert nicht mehr.",
-        "`std::function` kennt die Lebenszeit der gefangenen Objekte nicht."
-      ]
+        "Der Callback hat nur eine Referenz auf `anzeige` gefangen. Am Ende des Blocks wurde die Anzeige zerstört, der Sensor ruft den Callback trotzdem auf.",
+        "Eine gefangene Referenz verlängert keine Lebenszeit. Das gibt es nur, wenn ein temporäres Objekt direkt an eine Referenz gebunden wird.",
+        "`std::function` kennt die Lebenszeit der gefangenen Objekte nicht und meldet nichts automatisch ab."
+      ],
+      "hinweis": "Wie lange lebt `anzeige`, und wie lange lebt der Callback im Sensor?"
     },
     {
       "typ": "erklaerung",
@@ -135,23 +144,38 @@
         "vector",
         "forward"
       ],
-      "erklaerung": "Der Parameter wird als Wert übernommen und dann ins Member verschoben, das Sink-Parameter-Muster aus Modul 5.4. `std::forward` ist nur in Templates mit Weiterleitungsreferenzen sinnvoll."
+      "erklaerung": "Der Parameter wird als Wert übernommen und dann ins Member verschoben, das Sink-Parameter-Muster aus Modul 5.4. `std::forward` ist nur in Templates mit Weiterleitungsreferenzen sinnvoll.",
+      "hinweis": "Welcher Typ der Standardbibliothek speichert beliebige Aufrufbare mit einer festen Signatur? Und wie gelangt der Parameter ohne Kopie ins Member?"
     },
     {
       "typ": "multiple-choice",
       "frage": "Wann nimmt man für eine Strategie besser einen Template-Parameter statt `std::function`?",
       "optionen": [
-        "Wenn sie in einer heissen Schleife läuft und schon beim Kompilieren feststeht. `std::function` kostet einen indirekten Aufruf und kann Heap-Speicher anfordern",
-        "Immer, `std::function` sollte man nie verwenden",
+        "Wenn sie in einer heissen Schleife läuft und beim Kompilieren feststeht",
+        "Immer, denn `std::function` sollte man in C++ grundsätzlich meiden",
         "Wenn die Strategie zur Laufzeit gewechselt werden soll"
       ],
       "korrekt": 0,
       "erklaerung": "`std::function` verbirgt den genauen Typ (*type erasure*). Das ist bequem, verhindert aber Inlining, und grosse Lambdas landen auf dem Heap. Ein Template wie `template <typename Strategie> class Regler` kennt den Typ, der Compiler kann alles inlinen. Dafür lässt sich die Strategie zur Laufzeit nicht wechseln. Das Thema vertieft Modul 10.5.",
       "begruendungen": [
-        "Richtig.",
+        "`std::function` kostet einen indirekten Aufruf, verhindert meist Inlining und kann Heap-Speicher anfordern. Ein Template kennt den Typ, der Compiler kann inlinen.",
         "Für die meisten Fälle ist `std::function` gut und lesbar.",
         "Gerade dann ist `std::function` oder eine Schnittstelle die richtige Wahl."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "beobachter-lebenszeit-erklaeren",
+      "frage": "Eine `Statusanzeige` meldet sich in ihrem Konstruktor mit dem Lambda `[this](double t) { zeige(t); }` beim Sensor an. Im Betrieb werden Anzeigen geöffnet und wieder geschlossen. Was kann schiefgehen, und wie verhinderst du es?",
+      "kernpunkte": [
+        "Das Lambda fängt `this`, verlängert aber nicht die Lebenszeit der Anzeige",
+        "Nach dem Schliessen ruft der Sensor einen Callback auf ein zerstörtes Objekt auf: undefiniertes Verhalten",
+        "Die Anzeige muss sich spätestens im Destruktor abmelden",
+        "Robust: `registriere` liefert ein RAII-Abmelde-Token, das die Anzeige als Member hält"
+      ],
+      "musterantwort": "Das Lambda fängt nur `this`. Wird die Anzeige geschlossen und zerstört, bleibt der Callback im Sensor registriert. Beim nächsten Messwert ruft der Sensor ihn auf und greift auf ein zerstörtes Objekt zu, das ist undefiniertes Verhalten. Die Anzeige muss sich also spätestens im Destruktor abmelden. Am robustesten liefert `registriere` ein Abmelde-Token, das die Anzeige als Member hält und das beim Zerstören automatisch abmeldet.",
+      "erklaerung": "Auf die Reihenfolge achten: Member werden in umgekehrter Reihenfolge ihrer Deklaration zerstört. Steht das Token als letztes Member, meldet es zuerst ab, bevor andere Member der Anzeige verschwinden. Bei mehreren Threads braucht das Abmelden zusätzlich eine Synchronisation mit laufenden Aufrufen.",
+      "hinweis": "Was steht noch in der Liste des Sensors, nachdem eine Anzeige geschlossen wurde?"
     }
   ],
   "praxis": "Observer begegnet dir überall: Signale und Slots in Qt, Callbacks in Netzwerkbibliotheken, Ereignisse in Steuerungen. Im Review fragst du immer: Wer meldet den Beobachter wann ab? Was passiert, wenn ein Callback eine Exception wirft oder länger dauert? Wird er unter einer Sperre aufgerufen? Für Strategy prüfst du, ob die Austauschbarkeit wirklich gebraucht wird oder nur auf Vorrat eingebaut ist.",
