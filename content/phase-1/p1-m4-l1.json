@@ -9,19 +9,24 @@
     "Erklären, was `strip` entfernt und warum man Debug-Informationen trotzdem aufhebt"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Warum stürzt Schreiben in ein String-Literal ab, warum ist ein ausgeliefertes Binary zehnmal kleiner als das im Build-Ordner, und warum belegt ein Programm mehr RAM, als die Datei gross ist? Die Antworten stehen im Aufbau der ausführbaren Datei.",
+    "kern": "Unter Linux haben ausführbare Dateien das Format **ELF** (Executable and Linkable Format) mit zwei Sichten:\n\n- **Sektionen** (sections) für Linker und Werkzeuge: `.text`, `.rodata`, `.data`, `.bss`, `.debug_info` …, anzeigen mit `readelf -S`.\n- **Segmente** (segments) für den Loader: Gruppen von Sektionen mit **gleichen Rechten**, die als Ganzes in den Speicher abgebildet werden, anzeigen mit `readelf -l`.\n\nDer Loader setzt die Rechte pro Speicherseite: Code lesen und ausführen, Konstanten nur lesen, Variablen lesen und schreiben. Ein Zugriff gegen diese Rechte endet in einem `Segmentation fault`. Ein Segment kann im Speicher grösser sein als in der Datei; den Rest füllt der Loader mit Nullen.\n\nDebug-Informationen (`-g`, Format DWARF) liegen in eigenen Sektionen, die zum Ausführen nicht geladen werden. `strip` entfernt sie samt Symboltabelle.",
+    "merksatz": "Sektionen ordnen den Inhalt für den Linker, Segmente geben ihm beim Laden Rechte."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Warum liegen String-Literale in `.rodata` und nicht einfach zusammen mit den Variablen in `.data`?",
       "optionen": [
-        "`.rodata` wird schreibgeschützt geladen: Ein versehentlicher Schreibzugriff stürzt sofort ab, statt still Daten zu zerstören",
-        "`.rodata` wird beim Programmstart komprimiert und spart so RAM",
+        "Schreibgeschützte Seiten: Ein Schreibzugriff stürzt sofort ab",
+        "`.rodata` wird beim Start komprimiert und spart so RAM",
         "Der Compiler kann String-Literale nur in `.rodata` übersetzen"
       ],
       "korrekt": 0,
       "erklaerung": "Getrennte Sektionen erlauben getrennte Rechte. Schreibgeschützte Seiten können ausserdem von mehreren Prozessen geteilt und bei Bedarf einfach neu von der Platte gelesen werden. Auf Mikrocontrollern bleibt `.rodata` im Flash und kostet keinen RAM.",
       "begruendungen": [
-        "Richtig. Das Betriebssystem setzt die Rechte pro Speicherseite.",
+        "`.rodata` landet in einem Segment ohne Schreibrecht. Ein versehentlicher Schreibzugriff fällt sofort als Absturz auf, statt still Daten zu zerstören.",
         "Es wird nichts komprimiert. Gespart wird, weil Seiten geteilt und nicht kopiert werden.",
         "Das ist eine bewusste Entscheidung des Toolchain-Designs, keine technische Grenze."
       ]
@@ -45,15 +50,15 @@
         ]
       },
       "optionen": [
-        "Das Segment enthält `.bss`: Der Loader reserviert den Speicher und füllt ihn mit Nullen, ohne etwas aus der Datei zu lesen",
-        "Die Datei ist beschädigt und muss neu gebaut werden",
+        "Es enthält `.bss`, das der Loader mit Nullen füllt, statt es zu lesen",
+        "Das Segment enthält den Stack, der beim Laden reserviert wird",
         "Der Heap wird bereits beim Laden vollständig reserviert"
       ],
       "korrekt": 0,
       "erklaerung": "`FileSiz` ist das, was in der Datei steht (`.data` und Verwandte), `MemSiz` das, was im Speicher belegt wird. Die Differenz von etwa 400 KB ist `.bss`, und die Rechte `RW` passen dazu.",
       "begruendungen": [
-        "Richtig. So wird `.bss` umgesetzt.",
-        "Das ist der Normalfall bei jedem Programm mit globalen Variablen ohne Startwert.",
+        "`FileSiz` steht in der Datei, `MemSiz` wird im Speicher belegt. Die Differenz ist `.bss`: Der Loader reserviert sie und füllt sie mit Nullen.",
+        "Den Stack legt der Kernel beim Prozessstart separat an. Er gehört zu keinem `LOAD`-Segment des Binaries.",
         "Der Heap gehört nicht zum Binary. Er wächst erst zur Laufzeit über `malloc`/`new`."
       ]
     },
@@ -88,18 +93,19 @@
         ]
       },
       "optionen": [
-        "Ausgabe `hallo`",
-        "Absturz mit `Segmentation fault`, weil das Literal in schreibgeschütztem Speicher liegt",
-        "Compilerfehler: Literale sind `const`"
+        "Ausgabe `hallo`, `const_cast` erlaubt die Änderung",
+        "Absturz: Das Literal liegt in schreibgeschütztem Speicher",
+        "Compilerfehler, weil String-Literale vom Typ `const char[]` sind"
       ],
       "korrekt": 1,
       "fest": true,
       "erklaerung": "Ein String-Literal zu verändern ist **Undefined Behavior**. In der Praxis liegt es in einem `R`-Segment, und der Schreibzugriff löst eine Speicherschutzverletzung aus. Der `const_cast` bringt den Compiler zum Schweigen, ändert aber nichts an den Seitenrechten.",
       "begruendungen": [
         "Das passiert höchstens auf Systemen ohne Speicherschutz. Verlassen darf man sich nicht darauf.",
-        "Richtig. Undefined Behavior, das sich hier als Absturz zeigt.",
+        "Das Literal liegt in einem nur lesbaren Segment. Der Schreibzugriff ist Undefined Behavior und zeigt sich hier als `Segmentation fault`.",
         "Ohne `const_cast` gäbe es einen Fehler. Mit `const_cast` kompiliert der Code."
-      ]
+      ],
+      "hinweis": "Wo im Speicher liegt das Literal `\"Hallo\"`, und welche Rechte hat dieses Segment? Ändert `const_cast` daran etwas?"
     },
     {
       "typ": "erklaerung",
@@ -124,10 +130,24 @@
       "korrekt": 0,
       "erklaerung": "Der Maschinencode bleibt unverändert, das Programm verhält sich identisch. Nur Stacktraces und Debugging werden ohne die separaten Debug-Informationen unleserlich. Ungenutzte Funktionen entfernt dagegen der Linker mit `--gc-sections`, nicht `strip`.",
       "begruendungen": [
-        "Richtig. Das spart hier über 90 Prozent.",
+        "`strip` entfernt Debug-Informationen und Symboltabelle, der Maschinencode bleibt gleich. Hier macht das über 90 Prozent der Datei aus.",
         "`strip` ändert keinen Code. Das wäre Aufgabe des Linkers.",
         "`.bss` belegt in der Datei ohnehin keinen Platz."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "strip-coredump-erklaeren",
+      "frage": "Ein Kunde schickt den Core Dump eines abgestürzten Release-Binaries, das mit `strip` verkleinert wurde. Im Debugger siehst du nur Adressen. Was hätte beim Release passieren müssen, damit du jetzt Funktionen und Quelltextzeilen siehst, und warum?",
+      "kernpunkte": [
+        "`strip` entfernt Debug-Informationen und Symboltabelle, der Maschinencode bleibt gleich",
+        "Der Debugger braucht die Debug-Informationen, um Adressen Zeilen zuzuordnen",
+        "Die Debug-Informationen müssen genau zu diesem Build passen",
+        "Beim Release aufheben, z. B. mit `objcopy --only-keep-debug`"
+      ],
+      "musterantwort": "`strip` hat die Debug-Informationen (DWARF) und die Symboltabelle entfernt, der Maschinencode ist derselbe. Ohne sie kann der Debugger Adressen keinen Funktionen und Zeilen zuordnen. Die Debug-Informationen müssen exakt zu diesem Build passen, ein späterer Build mit anderem Stand nützt nichts. Deshalb hebt man sie beim Release auf, z. B. mit `objcopy --only-keep-debug` als separate Datei, und lädt sie im Debugger zum gestrippten Binary.",
+      "erklaerung": "Viele Pipelines archivieren die Debug-Dateien pro Release oder stellen sie über einen Symbolserver bereit. Die Build-ID im Binary (`readelf -n`) hilft, die passende Datei zu finden.",
+      "hinweis": "Was genau entfernt `strip`, und warum taugen Debug-Informationen eines neuen Builds nicht für ein altes Binary?"
     }
   ],
   "praxis": "Bei einem Absturz in Produktion hast du oft nur einen Core Dump und ein gestripptes Binary. Ohne die passenden, aufbewahrten Debug-Informationen siehst du im Debugger nur Adressen. Deshalb archivieren gute Build-Pipelines für jedes Release die Debug-Symbole, z. B. als `-dbg`-Paket oder auf einem Symbol-Server. Darauf achtest du beim Aufsetzen einer Release-Pipeline.",
