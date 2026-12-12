@@ -9,19 +9,27 @@
     "Für eine Fehlerart die passende Technik wählen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Ohne Methode sucht man Fehler, indem man rät, etwas ändert und hofft. Das kostet Stunden und führt oft zu Änderungen, die den Fehler nur verdecken.",
+    "kern": "Systematisches Debuggen arbeitet wie ein Experiment: beobachten, reproduzieren, eine **Hypothese** aufstellen, sie mit einem Experiment prüfen, weiter eingrenzen. Auch eine widerlegte Hypothese bringt Wissen.\n\nDas stärkste Werkzeug ist das **Halbieren** des Suchraums. Wer mit jeder Prüfung die Hälfte der Möglichkeiten ausschliesst, braucht für n Kandidaten nur etwa log₂(n) Schritte statt n. Halbieren lässt sich fast alles: Commits, Eingabedaten, Code-Pfade, Konfigurationen.\n\n`git bisect` braucht einen bekannten guten und einen bekannten schlechten Stand und checkt jeweils die Mitte aus. Mit `git bisect run` und einem Testskript läuft die Suche automatisch, der Exit-Code sagt gut oder schlecht.\n\nFehler, die sich beim Beobachten verändern, deuten auf undefiniertes Verhalten oder Data Races. Dafür gibt es Werkzeuge, die solche Fehler unabhängig vom Zufall melden.",
+    "merksatz": "Nicht durchsuchen, sondern halbieren: Jede Prüfung soll die Hälfte der Möglichkeiten ausschliessen.",
+    "spickzettel": [
+      "debug-werkzeuge"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "In Version 2.3 war alles in Ordnung, in 2.4 ist ein Fehler aufgetaucht. Dazwischen liegen 400 Commits. Wie findest du am schnellsten den schuldigen Commit?",
       "optionen": [
-        "Mit `git bisect`: binäre Suche über die Commits",
-        "Alle 400 Diffs durchlesen",
-        "Den Autor des letzten Commits fragen"
+        "Mit `git bisect` die Commits binär durchsuchen, bis der erste schlechte feststeht",
+        "Alle 400 Diffs der Reihe nach durchlesen und auf verdächtige Stellen achten",
+        "Den Autor des letzten Commits fragen, weil der Fehler meistens im neuesten Commit entsteht"
       ],
       "korrekt": 0,
       "erklaerung": "`git bisect` halbiert den Bereich bei jedem Schritt: Du sagst „gut“ oder „schlecht“, Git checkt die Mitte aus. Bei 400 Commits sind das nur etwa 9 Schritte. Mit einem Testskript läuft es sogar automatisch.",
       "begruendungen": [
-        "Richtig.",
+        "Jeder Schritt halbiert den Bereich, bei 400 Commits genügen etwa neun Tests. Mit einem Testskript läuft es sogar automatisch.",
         "Das dauert Tage, und subtile Ursachen übersieht man leicht.",
         "Der letzte Commit ist nicht unbedingt der schuldige."
       ]
@@ -62,7 +70,8 @@
         "skip",
         "reset"
       ],
-      "erklaerung": "`git bisect run` führt das Skript für jeden Kandidaten aus und wertet den Exit-Code aus. Exit-Code 125 bedeutet „überspringen“, z. B. wenn der Commit gar nicht baut. Am Ende nennt Git den ersten schlechten Commit, und `reset` kehrt zum Ausgangszustand zurück."
+      "erklaerung": "`git bisect run` führt das Skript für jeden Kandidaten aus und wertet den Exit-Code aus. Exit-Code 125 bedeutet „überspringen“, z. B. wenn der Commit gar nicht baut. Am Ende nennt Git den ersten schlechten Commit, und `reset` kehrt zum Ausgangszustand zurück.",
+      "hinweis": "Zuerst markierst du den fehlerhaften Stand, dann den letzten guten. Die Befehle sind kurze englische Wörter."
     },
     {
       "typ": "multiple-choice",
@@ -77,7 +86,7 @@
       "fest": true,
       "erklaerung": "2⁹ = 512 ≥ 400. Jeder Schritt halbiert den Bereich, also braucht man log₂(400) ≈ 8,6, aufgerundet 9 Schritte. Selbst bei 10 000 Commits wären es nur 14.",
       "begruendungen": [
-        "Richtig.",
+        "2⁹ = 512 ≥ 400: Jeder Schritt halbiert den Bereich, also genügen log₂(400) ≈ 8,6, aufgerundet 9 Schritte.",
         "Das wäre eine lineare Suche in Zweierschritten.",
         "Das wäre die Hälfte, nicht der Logarithmus.",
         "Das wäre eine vollständige lineare Suche."
@@ -104,16 +113,16 @@
       "typ": "multiple-choice",
       "frage": "Ein Fehler verschwindet, sobald du eine Debug-Ausgabe einfügst oder das Programm im Debugger laufen lässt. Was ist die wahrscheinlichste Ursache?",
       "optionen": [
-        "Undefined Behavior oder ein Data Race: Kleine Änderungen am Code oder Timing verändern das Verhalten",
-        "Ein Fehler im Debugger",
-        "Der Fehler ist nicht reproduzierbar und deshalb nicht relevant"
+        "Undefiniertes Verhalten oder ein Data Race, das auf kleinste Änderungen reagiert",
+        "Ein Fehler im Debugger, der das Programm beim Beobachten unbemerkt verändert",
+        "Ein seltener Hardwarefehler, der zufällig nur ohne Debug-Ausgaben auftritt"
       ],
       "korrekt": 0,
       "erklaerung": "Solche Fehler nennt man **Heisenbugs**: Das Beobachten verändert sie. Eine Ausgabe ändert das Speicherlayout, die Optimierung oder das Timing zwischen Threads. Das richtige Werkzeug sind Sanitizer (ASan, UBSan, TSan), die solche Fehler unabhängig vom Zufall melden.",
       "begruendungen": [
-        "Richtig.",
+        "Eine Ausgabe ändert Speicherlayout, Optimierung und Timing. Undefiniertes Verhalten und Data Races reagieren darauf, Sanitizer melden sie unabhängig davon.",
         "Der Debugger verändert Timing und Speicher, ist aber selten selbst fehlerhaft.",
-        "Gerade diese Fehler treten in Produktion gerne auf."
+        "Hardwarefehler sind sehr selten und hängen nicht davon ab, ob eine Debug-Ausgabe im Code steht."
       ]
     },
     {
@@ -138,6 +147,20 @@
         }
       ],
       "erklaerung": "Allen Techniken gemeinsam: Sie verkleinern den Suchraum, statt ihn zu durchsuchen. Ein Senior wählt die Technik bewusst nach der Art des Fehlers."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "eingabe-halbieren",
+      "frage": "Ein Parser stürzt nur bei einer bestimmten 50-MB-Logdatei eines Kunden ab. Wie findest du die Ursache, ohne die ganze Datei von Hand zu untersuchen?",
+      "kernpunkte": [
+        "Den Absturz mit der Datei zuerst zuverlässig reproduzieren",
+        "Die Eingabe wiederholt halbieren und prüfen, welcher Teil noch abstürzt",
+        "So entsteht nach wenigen Schritten ein minimales Beispiel",
+        "Das minimale Beispiel wird zum Testfall für den Fix"
+      ],
+      "musterantwort": "Zuerst stelle ich sicher, dass der Parser mit genau dieser Datei bei mir zuverlässig abstürzt. Dann halbiere ich die Eingabe und prüfe, welche Hälfte den Absturz noch auslöst, und wiederhole das. Nach rund zwanzig Schritten bleiben wenige Zeilen übrig, die den Fehler zeigen. Daraus wird ein Unit-Test, der zuerst rot ist und nach dem Fix grün.",
+      "erklaerung": "Manchmal braucht der Fehler zwei weit auseinanderliegende Stellen, dann stürzt keine Hälfte allein ab. Dann verkleinert man in kleineren Stücken weiter. Werkzeuge wie C-Reduce automatisieren das für Quellcode, Fuzzer haben eigene Minimierer.",
+      "hinweis": "Wie kann man die Datei verkleinern, ohne den Fehler zu verlieren?"
     }
   ],
   "praxis": "Gute Debugging-Arbeit sieht man im Ticket: Was wurde beobachtet, welche Hypothesen wurden geprüft, was war die Ursache, welcher Test sichert den Fix? So eine Notiz hilft dem nächsten, der einen ähnlichen Fehler sieht, und sie gehört zu den Dingen, an denen Vorgesetzte und Kolleginnen Seniorität erkennen.",

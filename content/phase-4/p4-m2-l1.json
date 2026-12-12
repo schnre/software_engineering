@@ -21,7 +21,7 @@
       "optionen": [
         "Rückmeldungen kommen spät und unzuverlässig, und bei einem Fehler ist unklar, wo er liegt",
         "Es gibt zu wenige End-to-End-Tests, um wirklich alle Abläufe der Oberfläche abzudecken",
-        "Kein Problem: End-to-End-Tests sind die realistischsten und deshalb die wertvollsten"
+        "Kein Problem: End-to-End-Tests sind die realistischsten Tests und deshalb die wertvollsten"
       ],
       "korrekt": 0,
       "erklaerung": "End-to-End-Tests sind wertvoll, aber teuer: langsam, empfindlich und schlecht im Eingrenzen. Wer sich vor allem auf sie verlässt, bekommt Rückmeldung erst nach 40 Minuten und dann oft nur „irgendwo ist etwas kaputt“.",
