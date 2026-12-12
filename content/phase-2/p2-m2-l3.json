@@ -9,6 +9,11 @@
     "Zyklen aus `shared_ptr` erkennen und mit `weak_ptr` auflösen"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "`new` und `delete` von Hand führen zu Lecks, doppeltem Freigeben und der ewigen Frage, wer ein Objekt löschen muss. Smart Pointer sind RAII für Heap-Objekte: Ihr Typ sagt, wem das Objekt gehört, und sie geben es automatisch frei.",
+    "kern": "Drei Smart Pointer drücken drei Besitzverhältnisse aus:\n\n- `std::unique_ptr<T>`: **genau ein** Besitzer. Nicht kopierbar, nur verschiebbar (`std::move`). So klein und schnell wie ein roher Zeiger. Die erste Wahl.\n- `std::shared_ptr<T>`: **geteilter** Besitz. Ein **Kontrollblock** zählt die Besitzer. Jede Kopie erhöht den Zähler, jeder zerstörte `shared_ptr` senkt ihn, bei null wird das Objekt freigegeben. Die Zähler ändern sich atomar, Kopieren kostet also etwas.\n- `std::weak_ptr<T>`: **beobachtet** ein von `shared_ptr` verwaltetes Objekt, ohne den Zähler zu erhöhen. Mit `lock()` bekommt man vorübergehend einen `shared_ptr`, falls das Objekt noch lebt.\n\nHalten sich zwei Objekte gegenseitig per `shared_ptr` fest, fällt der Zähler nie auf null: ein Leck. Eine Richtung muss deshalb `weak_ptr` oder ein nicht besitzender Zeiger sein. Angelegt wird mit `std::make_unique` und `std::make_shared`.",
+    "merksatz": "`unique_ptr` zuerst; `shared_ptr` nur, wenn wirklich offen ist, wer zuletzt geht; Rückverweise mit `weak_ptr`."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
@@ -52,7 +57,8 @@
         "Richtig. Der Fehler zeigt sich schon beim Kompilieren, nicht erst zur Laufzeit.",
         "Genau das soll `unique_ptr` verhindern.",
         "Das passiert nur mit `std::move(a)`. Ohne `move` gibt es kein stilles Verschieben."
-      ]
+      ],
+      "hinweis": "Wie viele Besitzer erlaubt ein `unique_ptr`, und was müsste eine Kopie also bedeuten?"
     },
     {
       "typ": "code-lesen",
@@ -70,20 +76,21 @@
         ]
       },
       "optionen": [
-        "`3 2`",
         "`1 1`",
-        "`3 3`",
-        "`2 1`"
+        "`2 1`",
+        "`3 2`",
+        "`3 3`"
       ],
-      "korrekt": 0,
+      "korrekt": 2,
       "fest": true,
       "erklaerung": "`a`, `b` und `c` teilen sich ein Objekt, der Zähler steht auf 3. Am Ende des Blocks wird `c` zerstört, der Zähler sinkt auf 2. Das `int` wird erst freigegeben, wenn auch `a` und `b` verschwinden.",
       "begruendungen": [
-        "Richtig.",
         "Jede Kopie eines `shared_ptr` erhöht den Zähler.",
-        "`c` lebt nur im inneren Block.",
-        "Zum Zeitpunkt der ersten Ausgabe existieren drei Besitzer."
-      ]
+        "Zum Zeitpunkt der ersten Ausgabe existieren drei Besitzer.",
+        "Bei der ersten Ausgabe besitzen `a`, `b` und `c` das Objekt, der Zähler steht auf 3. Am Blockende stirbt `c`, und der Zähler sinkt auf 2.",
+        "`c` lebt nur im inneren Block."
+      ],
+      "hinweis": "Zähle zu jedem Ausgabezeitpunkt, wie viele `shared_ptr` gerade leben und auf das Objekt zeigen."
     },
     {
       "typ": "erklaerung",
@@ -113,7 +120,8 @@
         ]
       },
       "fehlerZeile": 3,
-      "erklaerung": "Jedes Kind hält seine Eltern am Leben, und die Eltern halten das Kind am Leben: ein Zyklus. Mit `std::weak_ptr<Knoten> eltern;` (oder einem rohen, nicht besitzenden `Knoten*`, wenn klar ist, dass Eltern ihre Kinder überleben) ist der Zyklus gebrochen."
+      "erklaerung": "Jedes Kind hält seine Eltern am Leben, und die Eltern halten das Kind am Leben: ein Zyklus. Mit `std::weak_ptr<Knoten> eltern;` (oder einem rohen, nicht besitzenden `Knoten*`, wenn klar ist, dass Eltern ihre Kinder überleben) ist der Zyklus gebrochen.",
+      "hinweis": "Wer hält wen am Leben? Folge den `shared_ptr` vom Kind zurück zu den Eltern."
     },
     {
       "typ": "zuordnen",
@@ -142,17 +150,31 @@
       "typ": "multiple-choice",
       "frage": "Warum ist `std::make_shared<Sensor>()` besser als `std::shared_ptr<Sensor>(new Sensor())`?",
       "optionen": [
-        "Objekt und Kontrollblock entstehen in einer einzigen Allokation, und es gibt kein `new` im Code",
-        "`make_shared` erzeugt einen `unique_ptr`",
-        "Mit `new` funktioniert der Referenzzähler nicht"
+        "Objekt und Kontrollblock in einer Allokation, kein `new` im Code",
+        "`make_shared` legt das Objekt auf dem Stack an und spart so Heap",
+        "Mit `new` zählt der Referenzzähler nicht atomar und ist nicht threadsicher"
       ],
       "korrekt": 0,
       "erklaerung": "Mit `new` gibt es zwei Allokationen: das Objekt und den Kontrollblock. `make_shared` legt beide zusammen an. Das ist schneller und speicherfreundlicher. Ausserdem gilt die Regel „kein nacktes `new`“ für den ganzen Code, und Prüfwerkzeuge können sie so einfach durchsetzen.",
       "begruendungen": [
-        "Richtig.",
-        "`make_shared` liefert einen `shared_ptr`.",
-        "Der Zähler funktioniert in beiden Fällen."
+        "`make_shared` legt Objekt und Kontrollblock in einem Speicherblock an: eine Allokation statt zwei. Und im Code steht kein nacktes `new`.",
+        "Auch `make_shared` legt Objekt und Kontrollblock auf dem Heap an, nur eben gemeinsam in einem Block.",
+        "Der Zähler arbeitet in beiden Fällen gleich, atomar und threadsicher. Der Unterschied liegt in der Zahl der Allokationen."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "shared-ptr-ueberall-erklaeren",
+      "frage": "Ein Kollege verwendet überall `std::shared_ptr`, „zur Sicherheit, dann kann nichts hängen“. Erkläre, was gegen diese Gewohnheit spricht und was die bessere Standardwahl ist.",
+      "kernpunkte": [
+        "`shared_ptr` verschleiert, wer ein Objekt besitzt und wann es stirbt",
+        "Jede Kopie kostet atomare Zähleroperationen, dazu kommt ein Kontrollblock",
+        "Gegenseitige `shared_ptr` bilden Zyklen und damit Lecks",
+        "Standardwahl ist `unique_ptr`, `shared_ptr` nur bei echt geteiltem Besitz"
+      ],
+      "musterantwort": "Mit `shared_ptr` überall ist nicht mehr erkennbar, wem ein Objekt gehört und wann es zerstört wird, denn jeder Besitzer kann es beliebig verlängern. Jede Kopie ändert atomar den Zähler, und jedes Objekt braucht einen Kontrollblock. Ausserdem entstehen leicht Zyklen, die nie freigegeben werden. Die bessere Standardwahl ist `unique_ptr` mit genau einem Besitzer. `shared_ptr` nur, wenn mehrere Besitzer wirklich offen lassen, wer zuletzt fertig ist.",
+      "erklaerung": "Funktionen, die ein Objekt nur benutzen, nehmen ohnehin `T&` oder `const T&`, unabhängig davon, wie der Aufrufer es besitzt. Dann hängt die Wahl des Smart Pointers nur am Besitzer.",
+      "hinweis": "Was kostet ein `shared_ptr` bei jeder Kopie, und was sagt sein Typ über die Lebenszeit des Objekts aus?"
     }
   ],
   "praxis": "Im Review sind zwei Muster häufig: `shared_ptr` überall „zur Sicherheit“ (verschleiert, wem was gehört, und kostet Leistung) und Funktionsparameter vom Typ `const std::shared_ptr<T>&`, obwohl `const T&` reichen würde. Frage bei jedem `shared_ptr`: Gibt es wirklich mehrere Besitzer, deren Lebensende man nicht kennt?",

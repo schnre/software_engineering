@@ -9,6 +9,27 @@
     "Ressourcenlecks bei frühen Returns und Exceptions erkennen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Speicher, Dateien, Mutexe, Sockets: Jede Ressource muss genau einmal freigegeben werden. Von Hand klappt das, bis jemand ein frühes `return` einbaut oder eine Exception fliegt. Dann bleibt eine Datei offen oder ein Mutex für immer gesperrt.",
+    "kern": "**RAII** (Resource Acquisition Is Initialization) bindet eine Ressource an die Lebenszeit eines Objekts: Der **Konstruktor** erwirbt sie, der **Destruktor** gibt sie frei.\n\nDas funktioniert, weil C++ eine harte Garantie gibt: Verlässt der Ablauf einen Block, werden die Destruktoren aller dort lebenden lokalen Objekte aufgerufen, egal ob durch Blockende, `return`, `break` oder eine Exception. Sie laufen in **umgekehrter** Reihenfolge der Konstruktion.\n\nEine RAII-Klasse muss ausserdem klären, was beim **Kopieren** passiert. Die vom Compiler erzeugte Kopie kopiert nur die Member, bei einem Handle also nur die Nummer oder den Zeiger, und dann gäben zwei Objekte dieselbe Ressource frei. Deshalb verbietet man das Kopieren oder erlaubt nur das Verschieben.",
+    "code": {
+      "sprache": "cpp",
+      "zeilen": [
+        "void abheben(int betrag) {",
+        "    std::lock_guard sperre(m);   // lock() im Konstruktor",
+        "    if (betrag > konto) return;  // ~lock_guard: unlock()",
+        "    konto -= betrag;",
+        "}                                // ~lock_guard: unlock()"
+      ],
+      "anmerkungen": [
+        {
+          "zeile": 3,
+          "text": "Auch beim frühen `return` läuft der Destruktor und gibt den Mutex frei."
+        }
+      ]
+    },
+    "merksatz": "Wer eine Ressource erwirbt, tut es im Konstruktor; freigegeben wird sie im Destruktor, und den vergisst C++ nie."
+  },
   "schritte": [
     {
       "typ": "code-lesen",
@@ -33,10 +54,11 @@
       "korrekt": 0,
       "erklaerung": "Eine Exception verlässt die Funktion sofort. `fclose` in Zeile 6 wird nie erreicht. Dasselbe passiert bei jedem zusätzlichen `return`, das jemand später einbaut. Manuelles Aufräumen ist zerbrechlich.",
       "begruendungen": [
-        "Richtig. Bei vielen solchen Fehlern gehen dem Prozess irgendwann die Datei-Handles aus.",
+        "Die Exception verlässt die Funktion sofort, Zeile 6 wird nie erreicht. `FILE*` ist ein roher Zeiger ohne Destruktor, also schliesst niemand die Datei.",
         "Automatisch laufen nur Destruktoren. `FILE*` ist ein roher Zeiger ohne Destruktor.",
         "Die Exception wird weitergereicht und kann weiter oben gefangen werden."
-      ]
+      ],
+      "hinweis": "Welche Zeilen werden noch ausgeführt, wenn in Zeile 4 eine Exception fliegt?"
     },
     {
       "typ": "erklaerung",
@@ -82,22 +104,23 @@
         "virtual",
         "!"
       ],
-      "erklaerung": "`~Datei()` ist der Destruktor. `= delete` verbietet das Kopieren, sonst würden zwei Objekte dasselbe Handle schliessen. Wirft der Konstruktor, existiert kein Objekt, und es läuft auch kein Destruktor. Deshalb prüft man direkt im Konstruktor."
+      "erklaerung": "`~Datei()` ist der Destruktor. `= delete` verbietet das Kopieren, sonst würden zwei Objekte dasselbe Handle schliessen. Wirft der Konstruktor, existiert kein Objekt, und es läuft auch kein Destruktor. Deshalb prüft man direkt im Konstruktor.",
+      "hinweis": "Wie schreibt man den Namen eines Destruktors, und wie verbietet man eine Funktion, die der Compiler sonst selbst erzeugen würde?"
     },
     {
       "typ": "multiple-choice",
       "frage": "Warum muss man das Kopieren von `Datei` verbieten (oder selbst sinnvoll definieren)?",
       "optionen": [
-        "Die automatisch erzeugte Kopie kopiert nur den Zeiger. Beide Objekte würden dieselbe Datei schliessen",
-        "Kopien von Dateien sind in C++ grundsätzlich verboten",
-        "Damit der Destruktor schneller läuft"
+        "Die Kopie teilt den Zeiger, beide Objekte schliessen dieselbe Datei",
+        "Der Compiler kann Klassen mit `FILE*`-Membern grundsätzlich nicht kopieren",
+        "Damit beim Kopieren nicht der ganze Dateiinhalt dupliziert wird"
       ],
       "korrekt": 0,
       "erklaerung": "Die vom Compiler erzeugte Kopie macht eine **flache Kopie** (shallow copy) der Member. Für Ressourcen ist das falsch: Der zweite Destruktor schliesst ein bereits geschlossenes Handle, das ist Undefined Behavior. Erlauben kann man stattdessen das Verschieben (Move), dazu mehr in Modul 2.3.",
       "begruendungen": [
-        "Richtig. Das ist ein doppeltes Freigeben.",
-        "Die Sprache verbietet das nicht. Die Klasse muss es selbst festlegen.",
-        "Das hat mit der Geschwindigkeit nichts zu tun."
+        "Die erzeugte Kopie kopiert nur den Zeiger `f_`. Beide Destruktoren rufen `fclose` für dasselbe Handle auf, das zweite Mal ist Undefined Behavior.",
+        "Der Compiler erzeugt sehr wohl eine Kopie, sie kopiert nur den Zeiger. Die Sprache verbietet das nicht, die Klasse muss es selbst tun.",
+        "Eine Kopie von `Datei` würde nur den Zeiger kopieren, nie den Inhalt. Das Problem ist das doppelte Schliessen."
       ]
     },
     {
@@ -153,7 +176,22 @@
         ]
       },
       "fehlerZeile": 6,
-      "erklaerung": "Das frühe `return` verlässt die Funktion mit gesperrtem Mutex. Der nächste `lock()`-Aufruf wartet ewig (Deadlock). Mit `std::lock_guard lock(m);` statt `lock()`/`unlock()` wird der Mutex bei jedem Verlassen der Funktion freigegeben, egal wie."
+      "erklaerung": "Das frühe `return` verlässt die Funktion mit gesperrtem Mutex. Der nächste `lock()`-Aufruf wartet ewig (Deadlock). Mit `std::lock_guard lock(m);` statt `lock()`/`unlock()` wird der Mutex bei jedem Verlassen der Funktion freigegeben, egal wie.",
+      "hinweis": "Verfolge jeden Weg aus der Funktion heraus: Auf welchem davon wird `unlock()` nicht erreicht?"
+    },
+    {
+      "typ": "erklaeren",
+      "id": "lock-guard-statt-unlock-erklaeren",
+      "frage": "Ein Kollege verwendet `m.lock()` und setzt vor jedes `return` sorgfältig ein `m.unlock()`. Sein Code ist im Moment korrekt. Erkläre, warum `std::lock_guard` trotzdem die bessere Wahl ist.",
+      "kernpunkte": [
+        "Der Destruktor eines lokalen Objekts läuft bei jedem Verlassen des Blocks",
+        "Auch eine Exception zwischen `lock()` und `unlock()` gibt den Mutex dann frei",
+        "Auch ein später eingefügtes `return` kann das Freigeben nicht mehr vergessen",
+        "Die Freigabe hängt an der Lebenszeit, nicht an der Disziplin aller Beteiligten"
+      ],
+      "musterantwort": "Mit `std::lock_guard` gibt der Destruktor den Mutex frei, und C++ ruft Destruktoren lokaler Objekte bei jedem Verlassen des Blocks auf. Wirft eine aufgerufene Funktion zwischen `lock()` und `unlock()` eine Exception, bleibt der Mutex beim Kollegen gesperrt, mit `lock_guard` nicht. Und baut später jemand ein weiteres `return` ein, kann er das `unlock()` nicht vergessen. Korrektheit hängt dann an der Lebenszeit, nicht an der Sorgfalt jedes künftigen Bearbeiters.",
+      "erklaerung": "Dasselbe Argument gilt für jede Ressource: Speicher (`unique_ptr`), Dateien (`fstream`), Threads (`jthread`). Paarweise Aufrufe wie `open`/`close` im Code sind ein Hinweis auf eine fehlende RAII-Klasse.",
+      "hinweis": "Welche Wege aus der Funktion gibt es ausser `return`, und was passiert, wenn in einem Jahr jemand die Funktion erweitert?"
     }
   ],
   "praxis": "Sobald du im Code `new`/`delete`, `lock()`/`unlock()`, `fopen`/`fclose` oder `open`/`close` paarweise siehst, ist das im Review ein Hinweis: Hier fehlt eine RAII-Klasse. Für C-Bibliotheken baut man sich oft einen `std::unique_ptr` mit eigenem Deleter: `std::unique_ptr<FILE, decltype(&std::fclose)> f(std::fopen(p, \"w\"), &std::fclose);`.",
