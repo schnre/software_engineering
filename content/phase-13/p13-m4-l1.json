@@ -9,20 +9,25 @@
     "Ein kurzes Design-Dokument gliedern"
   ],
   "dauerMinuten": 5,
+  "theorie": {
+    "warum": "Die beste technische Analyse nützt nichts, wenn die Projektleitung danach nicht weiss, was sie entscheiden soll. Viele Konflikte zwischen Technik und Management entstehen nicht aus Uneinigkeit, sondern aus Nachrichten, die am Leser vorbeigehen.",
+    "kern": "Dieselbe technische Tatsache braucht für verschiedene Menschen verschiedene Worte. Die Leitfrage vor jeder Nachricht: **Wer liest das, und was muss diese Person danach tun oder wissen?** Die Projektleitung braucht die Auswirkung auf Termin, Kosten und Risiko, das Team die technische Ursache.\n\nEin bewährter Aufbau stellt **das Wichtigste an den Anfang**: Ergebnis, Entscheidung oder Bitte, dann die Begründung, dann Details. Wer nur die ersten Sätze liest, weiss trotzdem alles Nötige. Der chronologische Aufbau ist für Schreibende natürlich, für Lesende aber der schwierigste.\n\nFür grössere Vorhaben klärt ein kurzes **Design-Dokument** vor der Umsetzung Problem, Ziele und Nicht-Ziele, Vorschlag, Alternativen und Risiken. Dort sind Fehler im Entwurf am billigsten zu finden.",
+    "merksatz": "Schreib für den Leser, nicht über deinen Weg: Ergebnis zuerst, Details zuletzt."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Die Projektleitung will wissen, warum sich das Release verschiebt. Die Ursache ist ein Data Race im Empfangsthread. Was sagst du?",
       "optionen": [
-        "„Release 2.4 verschiebt sich voraussichtlich um eine Woche. Wir haben einen seltenen Fehler gefunden, der Messwerte verfälschen kann. Den beheben wir lieber jetzt als beim Kunden.“",
-        "„Wir haben ein Data Race zwischen dem CAN-Empfangsthread und dem Verarbeitungsthread, weil der Ringpuffer ohne Acquire-Release-Semantik synchronisiert wird.“",
-        "„Es gibt Probleme mit Threads, das kann dauern.“"
+        "„2.4 verschiebt sich voraussichtlich um eine Woche: Ein seltener Fehler kann Messwerte verfälschen, den beheben wir lieber jetzt als beim Kunden.“",
+        "„Wir haben ein Data Race zwischen dem CAN-Empfangsthread und der Verarbeitung, weil der Ringpuffer ohne Acquire-Release-Semantik synchronisiert wird.“",
+        "„Es gibt Probleme mit Threads, das kann noch eine Weile dauern, genauer weiss ich es nicht.“"
       ],
       "korrekt": 0,
       "erklaerung": "Die Projektleitung muss **entscheiden und planen**. Dafür braucht sie Auswirkung, Grund in verständlichen Worten und eine Einschätzung. Die technischen Details sind für sie nicht nutzbar. Bei Bedarf fragt sie nach, und dann kannst du sie liefern.",
       "begruendungen": [
-        "Richtig.",
-        "Korrekt, aber für die Projektleitung nicht verwertbar.",
+        "Die Projektleitung muss planen und entscheiden. Sie bekommt die Auswirkung, den Grund in verständlichen Worten und eine Einschätzung.",
+        "Fachlich korrekt, aber für die Projektleitung nicht verwertbar: Es fehlen Auswirkung und Termin.",
         "Zu vage: Wie lange? Wie schlimm? Was ist zu tun?"
       ]
     },
@@ -58,17 +63,16 @@
       "typ": "multiple-choice",
       "frage": "Welche Statusnachricht ist am besten?",
       "optionen": [
-        "„Kurz: 2.4 verschiebt sich voraussichtlich um eine Woche. Grund: ein seltener Fehler bei der Messwerterfassung. Optionen: A) Release mit bekanntem Fehler und Patch in zwei Wochen, B) eine Woche später, fehlerfrei. Ich empfehle B. Entscheidung bitte bis Freitag.“",
-        "„Ich habe am Montag angefangen, den Fehler zu suchen, dann am Dienstag die Logs angeschaut, dann …“ (zwei Seiten)",
-        "„Gibt Probleme, lass uns mal ein Meeting machen.“"
+        "„2.4 verschiebt sich voraussichtlich um eine Woche, Grund: seltener Messfehler. Optionen: A) jetzt mit Patch später, B) eine Woche später. Ich empfehle B, Entscheidung bis Freitag.“",
+        "„Am Montag habe ich mit der Fehlersuche begonnen, am Dienstag die Logs geprüft, am Mittwoch …“, chronologisch über zwei Seiten bis zum Ergebnis am Schluss",
+        "„Es gibt leider Probleme mit dem Release, und es könnte länger dauern. Lass uns dazu bald ein Meeting machen, dann erkläre ich alles.“"
       ],
       "korrekt": 0,
-      "fest": true,
       "erklaerung": "Die erste Nachricht beginnt mit dem Ergebnis, nennt den Grund in einem Satz, bietet Optionen mit Folgen, gibt eine Empfehlung und sagt, was gebraucht wird und bis wann. Die chronologische Erzählung versteckt das Wichtige am Ende. Die dritte verschiebt die Arbeit nur in ein Meeting.",
       "begruendungen": [
-        "Richtig.",
-        "Chronologisch ist der natürlichste, aber für Lesende der schwierigste Aufbau.",
-        "Ohne Inhalt kann sich niemand vorbereiten."
+        "Ergebnis zuerst, Grund in einem Satz, Optionen mit Folgen, eine Empfehlung und was bis wann gebraucht wird: Wer nur den Anfang liest, weiss alles Nötige.",
+        "Chronologisch ist für den Schreibenden natürlich, für Lesende aber der schwierigste Aufbau: Das Wichtige steht am Ende.",
+        "Ohne Inhalt kann sich niemand vorbereiten, und die Arbeit wird nur ins Meeting verschoben."
       ]
     },
     {
@@ -78,6 +82,7 @@
     },
     {
       "typ": "lueckentext",
+      "hinweis": "Das Kürzel aus vier Buchstaben stammt aus dem Militär: Die Kernaussage steht ganz oben.",
       "frage": "Ergänze den Namen des Prinzips.",
       "text": "Beim Prinzip {{?}} steht das Wichtigste, also Ergebnis, Entscheidung oder Bitte, am Anfang einer Nachricht.",
       "luecken": [
@@ -99,17 +104,31 @@
       "typ": "multiple-choice",
       "frage": "Wozu dient der Abschnitt **Nicht-Ziele** in einem Design-Dokument?",
       "optionen": [
-        "Er verhindert Missverständnisse und schleichende Erweiterungen, indem er ausdrücklich sagt, was nicht Teil des Vorhabens ist",
-        "Er listet auf, was im Projekt schiefgehen könnte",
-        "Er ist nur eine Formalie und kann leer bleiben"
+        "Er sagt ausdrücklich, was nicht zum Vorhaben gehört, und verhindert so schleichende Erweiterungen",
+        "Er listet auf, was im Projekt schiefgehen könnte und wie das Team dann im Einzelfall darauf reagieren soll",
+        "Er ist eine Formalie der Vorlage und darf leer bleiben, wenn nichts einfällt"
       ],
       "korrekt": 0,
       "erklaerung": "„Nicht-Ziel: Unterstützung mehrerer gleichzeitiger Sensoren“ beendet eine Diskussion, bevor sie beginnt, und gibt allen ein gemeinsames Bild vom Umfang. Viele spätere Konflikte entstehen daraus, dass jemand stillschweigend etwas anderes erwartet hat.",
       "begruendungen": [
-        "Richtig.",
+        "„Nicht-Ziel: mehrere Sensoren gleichzeitig“ beendet eine Diskussion, bevor sie beginnt, und gibt allen ein gemeinsames Bild vom Umfang.",
         "Dafür gibt es den Abschnitt Risiken.",
-        "Gerade dieser Abschnitt spart oft am meisten Zeit."
+        "Gerade dieser Abschnitt spart oft am meisten Zeit, weil er stille Erwartungen sichtbar macht."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "kundennachricht-erklaeren",
+      "frage": "Du musst einer Kundin erklären, warum ihr Gerät nach einem Update gelegentlich falsche Messwerte zeigte. Die Ursache war ein Data Race. Wie baust du die Nachricht auf, und warum so?",
+      "kernpunkte": [
+        "Zuerst, was betroffen ist und was die Kundin tun muss",
+        "Die Ursache in verständlichen Worten statt Fachbegriffen wie Data Race",
+        "Wann und wie der Fehler behoben wird",
+        "Technische Details nur auf Nachfrage oder am Ende"
+      ],
+      "musterantwort": "Ich beginne mit dem, was für die Kundin zählt: Welche Messwerte betroffen sein können und was sie tun soll, etwa das Update auf 2.4.1 installieren. Dann die Ursache in einem verständlichen Satz, zum Beispiel ein seltener Fehler bei gleichzeitigen Zugriffen, nicht „Data Race im Ringpuffer“. Danach, wann der Fehler behoben ist. Technische Details biete ich am Ende oder auf Nachfrage an, denn sie helfen ihr bei keiner Entscheidung.",
+      "erklaerung": "Derselbe Fehler bekommt im Team eine ganz andere Nachricht: Dort sind Ursache, betroffener Code und nächste Schritte das Wichtigste.",
+      "hinweis": "Was muss die Kundin nach dem Lesen tun oder wissen?"
     }
   ],
   "praxis": "Je weiter man als Entwickler kommt, desto mehr Wirkung entsteht durch Kommunikation statt durch eigenen Code: ein Design-Dokument, das ein Team auf eine Linie bringt, eine Statusmeldung, die eine gute Entscheidung ermöglicht, ein README, das neue Leute in einem Tag produktiv macht. Übe es bewusst, z. B. indem du vor dem Absenden jeder wichtigen Nachricht prüfst, ob die ersten zwei Sätze allein reichen würden.",

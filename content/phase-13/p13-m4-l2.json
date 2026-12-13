@@ -9,20 +9,25 @@
     "Beschreiben, woran man einen guten Senior im Team erkennt"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Ein Senior, der jedes Problem selbst löst, wird zum Engpass: Das Team wartet auf ihn, und sein Wissen fehlt, sobald er krank ist oder geht.",
+    "kern": "Gutes Mentoring passt die Unterstützung an **Person und Situation** an. Leitende Fragen helfen, wenn jemand nah an der Lösung ist; wer selbst findet, lernt das Vorgehen und nicht nur das Ergebnis. Pair Programming zeigt Denkweise und Werkzeuge. Direkt sagen ist richtig im Notfall oder bei Wissen, das man nicht herleiten kann. Delegieren mit Sicherheitsnetz baut Verantwortung auf.\n\nDie Grundlage ist **psychologische Sicherheit**: das Gefühl, Fragen stellen, Fehler zugeben und Bedenken äussern zu können, ohne bestraft zu werden. Seniors prägen sie durch ihr Vorbild.\n\nNach einem Fehler fragt man deshalb, warum **das System** ihn durchgelassen hat, nicht wer schuld ist. Wo Schuldige gesucht werden, werden Fehler künftig versteckt.",
+    "merksatz": "Ein guter Senior macht andere besser und sich selbst ersetzbar."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Ein Junior fragt dich, wie er einen Fehler beheben soll. Du kennst die Lösung und könntest sie in zwei Minuten sagen. Es ist kein Notfall. Was bringt ihn langfristig am meisten weiter?",
       "optionen": [
-        "Mit Fragen zur Lösung führen oder kurz gemeinsam daran arbeiten, sodass er sie selbst findet",
-        "Die Lösung direkt sagen, das spart Zeit",
-        "Ihn allein suchen lassen, so lernt er am meisten"
+        "Mit Fragen zur Lösung führen oder kurz zusammen daran arbeiten, damit er sie selbst findet",
+        "Die Lösung direkt sagen, denn das spart beiden Zeit und er sieht, wie es richtig geht",
+        "Ihn ganz allein suchen lassen, denn was man selbst findet, behält man am besten"
       ],
       "korrekt": 0,
       "erklaerung": "Wer die Lösung selbst findet, lernt das Vorgehen, nicht nur das Ergebnis, und fragt beim nächsten ähnlichen Problem nicht mehr. Fragen wie „Was sagt der Backtrace?“ oder „Wo wird dieser Wert zuletzt geschrieben?“ zeigen, wie ein erfahrener Mensch denkt.",
       "begruendungen": [
-        "Richtig.",
-        "Bei echten Notfällen ja. Sonst lernt er dabei wenig.",
+        "Wer die Lösung selbst findet, lernt das Vorgehen, nicht nur das Ergebnis. Leitende Fragen zeigen, wie ein erfahrener Mensch denkt.",
+        "Bei Notfällen ja. Sonst lernt er dabei wenig und fragt beim nächsten Mal wieder.",
         "Ganz ohne Unterstützung verliert er womöglich Stunden und den Mut."
       ]
     },
@@ -58,14 +63,14 @@
       "typ": "multiple-choice",
       "frage": "Ein Junior hat eine fehlerhafte Konfiguration ausgeliefert, die bei Kunden zu Ausfällen führte. Wie gehst du damit um?",
       "optionen": [
-        "Gemeinsam beheben, dann in einer Nachbesprechung fragen, warum das System den Fehler durchgelassen hat, und eine Prüfung ergänzen",
-        "In der Teamrunde deutlich machen, wer den Fehler gemacht hat, damit es nicht wieder passiert",
-        "Ihm die Berechtigung zum Ausliefern entziehen"
+        "Gemeinsam beheben, dann fragen, warum das System den Fehler durchliess, und eine Prüfung ergänzen",
+        "In der Teamrunde deutlich machen, wer den Fehler gemacht hat, damit allen klar ist, dass es nicht wieder passieren darf",
+        "Ihm die Berechtigung zum Ausliefern entziehen, bis er mehr Erfahrung gesammelt hat"
       ],
       "korrekt": 0,
       "erklaerung": "Wenn ein einzelner Fehler eines Menschen zu einem Ausfall führen kann, ist das ein Fehler im **System**: Es fehlt eine Prüfung, ein Review, ein Test. Wer Schuldige sucht, erreicht vor allem, dass Fehler künftig verschwiegen werden. Kritik am Einzelnen gehört, wenn überhaupt, unter vier Augen.",
       "begruendungen": [
-        "Richtig.",
+        "Kann ein einzelner Fehler einen Ausfall verursachen, fehlt eine Prüfung im System. Die zu ergänzen schützt vor dem nächsten Fehler, egal von wem.",
         "Öffentliche Schuldzuweisung zerstört Vertrauen, und künftige Fehler werden versteckt.",
         "Das bekämpft das Symptom, nicht die fehlende Prüfung."
       ]
@@ -91,20 +96,22 @@
       ],
       "erklaerung": "Seniorität zeigt sich weniger an der eigenen Produktivität als an der Wirkung auf andere. Wer der einzige Wissensträger ist, ist für das Team ein Risiko, nicht ein Vorbild. Der *Bus-Faktor* aus Modul 8.2 lässt grüssen.",
       "begruendungen": [
-        "Richtig.",
-        "Richtig.",
+        "Seniorität zeigt sich an der Wirkung auf andere: Wer Kollegen besser macht, vervielfacht den eigenen Beitrag.",
+        "Geteiltes Wissen macht das Team unabhängiger und senkt das Risiko einzelner Wissensträger.",
         "Das ist ein Risiko. Ein guter Senior verteilt dieses Wissen.",
-        "Richtig."
+        "Ein Senior denkt über die eigene Aufgabe hinaus und kümmert sich darum, dass das Ganze funktioniert."
       ]
     },
     {
       "typ": "lueckentext",
+      "hinweis": "Das englische Wort sagt, was in dieser Nachbesprechung niemandem zugewiesen wird.",
       "frage": "Ergänze den Begriff.",
       "text": "Eine Nachbesprechung eines Vorfalls, die nach Ursachen im System statt nach Schuldigen sucht, heisst {{?}} Postmortem.",
       "luecken": [
         {
           "loesungen": [
-            "blameless"
+            "blameless",
+            "Blameless"
           ]
         }
       ],
@@ -115,6 +122,20 @@
         "geheimes"
       ],
       "erklaerung": "Das Ergebnis eines guten Postmortems sind konkrete Verbesserungen: ein neuer Test, eine zusätzliche Prüfung in der Pipeline, eine bessere Warnung. Dann hat der Vorfall das System stärker gemacht."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "schuldfrage-erklaeren",
+      "frage": "Ein Teamleiter will nach jedem Ausfall in der Teamrunde nennen, wer den Fehler verursacht hat, damit alle vorsichtiger werden. Was wird dadurch passieren, und was schlägst du stattdessen vor?",
+      "kernpunkte": [
+        "Fehler werden künftig versteckt oder spät gemeldet",
+        "Die psychologische Sicherheit im Team sinkt",
+        "Führt ein einzelner Fehler zum Ausfall, fehlt eine Prüfung im System",
+        "Stattdessen Blameless Postmortem: Ursachen im System suchen, Prüfungen ergänzen"
+      ],
+      "musterantwort": "Vorsichtiger werden die Leute kaum, sie werden verschwiegener: Fehler werden versteckt oder spät gemeldet, weil niemand öffentlich genannt werden will, und die psychologische Sicherheit sinkt. Dabei zeigt ein Fehler, der allein zu einem Ausfall führt, vor allem eine Lücke im System. Ich schlage Blameless Postmortems vor: Ursachen im System suchen und konkrete Prüfungen, Tests oder Reviews ergänzen.",
+      "erklaerung": "Kritik am Verhalten Einzelner hat ihren Platz, aber unter vier Augen. Öffentlich besprochen wird, was das System künftig besser macht.",
+      "hinweis": "Was tust du mit deinem nächsten Fehler, wenn du weisst, dass er öffentlich deinem Namen zugeordnet wird?"
     }
   ],
   "praxis": "Damit schliesst sich der Kreis dieser App: Vom Linker über Tests, Nebenläufigkeit und Architektur bis zu Entscheidungen und Kommunikation hast du die Werkzeuge kennengelernt, die einen Senior C++-Entwickler ausmachen. Der letzte Schritt passiert nicht hier, sondern im Team: Teile, was du gelernt hast, erkläre es anderen, lass dich reviewen, und hilf anderen, besser zu werden. Wiederhole hier regelmässig, damit das Wissen bleibt.",
