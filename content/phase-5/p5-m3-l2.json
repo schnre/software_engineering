@@ -9,6 +9,14 @@
     "Einschätzen, wann `memory_order_relaxed` genügt"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Compiler und CPU ordnen Speicherzugriffe um, damit Programme schneller laufen. Ein einzelner Thread merkt davon nichts. Ein zweiter Thread kann die Schreibzugriffe aber in einer anderen Reihenfolge sehen, als sie im Quelltext stehen.",
+    "kern": "Das C++-**Speichermodell** legt fest, wann ein Thread die Schreibzugriffe eines anderen garantiert sieht: wenn eine *happens-before*-Beziehung besteht. Ohne sie ist der Zugriff auf gewöhnliche Variablen ein Data Race.\n\nDas wichtigste Werkzeug ist das Paar **release/acquire**:\n\n- Ein Store mit `release` **veröffentlicht**: Schreibzugriffe davor rutschen nicht dahinter.\n- Ein Load mit `acquire` **übernimmt**: Zugriffe danach rutschen nicht davor.\n- Liest der acquire-Load den Wert des release-Stores, sieht der Leser alles, was der Schreiber vorher geschrieben hat.\n\n`memory_order_relaxed` garantiert nur, dass die Operation selbst unteilbar ist, aber keine Ordnung zu anderen Daten. Ohne Angabe gilt `seq_cst`, die strengste und einfachste Ordnung.\n\nx86 ordnet in Hardware streng und verdeckt viele Fehler. ARM und RISC-V ordnen freier, dort zeigen sie sich.",
+    "merksatz": "Veröffentlicht ein Atomic andere Daten, braucht es release beim Schreiben und acquire beim Lesen; `relaxed` nur für Werte, die für sich allein stehen.",
+    "spickzettel": [
+      "synchronisation"
+    ]
+  },
   "schritte": [
     {
       "typ": "code-lesen",
@@ -29,18 +37,19 @@
         ]
       },
       "optionen": [
-        "Ja, `daten` wird ja vor `bereit` geschrieben",
-        "Nein: `relaxed` legt keine Reihenfolge zu anderen Zugriffen fest. Der Zugriff auf `daten` ist damit sogar ein Data Race",
-        "Nein, die Schleife in Thread B endet nie"
+        "Ja: `daten` wird im Code vor `bereit` geschrieben",
+        "Nein: `relaxed` macht nur das Flag atomar, mehr nicht",
+        "Nein: Thread B sieht das Flag womöglich nie und hängt"
       ],
       "korrekt": 1,
       "fest": true,
       "erklaerung": "Compiler und CPU dürfen Speicherzugriffe umordnen, solange es für **einen** Thread keinen Unterschied macht. `relaxed` garantiert nur, dass das Flag selbst atomar ist. Dass B nach dem Flag auch die 42 sieht, ist nicht garantiert. Formal fehlt eine *happens-before*-Beziehung, und der Zugriff auf `daten` ist ein Data Race.",
       "begruendungen": [
         "Im Quelltext ja. Compiler und CPU dürfen die Zugriffe aber umordnen.",
-        "Richtig.",
-        "B sieht das Flag irgendwann. Die Frage ist, ob dann auch `daten` schon sichtbar ist."
-      ]
+        "`relaxed` garantiert nur, dass das Flag selbst unteilbar ist. Es entsteht keine *happens-before*-Beziehung, deshalb ist der Zugriff auf `daten` sogar ein Data Race.",
+        "Implementierungen sollen atomare Stores in angemessener Zeit sichtbar machen, B sieht das Flag also. Die Frage ist, ob dann auch `daten` schon sichtbar ist."
+      ],
+      "hinweis": "Welche Reihenfolge-Garantie gibt `memory_order_relaxed` für Zugriffe auf andere Variablen?"
     },
     {
       "typ": "erklaerung",
@@ -65,12 +74,14 @@
       "luecken": [
         {
           "loesungen": [
-            "release"
+            "release",
+            "seq_cst"
           ]
         },
         {
           "loesungen": [
-            "acquire"
+            "acquire",
+            "seq_cst"
           ]
         }
       ],
@@ -80,7 +91,8 @@
         "relaxed",
         "consume"
       ],
-      "erklaerung": "Schreiben veröffentlicht mit `release`, Lesen übernimmt mit `acquire`. Ganz ohne Angabe (also `seq_cst`) wäre es ebenfalls korrekt. `consume` ist im Standard so problematisch spezifiziert, dass alle Compiler es als `acquire` behandeln. Man sollte es nicht verwenden."
+      "erklaerung": "Schreiben veröffentlicht mit `release`, Lesen übernimmt mit `acquire`. Ganz ohne Angabe (also `seq_cst`) wäre es ebenfalls korrekt. `consume` ist im Standard so problematisch spezifiziert, dass alle Compiler es als `acquire` behandeln. Man sollte es nicht verwenden.",
+      "hinweis": "Thread A muss alles vor dem Store veröffentlichen, Thread B alles nach dem Load übernehmen."
     },
     {
       "typ": "zuordnen",
@@ -116,7 +128,7 @@
       "korrekt": 0,
       "erklaerung": "Beim Zähler interessiert nur, dass keine Erhöhung verloren geht. Die Reihenfolge zu anderen Daten ist egal, und `join()` synchronisiert am Ende ohnehin. In den beiden anderen Fällen veröffentlicht das Atomic andere Daten (das Objekt, auf das der Zeiger zeigt). Dafür braucht es release/acquire.",
       "begruendungen": [
-        "Richtig.",
+        "Beim Zähler zählt nur, dass keine Erhöhung verloren geht. Die Ordnung zu den übrigen Daten liefert am Ende `join()`.",
         "Das ist genau das Beispiel vom Anfang. Hier braucht es release/acquire.",
         "Ohne release/acquire sieht der andere Thread womöglich ein halb konstruiertes Objekt."
       ]
@@ -130,17 +142,30 @@
       "typ": "multiple-choice",
       "frage": "Code mit `memory_order_relaxed` läuft auf dem x86-Testrechner seit Monaten fehlerfrei, auf dem ARM-Gerät gehen sporadisch Daten verloren. Was ist die wahrscheinlichste Erklärung?",
       "optionen": [
-        "x86 ordnet Speicherzugriffe strenger. ARM darf mehr umordnen, deshalb zeigt sich der Fehler erst dort",
-        "Der ARM-Compiler ist fehlerhaft",
-        "ARM-Prozessoren unterstützen keine Atomics"
+        "x86 ordnet Speicherzugriffe strenger und verdeckt den Fehler",
+        "Der ARM-Compiler optimiert fehlerhaft und muss aktualisiert werden",
+        "Der ARM-Prozessor führt Atomics nicht unteilbar aus"
       ],
       "korrekt": 0,
       "erklaerung": "Der Fehler war von Anfang an da. x86 hat ihn nur verdeckt. Deshalb gehören nebenläufige Tests auch auf die Zielarchitektur, und ThreadSanitizer, der solche Fehler unabhängig von der CPU erkennt, in die CI.",
       "begruendungen": [
-        "Richtig.",
+        "Der Fehler war von Anfang an im Code. x86 ordnet in Hardware fast wie acquire/release und verdeckt ihn, ARM ordnet freier und zeigt ihn.",
         "Der Compiler darf genau das tun, was `relaxed` erlaubt.",
-        "ARM hat vollständige Unterstützung für Atomics."
+        "ARM unterstützt Atomics vollständig, jede einzelne Operation bleibt unteilbar."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "zeiger-veroeffentlichen",
+      "frage": "Thread A erzeugt mit `new` ein `Konfiguration`-Objekt und speichert den Zeiger mit `aktuell.store(p, std::memory_order_relaxed)`. Thread B lädt den Zeiger ebenfalls mit `relaxed` und ruft `p->wert()` auf. Auf dem x86-Testrechner läuft alles. Warum ist der Code trotzdem falsch, und wie korrigierst du ihn?",
+      "kernpunkte": [
+        "Der Zeiger veröffentlicht andere Daten: das Objekt, auf das er zeigt",
+        "Mit `relaxed` fehlt die happens-before-Beziehung; B kann ein halb konstruiertes Objekt sehen",
+        "Korrektur: Store mit `release`, Load mit `acquire` (oder `seq_cst`)",
+        "x86 ordnet in Hardware streng und verdeckt den Fehler, ARM nicht"
+      ],
+      "musterantwort": "Das Atomic ist hier nicht nur ein Wert, es veröffentlicht das Objekt dahinter. `relaxed` ordnet aber nur den Zeiger selbst, nicht die Schreibzugriffe des Konstruktors. B kann also den neuen Zeiger sehen, bevor die Felder des Objekts sichtbar sind; formal ist das ein Data Race. Korrekt ist `store` mit `release` und `load` mit `acquire`. Auf x86 fällt der Fehler nicht auf, weil die Hardware streng ordnet, auf ARM kann er auftreten.",
+      "hinweis": "Welche Daten werden über diesen Zeiger an Thread B weitergegeben, ausser dem Zeiger selbst?"
     }
   ],
   "praxis": "Die meisten Entwickler brauchen schwache Speicherordnungen nie selbst. Erkennen musst du sie trotzdem: Im Review fragst du bei jedem `memory_order_relaxed`, ob das Atomic andere Daten veröffentlicht. Wenn ja, ist es fast sicher ein Fehler. Und bei Code, der für ARM gebaut wird, gehören nebenläufige Tests auf echte Hardware oder in QEMU mit mehreren Kernen.",

@@ -9,19 +9,24 @@
     "Den möglichen Gewinn einer Optimierung vorab abschätzen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Bei Performance liegt die Intuition erstaunlich oft daneben. Wer ohne Messung optimiert, macht Code komplizierter, oft an einer Stelle, die kaum Zeit kostet.",
+    "kern": "Der Ablauf ist immer derselbe: **messen, ändern, wieder messen**.\n\n- Ein **Sampling-Profiler** wie `perf` hält das Programm tausende Male pro Sekunde kurz an und notiert, wo es gerade steht. Wo sich die Stichproben häufen, liegen die **Hotspots**. Gemessen wird der Release-Build, mit `-g` für Funktionsnamen.\n- Ein **Mikrobenchmark** vergleicht zwei Varianten einer Funktion. Seine Fallen: Der Optimierer entfernt Code, dessen Ergebnis niemand benutzt. Und die Testdaten passen in den Cache, die echten nicht.\n- Der Gewinn einer Optimierung ist durch den **Anteil** des optimierten Teils begrenzt (Amdahl). Wird ein Teil mit Anteil *p* um Faktor *k* schneller, spart man *p* · (1 − 1/*k*) der Gesamtzeit.\n\nDeshalb fragt man zuerst den Profiler, welcher Teil gross ist.",
+    "merksatz": "Erst messen, wo die Zeit hingeht, dann dort optimieren, dann den Gewinn im ganzen Programm nachmessen."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Ein Programm ist zu langsam. Was ist der erste Schritt?",
       "optionen": [
-        "Mit einem Profiler messen, wo die Zeit tatsächlich verbraucht wird",
+        "Mit einem Profiler messen, wo die Zeit verloren geht",
         "Die Funktionen optimieren, die am kompliziertesten aussehen",
         "Alles auf `-O3` und `-march=native` umstellen und hoffen"
       ],
       "korrekt": 0,
       "erklaerung": "Die Intuition liegt bei Performance erstaunlich oft daneben. Oft verbringt ein Programm 80 % der Zeit in einem kleinen Teil des Codes, und das ist selten der, den man vermutet. Ohne Messung optimiert man an der falschen Stelle und macht dabei den Code komplizierter.",
       "begruendungen": [
-        "Richtig. Erst messen, dann ändern, dann wieder messen.",
+        "Die Intuition liegt bei Performance oft daneben. Erst messen, dann gezielt ändern, dann wieder messen.",
         "Kompliziert heisst nicht langsam.",
         "Compiler-Optionen bringen selten mehr als ein paar Prozent und verschleiern das eigentliche Problem."
       ]
@@ -45,14 +50,14 @@
         ]
       },
       "optionen": [
-        "Bei `Parser::naechstesToken`. Zudem deuten `memmove` und `_M_realloc_insert` darauf hin, dass ein Vektor ohne `reserve` wächst",
-        "Bei `main`, weil dort alles beginnt",
-        "Bei `libc.so.6`: Die C-Bibliothek ist langsam"
+        "Bei `naechstesToken`, danach beim wachsenden Vektor",
+        "Bei `main`, weil dort die ganze Arbeit beginnt",
+        "Bei `libc.so.6`: Die C-Bibliothek ist hier langsam"
       ],
       "korrekt": 0,
       "erklaerung": "Über 60 % in einer Funktion: Dort lohnt sich die Analyse. Interessant ist auch der Rest. `_M_realloc_insert` ist die Funktion, mit der `std::vector` beim Wachsen umzieht, und `memmove` kopiert dabei die Elemente. Zusammen 25 %, die ein einziges `reserve` vermutlich fast beseitigt.",
       "begruendungen": [
-        "Richtig.",
+        "`naechstesToken` hat über 60 % eigene Zeit. `_M_realloc_insert` und `memmove` (zusammen 25 %) deuten auf einen Vektor, der ohne `reserve` wächst.",
         "`main` hat nur 3 % *eigene* Zeit.",
         "`memmove` ist hoch optimiert. Das Problem ist, dass es zu oft aufgerufen wird."
       ]
@@ -76,17 +81,18 @@
         ]
       },
       "optionen": [
-        "Fast nichts: Der Compiler darf die Schleife entfernen, weil das Ergebnis nie benutzt wird",
-        "Genau die Laufzeit von einer Million Aufrufen",
-        "Die Laufzeit inklusive Kompilieren"
+        "Fast nichts: Der Compiler darf die Schleife streichen",
+        "Ziemlich genau die Laufzeit von einer Million Aufrufen",
+        "Vor allem die Zeit für `steady_clock::now()` selbst"
       ],
       "korrekt": 0,
       "erklaerung": "Ist `berechne` inline sichtbar und ohne Seiteneffekte, wirft der Optimierer die ganze Schleife weg. Das Ergebnis ist eine beeindruckende, aber wertlose Zahl nahe null. Deshalb gibt es in Benchmark-Bibliotheken Hilfen wie `benchmark::DoNotOptimize(x)`, die den Compiler zwingen, das Ergebnis zu berechnen.",
       "begruendungen": [
-        "Richtig.",
+        "Ohne Seiteneffekte und ohne genutztes Ergebnis darf der Optimierer die Aufrufe und damit die ganze Schleife entfernen.",
         "Nur, wenn der Compiler die Aufrufe nicht entfernen kann.",
-        "Kompiliert wird vorher, das gehört nie zur Laufzeit."
-      ]
+        "Zwei Aufrufe von `now()` kosten nur Nanosekunden. Entscheidend ist, ob die Schleife überhaupt ausgeführt wird."
+      ],
+      "hinweis": "Was darf der Optimierer mit Code machen, dessen Ergebnis niemand benutzt?"
     },
     {
       "typ": "lueckentext",
@@ -123,23 +129,24 @@
         "ClobberMemory",
         "TEST"
       ],
-      "erklaerung": "`Range` misst für verschiedene Grössen von 1024 bis etwa einer Million. So sieht man, wie die Laufzeit mit der Datenmenge wächst. Die Kopie `auto v = original;` wird mitgemessen. Wer nur das Sortieren messen will, nimmt sie mit `state.PauseTiming()` heraus oder zieht ihre Zeit separat ab."
+      "erklaerung": "`Range` misst für verschiedene Grössen von 1024 bis etwa einer Million. So sieht man, wie die Laufzeit mit der Datenmenge wächst. Die Kopie `auto v = original;` wird mitgemessen. Wer nur das Sortieren messen will, nimmt sie mit `state.PauseTiming()` heraus oder zieht ihre Zeit separat ab.",
+      "hinweis": "Eine Funktion hindert den Optimierer daran, das Ergebnis wegzuwerfen; ein Makro meldet den Benchmark an."
     },
     {
       "typ": "multiple-choice",
       "frage": "Eine Funktion braucht 5 % der Gesamtlaufzeit. Du machst sie 10-mal schneller. Um wie viel wird das Programm schneller?",
       "optionen": [
         "Um etwa 4,5 %",
-        "10-mal",
-        "Um etwa 50 %"
+        "Um etwa 50 %",
+        "Um das 10-Fache"
       ],
       "korrekt": 0,
       "fest": true,
       "erklaerung": "Aus 5 % werden 0,5 %, eingespart sind 4,5 % der Laufzeit. Wieder das Gesetz von Amdahl: Der Gewinn einer Optimierung ist durch den Anteil des optimierten Teils begrenzt. Deshalb zuerst den Profiler fragen, welcher Teil gross ist.",
       "begruendungen": [
-        "Richtig.",
-        "Nur die Funktion ist 10-mal schneller, nicht das ganze Programm.",
-        "Das wäre so, wenn die Funktion die Hälfte der Laufzeit ausmachte."
+        "Aus 5 % der Laufzeit werden 0,5 %. Eingespart sind also nur 4,5 % der Gesamtlaufzeit.",
+        "Das wäre so, wenn die Funktion die Hälfte der Laufzeit ausmachte.",
+        "Nur die Funktion ist 10-mal schneller, nicht das ganze Programm."
       ]
     },
     {
@@ -164,6 +171,18 @@
         }
       ],
       "erklaerung": "Ein typischer Ablauf: Profiler findet den Hotspot, Benchmark vergleicht Varianten dafür, Profiler bestätigt den Gewinn im ganzen Programm. Ein Benchmark ohne vorheriges Profiling optimiert oft eine Stelle, die gar nicht zählt."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "benchmark-ohne-wirkung",
+      "frage": "Eine Kollegin hat `parseZeile()` laut Mikrobenchmark dreimal schneller gemacht. Im ganzen Programm misst das Team aber keinen Unterschied. Nenne zwei mögliche Gründe und wie man das vorher hätte prüfen können.",
+      "kernpunkte": [
+        "`parseZeile()` hat nur einen kleinen Anteil an der Gesamtlaufzeit (Amdahl)",
+        "Der Benchmark misst unrealistisch: Daten im Cache oder vom Optimierer entfernter Code",
+        "Vorher mit einem Profiler am ganzen Programm prüfen, ob die Funktion ein Hotspot ist"
+      ],
+      "musterantwort": "Erstens begrenzt der Anteil den Gewinn: Macht `parseZeile()` nur 2 % der Laufzeit aus, spart Faktor 3 gut 1 %, was im Rauschen untergeht. Zweitens kann der Benchmark selbst täuschen, etwa weil die Testdaten in den Cache passen oder der Optimierer Teile entfernt hat. Ein Profiler am ganzen Programm hätte vorher gezeigt, ob die Funktion überhaupt ein Hotspot ist.",
+      "hinweis": "Was sagt ein Mikrobenchmark über den Anteil der Funktion an der Gesamtlaufzeit aus?"
     }
   ],
   "praxis": "Performance-Diskussionen im Team werden mit Messungen geführt, nicht mit Meinungen. Eine gute Gewohnheit: Jeder Performance-Pull-Request enthält Vorher-nachher-Zahlen unter vergleichbaren Bedingungen. Für kritische Pfade lohnen sich Benchmarks in der CI, die bei Verschlechterungen warnen.",

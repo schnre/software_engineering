@@ -9,19 +9,27 @@
     "Für eine Aufgabe die passende Schnittstelle wählen"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "SPI braucht pro Gerät eine eigene Leitung, UART verbindet nur zwei Teilnehmer. Für viele Sensoren auf einer Platine oder viele Steuergeräte in einer Maschine braucht man echte Busse, an denen alle dieselben Leitungen teilen.",
+    "kern": "Ein Bus braucht zwei Antworten: **Wer ist gemeint?** und **Wer darf senden, wenn zwei gleichzeitig wollen?**\n\n**I²C** nutzt zwei Leitungen, SDA (Daten) und SCL (Takt), beide **Open-Drain** mit Pull-up-Widerständen: Jeder darf eine Leitung nach Low ziehen, High kommt über den Widerstand. Der Master beginnt jede Übertragung mit einer **7-Bit-Adresse** plus Lese-/Schreib-Bit. Nur das gemeinte Gerät bestätigt mit einem **ACK**. Manche Datenblätter nennen die Adresse samt R/W-Bit, also um eine Stelle verschoben.\n\n**CAN** überträgt **differentiell** über CAN-H und CAN-L und ist dadurch störfest über längere Kabel. An beiden Enden sitzt ein Abschlusswiderstand von 120 Ω. Nachrichten haben statt Adressen **Identifier**. Senden zwei gleichzeitig, gewinnt bitweise die **dominante 0**: Wer eine 1 sendet und eine 0 liest, hört auf und versucht es später. Die kleinere ID hat also Vorrang, und nichts geht verloren.",
+    "merksatz": "I²C wählt per Adresse und ACK, CAN entscheidet per Identifier: Die dominante 0 gewinnt, also hat die kleinere ID Vorrang.",
+    "spickzettel": [
+      "busse-und-peripherie"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Bei **I²C** teilen sich viele Geräte dieselben zwei Leitungen SDA und SCL. Wie weiss ein Gerät, dass es gemeint ist?",
       "optionen": [
-        "Der Master sendet nach der Startbedingung eine 7-Bit-Adresse, und nur das Gerät mit dieser Adresse antwortet",
+        "Jede Übertragung beginnt mit der Adresse des Zielgeräts",
         "Jedes Gerät hat eine eigene Chip-Select-Leitung",
-        "Alle Geräte antworten, der Master filtert"
+        "Alle Geräte antworten, und der Master filtert die Antworten"
       ],
       "korrekt": 0,
       "erklaerung": "Das erste Byte jeder Übertragung enthält die Adresse und ein Bit für Lesen oder Schreiben. Das angesprochene Gerät zieht danach SDA kurz auf Low, das **ACK**. Bleibt das ACK aus (**NACK**), ist kein Gerät mit dieser Adresse da oder es ist beschäftigt.",
       "begruendungen": [
-        "Richtig.",
+        "Nach der Startbedingung sendet der Master eine 7-Bit-Adresse und das R/W-Bit. Nur das Gerät mit dieser Adresse antwortet mit einem ACK.",
         "Das ist SPI.",
         "Bei gleichzeitigen Antworten gäbe es ein Durcheinander auf der Leitung."
       ]
@@ -39,7 +47,7 @@
       "fest": true,
       "erklaerung": "`0x90` ist die Adresse bereits um ein Bit nach links geschoben, mit R/W = 0 im niederwertigsten Bit. Die 7-Bit-Adresse ist `0x90 >> 1 = 0x48`. Übergibt man `0x90`, schiebt die Bibliothek nochmals und spricht `0x120 & 0xFF` an. Niemand antwortet.",
       "begruendungen": [
-        "Richtig.",
+        "`0x90` enthält schon das R/W-Bit im niederwertigsten Bit. Die 7-Bit-Adresse ist `0x90 >> 1 = 0x48`.",
         "Das ist die Darstellung mit R/W-Bit.",
         "Das wäre die Leseadresse mit R/W = 1.",
         "Das passt nicht einmal in ein Byte."
@@ -63,14 +71,14 @@
         ]
       },
       "optionen": [
-        "Zwei Geräte antworten, auf den 7-Bit-Adressen `0x48` und `0x68`",
-        "Es sind 48 und 68 Geräte angeschlossen",
+        "Zwei Geräte antworten, auf den Adressen `0x48` und `0x68`",
+        "Es sind 48 und 68 Geräte an zwei Bussen angeschlossen",
         "Der Bus ist defekt, weil fast alle Felder `--` zeigen"
       ],
       "korrekt": 0,
       "erklaerung": "`i2cdetect` spricht jede Adresse an und zeigt die, die mit ACK antworten. `0x48` ist z. B. ein typischer Temperatursensor, `0x68` eine Echtzeituhr oder ein Lagesensor. Zeigt die Tabelle gar nichts, fehlen oft die Pull-ups oder die Versorgung.",
       "begruendungen": [
-        "Richtig.",
+        "`i2cdetect` zeigt jede Adresse, unter der ein Gerät mit ACK antwortet. Hier sind es die 7-Bit-Adressen `0x48` und `0x68`.",
         "Die Zahlen sind Adressen, nicht Anzahlen.",
         "`--` heisst nur: Unter dieser Adresse antwortet niemand. Das ist normal."
       ]
@@ -84,17 +92,17 @@
       "typ": "multiple-choice",
       "frage": "Zwei Steuergeräte beginnen gleichzeitig zu senden, eines mit ID `0x120`, das andere mit ID `0x0F0`. Was passiert?",
       "optionen": [
-        "`0x0F0` gewinnt die Arbitrierung, `0x120` wird danach automatisch erneut gesendet",
-        "Beide Nachrichten werden zerstört",
-        "`0x120` gewinnt, weil die grössere ID wichtiger ist"
+        "`0x120` gewinnt, weil die grössere ID wichtiger ist",
+        "`0x0F0` gewinnt, `0x120` wird danach erneut gesendet",
+        "Beide Nachrichten werden zerstört und später wiederholt"
       ],
-      "korrekt": 0,
+      "korrekt": 1,
       "fest": true,
       "erklaerung": "Die IDs werden vom höchstwertigen Bit an verglichen. Beim ersten Bit, in dem sie sich unterscheiden, sendet `0x0F0` eine dominante 0 und `0x120` eine rezessive 1. Der Sender von `0x120` erkennt das und zieht sich zurück. Deshalb vergibt man zeitkritischen Nachrichten (Bremse, Airbag) kleine IDs.",
       "begruendungen": [
-        "Richtig.",
-        "Die Arbitrierung ist verlustfrei, gerade das ist ihr Vorteil.",
-        "Bei CAN gilt: kleinere ID, höhere Priorität."
+        "Bei CAN gilt: kleinere ID, höhere Priorität.",
+        "Beim ersten unterschiedlichen Bit sendet `0x0F0` eine dominante 0. Der Sender von `0x120` zieht sich zurück und sendet automatisch erneut.",
+        "Die Arbitrierung ist verlustfrei, gerade das ist ihr Vorteil."
       ]
     },
     {
@@ -112,17 +120,30 @@
       "typ": "multiple-choice",
       "frage": "Bei ausgeschaltetem System misst du zwischen CAN-H und CAN-L 120 Ω statt der erwarteten 60 Ω. Was bedeutet das?",
       "optionen": [
-        "Nur ein Abschlusswiderstand ist vorhanden, der zweite fehlt",
-        "Der Bus ist perfekt abgeschlossen",
+        "Einer der beiden Abschlusswiderstände fehlt",
+        "Der Bus ist richtig abgeschlossen",
         "Beide Abschlusswiderstände sind kurzgeschlossen"
       ],
       "korrekt": 0,
       "erklaerung": "Zwei parallele 120-Ω-Widerstände ergeben 60 Ω. Mit nur einem Abschluss entstehen Reflexionen, und bei höheren Datenraten oder langen Leitungen treten sporadische Fehler auf. Ein Multimeter an dieser Stelle gehört zur ersten Fehlersuche bei jedem CAN-Problem.",
       "begruendungen": [
-        "Richtig.",
+        "Zwei parallele 120-Ω-Widerstände ergeben 60 Ω. Misst man 120 Ω, ist nur einer vorhanden.",
         "Richtig abgeschlossen wären es 60 Ω.",
         "Ein Kurzschluss ergäbe nahezu 0 Ω."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "bus-waehlen",
+      "frage": "Ein Steuergerät soll zwölf langsame Sensoren auf seiner eigenen Platine abfragen. Ausserdem tauscht es mit drei anderen Steuergeräten Daten aus, über 10 m Kabel in einer Maschine mit Motoren. Welche Busse wählst du für die beiden Aufgaben, und warum?",
+      "kernpunkte": [
+        "Für die Sensoren I²C: zwei Leitungen für alle, Geräte per Adresse",
+        "SPI bräuchte für zwölf Sensoren zwölf Chip-Select-Leitungen",
+        "Zwischen den Steuergeräten CAN: differentiell und damit störfest über längere Kabel",
+        "CAN löst gleichzeitiges Senden verlustfrei über die Arbitrierung"
+      ],
+      "musterantwort": "Auf der Platine nehme ich I²C: Zwei Leitungen reichen für alle zwölf Sensoren, jeder wird über seine Adresse angesprochen, und die Datenmengen sind klein. SPI wäre schneller, bräuchte aber zwölf Chip-Select-Leitungen. Zwischen den Steuergeräten nehme ich CAN: Die differentielle Übertragung ist störfest gegenüber den Motoren, alle hängen am selben Bus, und senden zwei gleichzeitig, gewinnt die wichtigere Nachricht, ohne dass etwas verloren geht.",
+      "hinweis": "Vergleiche Leitungsanzahl, Strecke und Störumgebung der beiden Aufgaben."
     }
   ],
   "praxis": "In Fahrzeug- und Maschinenprojekten ist CAN allgegenwärtig: Nachrichten werden in einer DBC-Datei beschrieben, Werkzeuge wie candump (Linux SocketCAN) oder Vector CANoe zeichnen auf. Bei I²C ist der Klassiker ein „hängender Bus“, wenn ein Slave mitten in einer Übertragung SDA auf Low hält. Gute Treiber erkennen das und takten SCL ein paar Mal, um den Bus wieder freizubekommen.",

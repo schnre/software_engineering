@@ -9,19 +9,24 @@
     "Typische Einsatzgebiete von Timern kennen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Eine Warteschleife hängt von Taktfrequenz, Optimierungsstufe und Interrupts ab und blockiert die CPU. Für genaue, regelmässige Zeiten und für Signale wie PWM zählt deshalb ein Hardware-Timer, unabhängig von der CPU.",
+    "kern": "Ein Timer teilt seinen Takt mit dem **Prescaler** (PSC) und zählt dann von 0 bis einschliesslich **Auto-Reload** (ARR). Danach beginnt er von vorn und löst ein *Update-Ereignis* aus. Weil beide Register „bis einschliesslich“ zählen, gilt:\n\n`f_update = f_timer / ((PSC + 1) · (ARR + 1))`\n\nDas „+ 1“ ist die häufigste Fehlerquelle.\n\nFür eine **PWM** vergleicht der Timer den Zähler mit dem **Compare-Register** (CCR). Solange der Zähler unter CCR liegt, ist der Ausgang aktiv. Das Tastverhältnis ist `CCR / (ARR + 1)`.\n\nFrequenz und Auflösung hängen zusammen: Bei festem Zähltakt bedeutet eine höhere PWM-Frequenz ein kleineres ARR und damit weniger Stufen für das Tastverhältnis.",
+    "merksatz": "Ein Timer zählt von 0 bis einschliesslich ARR: Schritte pro Periode = ARR + 1, Tastverhältnis = CCR / (ARR + 1)."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Warum benutzt man für eine regelmässige Aufgabe einen Hardware-Timer statt einer Warteschleife?",
       "optionen": [
-        "Der Timer zählt unabhängig von der CPU. Die Zeit ist genau, und die CPU kann in der Zwischenzeit anderes tun oder schlafen",
-        "Warteschleifen sind in C++ verboten",
-        "Timer verbrauchen weniger Flash"
+        "Der Timer zählt in Hardware, die CPU bleibt frei",
+        "Warteschleifen sind in C++ auf Mikrocontrollern verboten",
+        "Ein Timer verbraucht weniger Flash als eine Schleife"
       ],
       "korrekt": 0,
       "erklaerung": "Eine Warteschleife hängt von Taktfrequenz, Optimierungsstufe und Interrupts ab. Jede Änderung verschiebt das Timing, und die CPU ist währenddessen blockiert. Ein Timer zählt in Hardware und meldet sich per Interrupt, DMA-Anfrage oder direkt an einem Pin.",
       "begruendungen": [
-        "Richtig.",
+        "Der Timer zählt unabhängig von der CPU, genau und unbeeinflusst von Optimierung oder Interrupts. Die CPU kann währenddessen anderes tun oder schlafen.",
         "Erlaubt sind sie, aber ungenau und verschwenderisch.",
         "Um Flash geht es nicht."
       ]
@@ -38,16 +43,17 @@
         "sprache": "text",
         "zeilen": ["f_update = f_timer / ((PSC + 1) · (ARR + 1))"]
       },
-      "optionen": ["999", "1000", "83", "84 000"],
-      "korrekt": 0,
+      "optionen": ["83", "999", "1000", "84 000"],
+      "korrekt": 1,
       "fest": true,
       "erklaerung": "84 MHz / (83 + 1) = 1 MHz Zähltakt. Für 1 kHz braucht es 1000 Schritte, also ARR = 999. Das „+ 1“ ist die häufigste Fehlerquelle bei Timer-Berechnungen: Der Zähler läuft von 0 bis einschliesslich ARR.",
       "begruendungen": [
-        "Richtig.",
-        "Mit 1000 wären es 1001 Schritte, also knapp 999 Hz.",
         "83 ist der Prescaler.",
+        "84 MHz / (83 + 1) ergibt 1 MHz Zähltakt. Für 1 kHz braucht es 1000 Schritte, also ARR = 999.",
+        "Mit 1000 wären es 1001 Schritte, also knapp 999 Hz.",
         "Das wäre ohne Prescaler."
-      ]
+      ],
+      "hinweis": "Rechne zuerst den Zähltakt nach dem Prescaler aus, dann die Schritte pro Millisekunde."
     },
     {
       "typ": "code-lesen",
@@ -56,16 +62,17 @@
         "sprache": "text",
         "zeilen": ["Tastverhältnis = CCR / (ARR + 1)"]
       },
-      "optionen": ["25 %", "75 %", "2,5 %", "250 %"],
-      "korrekt": 0,
+      "optionen": ["0,25 %", "2,5 %", "25 %", "75 %"],
+      "korrekt": 2,
       "fest": true,
-      "erklaerung": "250 / 1000 = 25 %. Der Ausgang ist ein Viertel der Periode High. Ob „aktiv“ High oder Low bedeutet, legt der PWM-Modus und die Polarität fest. Lohnt sich im Referenzhandbuch zu prüfen.",
+      "erklaerung": "250 / 1000 = 25 %. Der Ausgang ist ein Viertel der Periode High. Ob „aktiv“ High oder Low bedeutet, legt der PWM-Modus und die Polarität fest. Lohnt sich im Referenzhandbuch zu prüfen. Ist CCR grösser als ARR, bleibt der Ausgang die ganze Periode aktiv, mehr als 100 % gibt es nicht.",
       "begruendungen": [
-        "Richtig.",
-        "75 % wäre der Low-Anteil.",
+        "Das wäre mit ARR = 99 999.",
         "Das wäre mit ARR = 9999.",
-        "Mehr als 100 % gibt es nicht. CCR grösser als ARR bedeutet dauerhaft aktiv."
-      ]
+        "Eine Periode hat ARR + 1 = 1000 Schritte, davon 250 aktiv: 250 / 1000 = 25 %.",
+        "75 % wäre der Anteil, in dem der Ausgang nicht aktiv ist."
+      ],
+      "hinweis": "Wie viele Schritte hat eine Periode, und in wie vielen davon ist der Ausgang aktiv?"
     },
     {
       "typ": "zuordnen",
@@ -89,21 +96,36 @@
       "text": "Bei einer PWM mit ARR = {{?}} entspricht CCR = 50 einem Tastverhältnis von 50 %.",
       "luecken": [{ "loesungen": ["99"] }],
       "auswahl": ["99", "100", "50", "199"],
-      "erklaerung": "50 / (99 + 1) = 50 %. Mit ARR = 99 entspricht jeder CCR-Schritt genau einem Prozent, eine praktische Wahl, wenn die Auflösung reicht."
+      "erklaerung": "50 / (99 + 1) = 50 %. Mit ARR = 99 entspricht jeder CCR-Schritt genau einem Prozent, eine praktische Wahl, wenn die Auflösung reicht.",
+      "hinweis": "Wie viele Schritte muss eine Periode haben, damit 50 genau die Hälfte ist, und wie hängt ARR mit der Schrittzahl zusammen?"
     },
     {
       "typ": "multiple-choice",
       "frage": "Ein Servo braucht alle 20 ms (50 Hz) einen Puls. Der Timer zählt mit 1 MHz. Welcher ARR-Wert passt?",
-      "optionen": ["19 999", "49", "20 000", "999"],
-      "korrekt": 0,
+      "optionen": ["999", "19 999", "20 000", "49 999"],
+      "korrekt": 1,
       "fest": true,
       "erklaerung": "20 ms bei 1 µs pro Schritt sind 20 000 Schritte, also ARR = 19 999. Ein Puls von 1,5 ms (Mittelstellung) entspricht dann CCR = 1500.",
       "begruendungen": [
-        "Richtig.",
-        "Das wäre mit einem Zähltakt von 2,5 kHz.",
+        "Das ergäbe 1 kHz.",
+        "20 ms bei 1 µs pro Schritt sind 20 000 Schritte. Weil von 0 bis einschliesslich ARR gezählt wird, ist ARR = 19 999.",
         "Wieder das „+ 1“: 20 000 ergibt 20 001 Schritte.",
-        "Das ergäbe 1 kHz."
+        "Das wären 50 000 Schritte, also 50 ms oder 20 Hz. Die 50 aus „50 Hz“ gehört nicht in den ARR-Wert."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "pwm-frequenz-aufloesung",
+      "frage": "Ein Gleichstrommotor wird mit einer 1-kHz-PWM angesteuert und pfeift hörbar. Der Timer bekommt 84 MHz. Ein Kollege will auf 20 kHz gehen. Was gewinnt ihr, und was kostet es bei der Auflösung des Tastverhältnisses? Rechne mit PSC = 0.",
+      "kernpunkte": [
+        "Ab etwa 20 kHz liegt die PWM-Frequenz über dem Hörbereich, das Pfeifen verschwindet",
+        "Bei festem Zähltakt verlangt die höhere Frequenz ein kleineres ARR",
+        "Mit PSC = 0 bleiben 84 MHz / 20 kHz, also 4200 Stufen",
+        "Weniger Stufen heisst gröbere Abstufung des Tastverhältnisses"
+      ],
+      "musterantwort": "Eine PWM unter etwa 20 kHz bringt die Motorwicklung im Hörbereich zum Schwingen, deshalb pfeift sie. Bei 20 kHz ist das vorbei. Der Preis ist die Auflösung: Mit PSC = 0 sind es 84 MHz / 20 kHz = 4200 Schritte pro Periode, also ARR = 4199. Das Tastverhältnis lässt sich nur noch in 4200 Stufen einstellen. Für einen Motor reicht das meist bei Weitem.",
+      "erklaerung": "Bei 1 kHz wären mit PSC = 0 sogar 84 000 Stufen möglich, aber ARR ist bei vielen Timern nur 16 Bit breit (höchstens 65 535). Dann muss der Prescaler mithelfen, und die Auflösung sinkt ebenfalls. Eine höhere PWM-Frequenz erhöht ausserdem die Schaltverluste in der Endstufe.",
+      "hinweis": "Wie viele Zählschritte passen bei 84 MHz in eine Periode von 20 kHz?"
     }
   ],
   "praxis": "Timer sind die Arbeitspferde jedes Mikrocontrollers: Systemtakt für das RTOS, PWM für Aktoren, Input Capture für Drehzahlen, Trigger für den ADC. Im Review prüfst du Berechnungen von PSC und ARR (das „+ 1“!), ob die Taktquelle des Timers stimmt (bei STM32 ist sie oft doppelt so hoch wie der APB-Takt) und ob Konstanten wie die Frequenz an einer Stelle stehen, am besten `constexpr` mit `static_assert`.",

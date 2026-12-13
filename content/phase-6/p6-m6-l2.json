@@ -9,20 +9,28 @@
     "Cache- und Lebensdauerfehler bei DMA erkennen"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Bei hohen Datenraten kostet es zu viel, jeden einzelnen Wert per Interrupt abzuholen: Die CPU ist dann hauptsächlich mit Ein- und Austritt aus ISRs beschäftigt, und bei jeder Verzögerung gehen Werte verloren.",
+    "kern": "Ein **DMA-Controller** (Direct Memory Access) überträgt Daten zwischen Peripherie und Speicher, ohne dass die CPU jedes Wort anfasst. Die CPU sagt nur einmal: Quelle, Ziel, Anzahl, Breite und welche Peripherie den nächsten Wert auslöst. Danach meldet sich der DMA per Interrupt, wenn er fertig ist.\n\nIm **zirkulären Modus** beginnt er am Ende sofort wieder vorn. Mit einem **Halb-Interrupt** entsteht daraus eine Doppelpufferung: Die CPU verarbeitet die eine Hälfte, während der DMA die andere füllt. Die Verarbeitung muss fertig sein, bevor der DMA zurückkommt.\n\nZwei neue Fehlerklassen:\n\n- **Lebensdauer**: Der DMA liest oder schreibt noch, nachdem die Funktion zurückgekehrt ist. Der Puffer muss so lange leben wie die Übertragung.\n- **Cache**: Auf Chips mit Daten-Cache (z. B. Cortex-M7) schreibt der DMA ins RAM, die CPU liest womöglich noch alte Daten aus ihrem Cache.",
+    "merksatz": "DMA entlastet die CPU, aber der Puffer muss die Übertragung überleben und auf Chips mit Cache mit dem RAM abgeglichen werden.",
+    "spickzettel": [
+      "busse-und-peripherie"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Ein ADC liefert 100 000 Werte pro Sekunde. Jeder Wert in einer ISR abgeholt kostet etwa 50 Takte. Was ist die bessere Lösung?",
       "optionen": [
-        "Ein **DMA**-Controller kopiert die Werte selbstständig in einen Puffer, die CPU wird nur alle paar hundert Werte benachrichtigt",
-        "Eine schnellere ISR schreiben",
-        "Die Hauptschleife fragt den ADC ständig ab"
+        "Der DMA-Controller kopiert die Werte selbst in einen Puffer",
+        "Eine schnellere ISR schreiben, die nur noch 10 Takte braucht",
+        "Die Hauptschleife fragt den ADC ständig ab (Polling)"
       ],
       "korrekt": 0,
       "erklaerung": "**Direct Memory Access** bedeutet: Ein eigener Baustein überträgt Daten zwischen Peripherie und Speicher, ohne dass die CPU jedes Wort anfassen muss. Bei 100 kHz würden 5 Mio. Takte pro Sekunde allein in ISRs verschwinden, mit DMA fast nichts.",
       "begruendungen": [
-        "Richtig.",
-        "Auch eine schnelle ISR hat den Aufwand für Ein- und Austritt bei jedem Wert.",
+        "Der DMA überträgt jeden Wert ohne die CPU. Sie wird nur alle paar hundert Werte per Interrupt benachrichtigt.",
+        "Auch eine schnelle ISR hat bei jedem Wert den Aufwand für Ein- und Austritt.",
         "Polling bindet die CPU vollständig."
       ]
     },
@@ -46,14 +54,14 @@
     {
       "typ": "multiple-choice",
       "frage": "Abtastrate 48 kHz, Puffer mit 2 · 480 Werten. Wie viel Zeit bleibt für die Verarbeitung einer Hälfte?",
-      "optionen": ["10 ms", "20 ms", "1 ms", "480 ms"],
-      "korrekt": 0,
+      "optionen": ["1 ms", "10 ms", "20 ms", "480 ms"],
+      "korrekt": 1,
       "fest": true,
       "erklaerung": "480 Werte bei 48 000 Werten pro Sekunde füllen sich in 10 ms. In dieser Zeit muss die Verarbeitung der anderen Hälfte fertig sein, inklusive aller Interrupts, die dazwischenkommen.",
       "begruendungen": [
-        "Richtig.",
-        "Das wäre die Zeit für den ganzen Puffer.",
         "Um eine Zehnerpotenz verrechnet.",
+        "480 Werte bei 48 000 Werten pro Sekunde füllen sich in 10 ms. So lange darf die Verarbeitung der anderen Hälfte dauern.",
+        "Das wäre die Zeit für den ganzen Puffer.",
         "Das wäre bei 1 kHz."
       ]
     },
@@ -73,7 +81,8 @@
         ]
       },
       "fehlerZeile": 5,
-      "erklaerung": "Der DMA schreibt direkt ins RAM, die CPU liest aber aus ihrem Cache, wo noch die alten Daten liegen. Vor dem Lesen muss der Bereich ungültig gemacht werden: `SCB_InvalidateDCache_by_Addr(puffer, sizeof(puffer));`. Umgekehrt muss man vor einem Sende-DMA mit `SCB_CleanDCache_by_Addr` den Cache zurückschreiben. Alternativ legt man DMA-Puffer per MPU in einen nicht cachebaren Bereich. Das `alignas(32)` ist richtig: Cache-Operationen arbeiten auf ganzen 32-Byte-Zeilen."
+      "erklaerung": "Der DMA schreibt direkt ins RAM, die CPU liest aber aus ihrem Cache, wo noch die alten Daten liegen. Vor dem Lesen muss der Bereich ungültig gemacht werden: `SCB_InvalidateDCache_by_Addr(puffer, sizeof(puffer));`. Umgekehrt muss man vor einem Sende-DMA mit `SCB_CleanDCache_by_Addr` den Cache zurückschreiben. Alternativ legt man DMA-Puffer per MPU in einen nicht cachebaren Bereich. Das `alignas(32)` ist richtig: Cache-Operationen arbeiten auf ganzen 32-Byte-Zeilen.",
+      "hinweis": "Woher liest die CPU auf einem Cortex-M7 die Daten, und woher soll sie wissen, dass der DMA das RAM verändert hat?"
     },
     {
       "typ": "fehler-finden",
@@ -89,7 +98,8 @@
         ]
       },
       "fehlerZeile": 2,
-      "erklaerung": "`text` liegt auf dem Stack und ist ungültig, sobald die Funktion zurückkehrt. Der DMA liest aber noch Millisekunden später daraus, während andere Funktionen den Stack schon wieder überschreiben. DMA-Puffer müssen so lange leben wie die Übertragung: statisch, in einem Objekt mit passender Lebensdauer oder mit einem Sendepuffer, der erst nach dem Fertig-Interrupt freigegeben wird."
+      "erklaerung": "`text` liegt auf dem Stack und ist ungültig, sobald die Funktion zurückkehrt. Der DMA liest aber noch Millisekunden später daraus, während andere Funktionen den Stack schon wieder überschreiben. DMA-Puffer müssen so lange leben wie die Übertragung: statisch, in einem Objekt mit passender Lebensdauer oder mit einem Sendepuffer, der erst nach dem Fertig-Interrupt freigegeben wird.",
+      "hinweis": "Wie lange lebt `text`, und wie lange liest der DMA noch daraus?"
     },
     {
       "typ": "zuordnen",
@@ -101,6 +111,19 @@
         { "links": "DMA erreicht den Speicher nicht", "rechts": "Puffer in einen RAM-Bereich legen, an dem der DMA-Bus hängt" }
       ],
       "erklaerung": "Der letzte Punkt überrascht viele: Auf manchen Chips (z. B. STM32H7) kann nicht jeder DMA-Controller jeden RAM-Bereich erreichen, etwa nicht das DTCM. Die Bus-Matrix im Referenzhandbuch zeigt das."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "halb-interrupt",
+      "frage": "Ein Kollege lässt den UART-Empfang per DMA im zirkulären Modus in einen Puffer laufen und verarbeitet die Daten erst im Voll-Interrupt, den ganzen Puffer auf einmal. Gelegentlich sind die Daten verfälscht. Warum, und wie hilft der Halb-Interrupt?",
+      "kernpunkte": [
+        "Im zirkulären Modus schreibt der DMA nach dem Voll-Interrupt sofort vorne weiter",
+        "Während die CPU den ganzen Puffer liest, überschreibt der DMA schon den Anfang",
+        "Mit Halb-Interrupt verarbeitet die CPU immer die Hälfte, die der DMA gerade nicht beschreibt",
+        "Die Verarbeitung einer Hälfte muss fertig sein, bevor der DMA sie wieder erreicht"
+      ],
+      "musterantwort": "Im zirkulären Modus hört der DMA nach dem Voll-Interrupt nicht auf, sondern schreibt sofort wieder vorne in den Puffer. Liest die CPU dann den ganzen Puffer, sind die ersten Werte womöglich schon durch neue ersetzt. Mit dem Halb-Interrupt teilt man den Puffer: Ist die erste Hälfte voll, verarbeitet die CPU sie, während der DMA die zweite füllt, und umgekehrt. Das klappt, solange die Verarbeitung einer Hälfte schneller ist als das Füllen der anderen.",
+      "hinweis": "Wohin schreibt der DMA in dem Moment, in dem die CPU den Voll-Interrupt bearbeitet?"
     }
   ],
   "praxis": "DMA steckt hinter fast jeder schnellen Schnittstelle: Audio, Displays, UART mit hoher Datenrate, Messwerterfassung. Die meisten DMA-Fehler sind keine Logikfehler, sondern Fehler beim Speicher: Cache, Lebensdauer, Ausrichtung, Erreichbarkeit. In der Treiber-API hilft es, Puffer als `std::span` mit klar dokumentierter Lebensdauer zu übergeben.",

@@ -9,19 +9,27 @@
     "Typische Verdrahtungs- und Konfigurationsfehler erkennen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Ein Mikrocontroller spricht fast immer mit anderen Chips: Sensoren, Funkmodulen, Displays, einem PC. Dafür gibt es wenige, sehr verbreitete serielle Schnittstellen. Wer ihre Funktionsweise kennt, findet Verdrahtungs- und Einstellungsfehler in Minuten statt Tagen.",
+    "kern": "Seriell heisst: Bits nacheinander über eine Leitung. Die entscheidende Frage ist, **woher der Empfänger weiss, wann ein Bit gilt**.\n\n- **UART** ist **asynchron**: Es gibt keine Taktleitung. Ein Startbit (Low) kündigt jedes Byte an, danach tastet der Empfänger mit seiner **eigenen** Uhr ab. Beide Seiten müssen deshalb dieselbe **Baudrate** und dasselbe Rahmenformat haben. Verbunden wird TX mit RX der Gegenseite, dazu eine gemeinsame Masse.\n- **SPI** ist **synchron**: Der Master liefert den Takt SCK, und mit jedem Takt wandert ein Bit in jede Richtung. Ein **Chip-Select** pro Slave wählt aus, wer gemeint ist. An welcher Flanke abgetastet wird, legen die SPI-Modi (CPOL, CPHA) fest, und beide Seiten müssen denselben verwenden.\n\nDie Spannungspegel müssen zusammenpassen: 3,3-V-Logik ist nicht RS-232 mit ±12 V.",
+    "merksatz": "UART hat keinen Takt, also müssen Baudrate und Format übereinstimmen; SPI bringt den Takt mit, also müssen Modus und Chip-Select stimmen.",
+    "spickzettel": [
+      "busse-und-peripherie"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Warum müssen bei einem **UART** beide Seiten auf dieselbe Baudrate eingestellt sein?",
       "optionen": [
-        "Es gibt keine Taktleitung. Der Empfänger tastet die Bits nach seiner eigenen Uhr ab und muss wissen, wie lang ein Bit dauert",
-        "Weil sonst die Spannungspegel nicht passen",
-        "Weil der Sender sonst kein Startbit senden kann"
+        "Ohne Taktleitung tastet der Empfänger nach eigener Uhr ab",
+        "Weil sonst die Spannungspegel der beiden Seiten nicht passen",
+        "Weil der Sender sonst kein gültiges Startbit erzeugen kann"
       ],
       "korrekt": 0,
       "erklaerung": "UART ist **asynchron**: Nur die fallende Flanke des Startbits synchronisiert den Empfänger. Danach tastet er in der Mitte jedes Bits ab, im Abstand seiner eigenen Baudrate. Weichen die Uhren um mehr als etwa 2 bis 3 % ab, liegen die Abtastpunkte gegen Ende des Rahmens im falschen Bit.",
       "begruendungen": [
-        "Richtig.",
+        "UART ist asynchron: Nur das Startbit synchronisiert. Danach tastet der Empfänger im Abstand seiner eigenen Baudrate ab und muss wissen, wie lang ein Bit dauert.",
         "Die Pegel sind ein eigenes Thema, siehe unten.",
         "Das Startbit sendet der Sender immer. Das Problem liegt beim Empfänger."
       ]
@@ -38,16 +46,17 @@
         "sprache": "text",
         "zeilen": ["Dauer = Bytes · Bits pro Rahmen / Baudrate"]
       },
-      "optionen": ["etwa 8,7 ms", "etwa 6,9 ms", "etwa 0,87 ms", "etwa 87 ms"],
-      "korrekt": 0,
+      "optionen": ["etwa 0,87 ms", "etwa 6,9 ms", "etwa 8,7 ms", "etwa 87 ms"],
+      "korrekt": 2,
       "fest": true,
       "erklaerung": "100 · 10 / 115 200 ≈ 8,7 ms. Wer mit 8 statt 10 Bit rechnet, kommt auf 6,9 ms und unterschätzt den Bedarf um 20 %. Solche Abschätzungen brauchst du ständig: Reicht die Schnittstelle für die Datenmenge? Wie gross muss der Empfangspuffer sein?",
       "begruendungen": [
-        "Richtig.",
-        "Das wäre ohne Start- und Stoppbit gerechnet.",
         "Eine Zehnerpotenz zu wenig.",
+        "Das wäre ohne Start- und Stoppbit gerechnet.",
+        "Ein Rahmen 8N1 hat 10 Bit. 100 · 10 / 115 200 ergibt etwa 8,7 ms.",
         "Eine Zehnerpotenz zu viel."
-      ]
+      ],
+      "hinweis": "Wie viele Bits umfasst ein Rahmen im Format 8N1, wenn man Start- und Stoppbit mitzählt?"
     },
     {
       "typ": "erklaerung",
@@ -69,14 +78,14 @@
       "typ": "multiple-choice",
       "frage": "Ein SPI-Sensor liefert Werte, die wie um ein Bit verschoben aussehen. Was ist die häufigste Ursache?",
       "optionen": [
-        "Ein falscher SPI-Modus (CPOL/CPHA): Der Master tastet an der falschen Flanke ab",
+        "Ein falscher SPI-Modus (CPOL/CPHA)",
         "Eine falsche Baudrate auf dem Slave",
-        "Ein fehlender Pull-up auf MISO"
+        "Ein fehlender Pull-up-Widerstand auf MISO"
       ],
       "korrekt": 0,
       "erklaerung": "Wird an der Flanke abgetastet, an der der Slave das nächste Bit anlegt, liest man jeweils das falsche oder ein halb gewechseltes Bit. Das Datenblatt des Sensors nennt den Modus, oft als Timing-Diagramm. Mit einem Logikanalysator sieht man es in Sekunden.",
       "begruendungen": [
-        "Richtig.",
+        "Bei falschem CPOL/CPHA tastet der Master an der Flanke ab, an der der Slave das nächste Bit anlegt. So verrutschen die Bits um eine Stelle.",
         "Den Takt gibt der Master vor, der Slave hat keine eigene Baudrate.",
         "Das würde eher zu konstanten Werten wie `0xFF` führen."
       ]
@@ -95,15 +104,30 @@
         ]
       },
       "fehlerZeile": 2,
-      "erklaerung": "TX muss immer an RX der Gegenseite, und umgekehrt. Hier treffen zwei Sender aufeinander, und Zeile 3 hat denselben Fehler gespiegelt. Ein Blick mit dem Oszilloskop auf die Leitung zeigt, ob überhaupt jemand sendet. Gemeinsame Masse (Zeile 4) ist richtig und wird übrigens auch oft vergessen."
+      "erklaerung": "TX muss immer an RX der Gegenseite, und umgekehrt. Hier treffen zwei Sender aufeinander, und Zeile 3 hat denselben Fehler gespiegelt. Ein Blick mit dem Oszilloskop auf die Leitung zeigt, ob überhaupt jemand sendet. Gemeinsame Masse (Zeile 4) ist richtig und wird übrigens auch oft vergessen.",
+      "hinweis": "Welcher Anschluss sendet, welcher empfängt, und wer muss mit wem verbunden sein?"
     },
     {
       "typ": "lueckentext",
       "frage": "Ergänze.",
       "text": "Ein UART-Rahmen im Format 8N1 besteht aus 1 Startbit, {{?}} Datenbits und 1 {{?}}.",
-      "luecken": [{ "loesungen": ["8"] }, { "loesungen": ["Stoppbit"] }],
+      "luecken": [{"loesungen": ["8"]}, {"loesungen": ["Stoppbit", "Stopp-Bit", "Stopbit", "Stop-Bit"]}],
       "auswahl": ["8", "Stoppbit", "7", "Paritätsbit"],
-      "erklaerung": "Das N steht für „no parity“. Mit Parität (z. B. 8E1) kommt ein Bit zur Fehlererkennung hinzu, dann sind es 11 Bit pro Byte."
+      "erklaerung": "Das N steht für „no parity“. Mit Parität (z. B. 8E1) kommt ein Bit zur Fehlererkennung hinzu, dann sind es 11 Bit pro Byte.",
+      "hinweis": "Die „8“ und die „1“ im Kürzel 8N1 stehen für zwei der Bestandteile."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "uart-bandbreite",
+      "frage": "Ein Sensor schickt pro Sekunde 300 Messwerte zu je 4 Byte über UART mit 9600 Baud im Format 8N1. Immer wieder fehlen Werte. Rechne nach und erkläre, was los ist und was du änderst.",
+      "kernpunkte": [
+        "8N1 braucht 10 Bit pro Byte: Start, 8 Daten, Stopp",
+        "9600 Baud schaffen damit höchstens 960 Byte pro Sekunde",
+        "Gebraucht werden 1200 Byte pro Sekunde, mehr als die Leitung schafft",
+        "Abhilfe: höhere Baudrate auf beiden Seiten oder weniger Daten senden"
+      ],
+      "musterantwort": "Jedes Byte kostet im Format 8N1 zehn Bit: Startbit, acht Datenbits, Stoppbit. Bei 9600 Baud sind das höchstens 960 Byte pro Sekunde. Der Sensor will aber 300 · 4 = 1200 Byte pro Sekunde senden, also mehr, als die Leitung tragen kann. Puffer laufen über, und Werte gehen verloren. Abhilfe: beide Seiten auf eine höhere Baudrate wie 115 200 stellen oder weniger beziehungsweise kompaktere Daten senden.",
+      "hinweis": "Wie viele Bits kostet ein Byte im Format 8N1, und wie viele Byte pro Sekunde ergibt das bei 9600 Baud?"
     }
   ],
   "praxis": "Die UART-Konsole ist oft die erste und wichtigste Debug-Schnittstelle eines neuen Boards. Wenn nur Zeichensalat ankommt, ist fast immer die Baudrate oder der Takt falsch eingestellt. Wenn gar nichts ankommt, sind TX und RX vertauscht, Masse fehlt oder der Pin hat die falsche Alternativfunktion. Bei SPI lohnt sich bei jedem neuen Gerät ein Blick mit dem Logikanalysator, bevor man stundenlang im Code sucht.",

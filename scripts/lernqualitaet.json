@@ -1,6 +1,6 @@
 {
   "laengeFaktor": 1.4,
   "begruendungMinWoerter": 8,
-  "strikt": [1, 2, 3, 4, 9, 10],
+  "strikt": [1, 2, 3, 4, 5, 6, 9, 10],
   "ausnahmen": []
 }

@@ -9,6 +9,14 @@
     "Parallele Algorithmen der Standardbibliothek korrekt einsetzen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Oft will man nur eine Rechnung im Hintergrund starten und später das Ergebnis abholen. Mit einem rohen `std::thread` braucht das eine gemeinsame Variable, einen Mutex und eigene Fehlerbehandlung, denn eine nicht gefangene Exception im Thread beendet das ganze Programm.",
+    "kern": "Ein **Future** ist ein Kanal für genau ein Ergebnis: Ein Thread legt den Wert oder eine Exception hinein, ein anderer holt ihn mit `get()` ab. `get()` blockiert, bis etwas da ist, und darf nur einmal aufgerufen werden. Eine Exception reist mit und wird beim `get()` erneut geworfen.\n\n`std::async(policy, f)` startet `f` und liefert das Future. Mit `std::launch::async` läuft `f` in einem eigenen Thread, mit `std::launch::deferred` erst beim `get()`. Eine Eigenheit: Der Destruktor eines Futures aus `std::async` wartet, bis die Aufgabe fertig ist.\n\nParallele Algorithmen (C++17) nehmen eine Ausführungsrichtlinie wie `std::execution::par`. Die Bibliothek verteilt die Arbeit auf Threads, **synchronisiert aber nichts**. Für Summen gibt es Algorithmen wie `std::reduce`, die in beliebiger Reihenfolge zusammenfassen dürfen.",
+    "merksatz": "Ein Future transportiert genau ein Ergebnis oder eine Exception über die Thread-Grenze; parallele Algorithmen verteilen Arbeit, schützen aber keine Daten.",
+    "spickzettel": [
+      "synchronisation"
+    ]
+  },
   "schritte": [
     {
       "typ": "code-lesen",
@@ -22,17 +30,18 @@
         ]
       },
       "optionen": [
-        "Es wartet, bis `berechne()` fertig ist, und liefert das Ergebnis oder wirft dessen Exception weiter",
-        "Es startet `berechne()` erst jetzt",
-        "Es bricht `berechne()` ab, falls es noch läuft"
+        "Es wartet auf `berechne()` und liefert dessen Ergebnis",
+        "Es startet `berechne()` erst jetzt und wartet dann darauf",
+        "Es bricht `berechne()` ab, falls es noch nicht fertig ist"
       ],
       "korrekt": 0,
       "erklaerung": "Ein **Future** ist ein Platzhalter für ein Ergebnis, das später kommt. `get()` blockiert, bis es da ist, und darf nur einmal aufgerufen werden. Mit `std::launch::async` ist garantiert, dass die Aufgabe in einem eigenen Thread läuft.",
       "begruendungen": [
-        "Richtig.",
-        "Das wäre bei `std::launch::deferred` so.",
+        "`get()` blockiert, bis das Ergebnis da ist. Hat `berechne()` geworfen, wirft `get()` dieselbe Exception im aufrufenden Thread.",
+        "Das wäre bei `std::launch::deferred` so. Mit `std::launch::async` läuft `berechne()` schon seit Zeile 1.",
         "Ein Future kann eine Aufgabe nicht abbrechen."
-      ]
+      ],
+      "hinweis": "Was garantiert `std::launch::async` über den Startzeitpunkt, und kann ein Future eine laufende Aufgabe beeinflussen?"
     },
     {
       "typ": "erklaerung",
@@ -53,17 +62,18 @@
         ]
       },
       "optionen": [
-        "Zeile 3 blockiert, bis `schreibeLog` fertig ist: Das temporäre Future wartet in seinem Destruktor",
+        "Zeile 3 wartet, bis `schreibeLog` fertig ist",
         "`schreibeLog` läuft im Hintergrund, `zeigeErfolg` sofort",
         "Compilerfehler, weil das Ergebnis nicht verwendet wird"
       ],
       "korrekt": 0,
       "erklaerung": "Ein Future aus `std::async` wartet in seinem Destruktor auf das Ende der Aufgabe. Wird es nicht gespeichert, wird es am Ende der Anweisung zerstört, und der Aufruf ist faktisch synchron. Für echtes „abschicken und vergessen“ braucht man eine Warteschlange oder einen Thread-Pool.",
       "begruendungen": [
-        "Richtig. Eine bekannte Überraschung.",
+        "Das zurückgegebene Future wird nicht gespeichert und am Ende der Anweisung zerstört. Ein Future aus `std::async` wartet in seinem Destruktor auf die Aufgabe.",
         "Das würde passieren, wenn man das Future speichert und erst später zerstört.",
         "Es kompiliert. Viele Standardbibliotheken warnen inzwischen wegen `[[nodiscard]]`."
-      ]
+      ],
+      "hinweis": "Was geschieht mit dem Rückgabewert von `std::async`, der hier nirgends gespeichert wird?"
     },
     {
       "typ": "zuordnen",
@@ -112,10 +122,11 @@
       "korrekt": 0,
       "erklaerung": "Das Future transportiert die Exception über die Thread-Grenze, `get()` wirft sie im aufrufenden Thread erneut. Das ist ein grosser Vorteil gegenüber einem rohen `std::thread`: Dort beendet eine nicht gefangene Exception das ganze Programm.",
       "begruendungen": [
-        "Richtig.",
+        "Das Future speichert die Exception aus dem anderen Thread, und `get()` wirft sie im aufrufenden Thread erneut.",
         "Genau das verhindert das Future.",
         "Das wäre bei einem `std::thread` ohne `try`/`catch` der Fall."
-      ]
+      ],
+      "hinweis": "Wo landet eine Exception, die in der Aufgabe von `std::async` geworfen wird?"
     },
     {
       "typ": "erklaerung",
@@ -134,16 +145,16 @@
         ]
       },
       "optionen": [
-        "Mehrere Threads erhöhen `summe` gleichzeitig: ein Data Race",
-        "`std::for_each` kennt keine Ausführungsrichtlinie",
-        "Nichts, `par` synchronisiert automatisch"
+        "Data Race: Mehrere Threads schreiben gleichzeitig `summe`",
+        "`std::for_each` nimmt keine Ausführungsrichtlinie an",
+        "Nichts: `par` sorgt selbst dafür, dass `summe` geschützt ist"
       ],
       "korrekt": 0,
       "erklaerung": "Die Richtlinie verteilt die Aufrufe auf Threads, synchronisiert aber nichts. Ein `std::atomic<long>` würde das Race beheben, aber alle Threads würden um dieselbe Variable kämpfen und wären womöglich langsamer als seriell. Richtig ist ein Algorithmus, der Teilsummen bildet und am Ende zusammenführt.",
       "begruendungen": [
-        "Richtig.",
+        "Die Ausführungsrichtlinie verteilt die Aufrufe auf mehrere Threads. Alle schreiben ohne Synchronisation auf dieselbe Variable `summe`.",
         "Doch, seit C++17.",
-        "Die Richtlinie synchronisiert nicht."
+        "Die Richtlinie verteilt nur die Arbeit. Synchronisieren muss der Code selbst."
       ]
     },
     {
@@ -168,7 +179,20 @@
         "for_each",
         "sort"
       ],
-      "erklaerung": "`std::reduce` darf die Elemente in beliebiger Reihenfolge und Gruppierung zusammenfassen. Deshalb kann es parallel arbeiten. `std::accumulate` rechnet streng von links nach rechts und hat keine Variante mit Ausführungsrichtlinie. Achtung: Bei Gleitkommazahlen kann `reduce` wegen der anderen Reihenfolge minimal andere Ergebnisse liefern."
+      "erklaerung": "`std::reduce` darf die Elemente in beliebiger Reihenfolge und Gruppierung zusammenfassen. Deshalb kann es parallel arbeiten. `std::accumulate` rechnet streng von links nach rechts und hat keine Variante mit Ausführungsrichtlinie. Achtung: Bei Gleitkommazahlen kann `reduce` wegen der anderen Reihenfolge minimal andere Ergebnisse liefern.",
+      "hinweis": "Gesucht ist ein Algorithmus, der die Elemente in beliebiger Reihenfolge zusammenfassen darf."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "future-statt-thread",
+      "frage": "Vier Konfigurationsdateien sollen parallel eingelesen und geprüft werden. Jede Prüfung liefert ein Ergebnis und kann eine Exception werfen. Warum ist `std::async` mit Futures hier besser geeignet als vier `std::thread`s, die in einen gemeinsamen Vektor schreiben?",
+      "kernpunkte": [
+        "Jedes Future liefert sein Ergebnis direkt zurück, ohne gemeinsame Variable und Mutex",
+        "Eine Exception wird im Future gespeichert und bei `get()` im aufrufenden Thread erneut geworfen",
+        "Bei einem `std::thread` beendet eine nicht gefangene Exception das Programm mit `std::terminate`"
+      ],
+      "musterantwort": "Mit Futures gehört jedes Ergebnis genau einer Aufgabe, und `get()` holt es ab. Ein gemeinsamer Vektor mit Mutex ist nicht nötig. Wirft eine Prüfung, speichert das Future die Exception und `get()` wirft sie im aufrufenden Thread erneut, wo man sie normal fangen kann. Bei einem rohen `std::thread` führt eine nicht gefangene Exception dagegen zu `std::terminate`.",
+      "hinweis": "Überlege für beide Varianten: Wie kommt das Ergebnis zurück, und was passiert, wenn eine Prüfung wirft?"
     }
   ],
   "praxis": "Im Alltag begegnet dir `std::async` vor allem für gelegentliche Hintergrundarbeiten, parallele Algorithmen für rechenintensive Schleifen. Für Server und Echtzeitsysteme nutzt man meist eigene Thread-Pools oder Bibliotheken wie Intel TBB. Mit C++26 kommt `std::execution` (Senders und Receivers) als Standardmodell. Im Review achtest du auf ungespeicherte Futures und auf Lambdas in parallelen Algorithmen, die gemeinsame Daten verändern.",

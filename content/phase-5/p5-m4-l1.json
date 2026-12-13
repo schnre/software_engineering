@@ -9,6 +9,14 @@
     "Padding und False Sharing erkennen"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Ein Zugriff auf den Hauptspeicher dauert etwa hundertmal länger als eine Rechenoperation. Bei grossen Datenmengen entscheidet deshalb oft nicht die Rechnung, sondern die Anordnung der Daten im Speicher über die Laufzeit.",
+    "kern": "Zwischen CPU und Hauptspeicher liegen **Caches**. Sie laden nie einzelne Bytes, sondern ganze **Cache-Zeilen** (cache lines), meist 64 Byte. Daraus folgt fast alles:\n\n- **Fortlaufend lesen ist billig**: Die Nachbarn kommen mit derselben Zeile, und der Prozessor lädt die nächsten voraus. Wer im Speicher springt, bezahlt pro Zugriff eine neue Zeile.\n- **Zusammen liegen, was zusammen gebraucht wird**: Ein `std::vector` von Objekten liegt am Stück, verstreute Heap-Objekte nicht.\n- **Ausrichtung kostet Platz**: Ein `double` beginnt an einer durch 8 teilbaren Adresse. Der Compiler füllt Lücken auf (Padding), die Grösse der Struktur ist ein Vielfaches ihrer Ausrichtung.\n- **False Sharing**: Schreiben zwei Kerne auf verschiedene Variablen in derselben Zeile, wandert die Zeile ständig zwischen ihnen.\n\nC++ legt mehrdimensionale Arrays zeilenweise ab (*row-major*).",
+    "merksatz": "Der Cache denkt in Zeilen zu 64 Byte: Lies fortlaufend, lege zusammen ab, was zusammen gebraucht wird, und trenne, was verschiedene Kerne schreiben.",
+    "spickzettel": [
+      "synchronisation"
+    ]
+  },
   "schritte": [
     {
       "typ": "code-lesen",
@@ -38,10 +46,11 @@
       "fest": true,
       "erklaerung": "In C++ liegen Zeilen eines Arrays hintereinander im Speicher (*row-major*). A liest also fortlaufend, B springt bei jedem Zugriff 16 KB weiter. Bei A nutzt jede geladene Cache-Zeile 16 Werte, und der Prozessor kann vorausladen. Bei B wird pro Wert eine neue Zeile geladen. Gleich viele Rechenschritte, aber völlig unterschiedlich viele Speicherzugriffe.",
       "begruendungen": [
-        "Richtig. Typisch sind Faktoren von 5 bis 10.",
+        "A liest den Speicher fortlaufend und nutzt jede geladene Cache-Zeile ganz aus. B springt bei jedem Zugriff 16 KB weiter.",
         "Genau umgekehrt: B springt im Speicher.",
         "Die Rechenarbeit ist gleich, die Speicherzugriffe nicht."
-      ]
+      ],
+      "hinweis": "In welcher Reihenfolge liegen die Elemente von `m` im Speicher, und welche Variante folgt ihr?"
     },
     {
       "typ": "erklaerung",
@@ -111,7 +120,7 @@
       "korrekt": 0,
       "erklaerung": "Nur im `std::vector<Objekt>` liegen die Objekte direkt hintereinander. Bei `std::list` und bei einem Vektor von Zeigern ist jedes Objekt einzeln auf dem Heap verstreut, und fast jeder Schritt kostet einen Cache-Miss. Darum ist `std::vector` in der Praxis oft selbst dann schneller, wenn eine Liste theoretisch die bessere Komplexität hätte, etwa beim Einfügen in der Mitte.",
       "begruendungen": [
-        "Richtig.",
+        "Nur hier liegen die Objekte selbst direkt hintereinander. Jede geladene Cache-Zeile enthält also mehrere nutzbare Objekte.",
         "Jeder Knoten liegt woanders im Speicher. Das ist für die CPU der schlechteste Fall.",
         "Die Zeiger liegen hintereinander, die Objekte selbst nicht."
       ]
@@ -134,20 +143,21 @@
         ]
       },
       "optionen": [
-        "`24 16`",
         "`10 10`",
         "`16 16`",
+        "`24 16`",
         "`24 24`"
       ],
-      "korrekt": 0,
+      "korrekt": 2,
       "fest": true,
       "erklaerung": "In `A` muss `b` auf 8 Byte ausgerichtet sein: 1 Byte `a`, 7 Byte Lücke, 8 Byte `b`, 1 Byte `c`, 7 Byte Auffüllung bis zum nächsten Vielfachen von 8 = 24. In `B` stehen die beiden `char` direkt hinter `b`: 8 + 1 + 1 + 6 Auffüllung = 16. Gleiche Daten, ein Drittel weniger Speicher.",
       "begruendungen": [
-        "Richtig.",
         "Ohne Ausrichtung wären es 10, aber `double` muss ausgerichtet sein.",
         "In `A` erzwingt die Lage von `b` eine Lücke vorne und eine hinten.",
+        "In `A` braucht `b` 7 Byte Lücke davor und die Struktur 7 Byte Auffüllung danach (24). In `B` passen beide `char` hinter `b` (16).",
         "In `B` passen die beiden `char` in die Auffüllung nach `b`."
-      ]
+      ],
+      "hinweis": "Auf welche Adressen muss ein `double` ausgerichtet sein, und durch welche Zahl muss die Grösse der ganzen Struktur teilbar sein?"
     },
     {
       "typ": "multiple-choice",
@@ -162,16 +172,16 @@
         ]
       },
       "optionen": [
-        "False Sharing: `a` und `b` liegen in derselben Cache-Zeile, die zwischen den Kernen hin- und herwandert",
+        "False Sharing: `a` und `b` teilen sich eine Cache-Zeile",
         "`std::atomic` ist grundsätzlich zu langsam für Zähler",
-        "Zwei Threads können nie schneller sein als einer"
+        "Die beiden Atomics teilen sich intern einen Mutex und warten"
       ],
       "korrekt": 0,
       "erklaerung": "Die beiden Zähler liegen 8 Byte auseinander, also in einer 64-Byte-Zeile. Jeder Schreibzugriff eines Kerns macht die Zeile im Cache des anderen ungültig. Logisch teilen die Threads nichts, physisch alles.",
       "begruendungen": [
-        "Richtig.",
+        "`a` und `b` liegen 8 Byte auseinander, also in derselben 64-Byte-Zeile. Jeder Schreibzugriff eines Kerns macht die Zeile im Cache des anderen ungültig.",
         "Ohne gemeinsame Cache-Zeile wären die beiden Atomics nahezu so schnell wie normale Variablen.",
-        "Mit getrennten Cache-Zeilen skaliert dieser Code gut."
+        "`std::atomic<long>` ist auf gängigen Plattformen lock-free, es gibt keinen Mutex. Gebremst wird über die Cache-Zeile."
       ]
     },
     {
@@ -189,12 +199,14 @@
       "luecken": [
         {
           "loesungen": [
-            "64"
+            "64",
+            "std::hardware_destructive_interference_size"
           ]
         },
         {
           "loesungen": [
-            "64"
+            "64",
+            "std::hardware_destructive_interference_size"
           ]
         }
       ],
@@ -204,7 +216,21 @@
         "8",
         "4096"
       ],
-      "erklaerung": "64 Byte ist die Cache-Zeilengrösse der meisten x86- und ARM-Prozessoren. Portabler ist `std::hardware_destructive_interference_size` aus `<new>`, das allerdings nicht jede Standardbibliothek gleich gut unterstützt. Der Preis: Die Struktur wird 128 statt 16 Byte gross. Das lohnt sich nur bei stark umkämpften Variablen."
+      "erklaerung": "64 Byte ist die Cache-Zeilengrösse der meisten x86- und ARM-Prozessoren. Portabler ist `std::hardware_destructive_interference_size` aus `<new>`, das allerdings nicht jede Standardbibliothek gleich gut unterstützt. Der Preis: Die Struktur wird 128 statt 16 Byte gross. Das lohnt sich nur bei stark umkämpften Variablen.",
+      "hinweis": "Jeder Zähler soll an einer eigenen Cache-Zeile beginnen. Wie gross ist eine Zeile auf den meisten Prozessoren?"
+    },
+    {
+      "typ": "erklaeren",
+      "id": "aos-soa",
+      "frage": "Ein Partikelsystem speichert `struct Partikel { Vec3 pos; Vec3 geschw; Farbe farbe; std::string name; };` in einem `std::vector`. Die heisse Schleife rechnet nur `p.pos += p.geschw * dt`. Warum kann es helfen, die Felder in getrennte Vektoren aufzuteilen (struct of arrays)?",
+      "kernpunkte": [
+        "Der Cache lädt immer ganze Cache-Zeilen, meist 64 Byte",
+        "Im Array von Strukturen werden `farbe` und `name` mitgeladen, obwohl die Schleife sie nicht braucht",
+        "In getrennten Vektoren liegen `pos` und `geschw` dicht, jede geladene Zeile wird voll genutzt"
+      ],
+      "musterantwort": "Der Cache lädt ganze Zeilen zu meist 64 Byte. Liegen die Partikel als Strukturen hintereinander, enthält jede Zeile auch `farbe` und das `std::string`-Objekt, die die Schleife nie liest. Ein grosser Teil der Speicherbandbreite geht so verloren. Liegen `pos` und `geschw` in eigenen Vektoren, besteht jede geladene Zeile nur aus Daten, die gebraucht werden, und der Prozessor kann gut vorausladen.",
+      "erklaerung": "Der Preis: Ein einzelnes Partikel ist auf mehrere Vektoren verteilt, und Code, der alle Felder eines Partikels braucht, wird umständlicher. Die Aufteilung lohnt sich deshalb vor allem für heisse Schleifen über wenige Felder, und nur nach Messung.",
+      "hinweis": "Welche Bytes landen im Cache, wenn die Schleife `pos` und `geschw` eines Partikels liest?"
     }
   ],
   "praxis": "Bei Performance-Problemen in Schleifen über grosse Datenmengen ist das Speicherlayout fast immer wichtiger als die Rechenoperationen selbst. Im Design fragst du: Welche Daten werden zusammen gelesen? Liegen sie zusammen? Im Review: Werden riesige Objekte mit `std::list` oder Vektoren von `unique_ptr` verwaltet, obwohl ein einfacher `std::vector` genügen würde?",
