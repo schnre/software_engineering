@@ -9,6 +9,11 @@
     "Abwägen, wann sich solche Optimierungen lohnen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Viele C++-Programme sind nicht wegen ihrer Algorithmen langsam, sondern wegen unsichtbarer Kopien und Allokationen in Schleifen. Jede einzelne ist billig, millionenfach wiederholt kosten sie Sekunden.",
+    "kern": "Eine **Allokation** fragt den Allokator nach Heap-Speicher. Das kostet oft Dutzende bis Hunderte Nanosekunden, bei mehreren Threads mehr, und verstreut die Daten im Speicher.\n\nWoher Allokationen kommen, die man nicht sieht:\n\n- **Kopien**: Eine Kopie eines `std::string` oder `std::vector` legt einen eigenen Speicherblock an. `auto x : container` und Parameter per Wert kopieren.\n- **Wachsen**: Ein `std::vector` wächst geometrisch. Ist die Kapazität erschöpft, legt er einen grösseren Block an und zieht mit allen Elementen um. `reserve` legt die Kapazität vorab fest.\n- **Kurze Strings** brauchen dank **Small String Optimization** (SSO) oft keinen Heap: Sie passen direkt ins `std::string`-Objekt. Wie viele Zeichen, hängt von der Bibliothek ab.\n\nGünstige, gleich gut lesbare Gewohnheiten nimmt man immer. Aufwendige Umbauten nur dort, wo eine Messung Zeit zeigt.",
+    "merksatz": "Lesen per Referenz, Grösse vorab reservieren, nur gemessene Hotspots aufwendig umbauen."
+  },
   "schritte": [
     {
       "typ": "code-lesen",
@@ -24,16 +29,17 @@
       },
       "optionen": [
         "Vor der Schleife `namen.reserve(100'000);` aufrufen",
-        "`std::list` statt `std::vector` verwenden",
-        "`std::shared_ptr<std::string>` speichern"
+        "`std::list` statt `std::vector`, damit nichts umzieht",
+        "`std::shared_ptr<std::string>` speichern, das kopiert billiger"
       ],
       "korrekt": 0,
       "erklaerung": "Ohne `reserve` wächst der Vektor schrittweise. Jedes Mal, wenn die Kapazität erschöpft ist, legt er einen grösseren Block an und verschiebt alle Elemente dorthin. Mit `reserve` gibt es genau eine Allokation für den Vektor selbst.",
       "begruendungen": [
-        "Richtig.",
-        "Eine Liste braucht eine Allokation pro Element und ist beim Durchlaufen viel langsamer.",
+        "Mit `reserve` legt der Vektor seinen Speicherblock einmal an. Ohne wächst er schrittweise und zieht jedes Mal mit allen Elementen um.",
+        "Eine Liste zieht zwar nie um, braucht aber eine Allokation pro Element und ist beim Durchlaufen viel langsamer.",
         "Das fügt pro Element eine weitere Allokation und einen Referenzzähler hinzu."
-      ]
+      ],
+      "hinweis": "Was tut ein `std::vector`, wenn seine Kapazität bei `push_back` erschöpft ist?"
     },
     {
       "typ": "erklaerung",
@@ -79,11 +85,12 @@
         ]
       },
       "fehlerZeile": 3,
-      "erklaerung": "`auto r` kopiert jede `Messreihe`, samt aller enthaltenen Messwerte. Mit `const auto& r` wird nur gelesen. clang-tidy erkennt das mit `performance-for-range-copy`. Bei `int` oder kleinen Strukturen ist die Kopie dagegen in Ordnung und manchmal sogar schneller."
+      "erklaerung": "`auto r` kopiert jede `Messreihe`, samt aller enthaltenen Messwerte. Mit `const auto& r` wird nur gelesen. clang-tidy erkennt das mit `performance-for-range-copy`. Bei `int` oder kleinen Strukturen ist die Kopie dagegen in Ordnung und manchmal sogar schneller.",
+      "hinweis": "Was entsteht in jedem Schleifendurchlauf, wenn `r` per Wert deklariert ist?"
     },
     {
       "typ": "code-lesen",
-      "frage": "Welche der beiden Variablen fordert typischerweise Heap-Speicher an?",
+      "frage": "Welche der beiden Variablen fordert bei den verbreiteten Standardbibliotheken Heap-Speicher an?",
       "code": {
         "sprache": "cpp",
         "zeilen": [
@@ -92,18 +99,19 @@
         ]
       },
       "optionen": [
-        "Typischerweise nur `b`",
-        "Beide",
-        "Keine von beiden"
+        "Keine von beiden",
+        "Nur `b`",
+        "Beide"
       ],
-      "korrekt": 0,
+      "korrekt": 1,
       "fest": true,
       "erklaerung": "Mit SSO passen bei libstdc++ bis zu 15 Zeichen, bei libc++ bis zu 22 Zeichen direkt ins String-Objekt. Der Standard schreibt SSO nicht vor, aber alle verbreiteten Implementierungen nutzen sie. `a` braucht also keinen Heap, `b` schon.",
       "begruendungen": [
-        "Richtig.",
-        "Kurze Strings kommen dank SSO ohne Heap aus.",
-        "Der lange Text passt in keine SSO-Implementierung."
-      ]
+        "Der lange Text passt in keine SSO-Implementierung.",
+        "Kurze Strings wie `\"kurz\"` passen dank SSO direkt ins String-Objekt. Der lange Text überschreitet jede verbreitete SSO-Grenze.",
+        "Kurze Strings kommen dank SSO ohne Heap aus."
+      ],
+      "hinweis": "Wie viele Zeichen passen bei verbreiteten Implementierungen direkt ins `std::string`-Objekt?"
     },
     {
       "typ": "erklaerung",
@@ -139,23 +147,37 @@
         "resize",
         "push_back"
       ],
-      "erklaerung": "`reserve` ändert nur die Kapazität, die Grösse bleibt 0. `resize(1000)` würde dagegen 1000 Punkte anlegen, und der neue Punkt käme an Position 1000. `push_back(1.0, 2.0)` kompiliert nicht: `push_back` nimmt ein fertiges Objekt, `emplace_back` die Argumente für dessen Konstruktor."
+      "erklaerung": "`reserve` ändert nur die Kapazität, die Grösse bleibt 0. `resize(1000)` würde dagegen 1000 Punkte anlegen, und der neue Punkt käme an Position 1000. `push_back(1.0, 2.0)` kompiliert nicht: `push_back` nimmt ein fertiges Objekt, `emplace_back` die Argumente für dessen Konstruktor.",
+      "hinweis": "Die erste Funktion ändert nur die Kapazität, die zweite baut das Objekt aus den Argumenten für den Konstruktor."
     },
     {
       "typ": "multiple-choice",
       "frage": "Wann solltest du solche Optimierungen anwenden?",
       "optionen": [
-        "Günstige Gewohnheiten wie `const auto&` und `reserve` immer. Aufwendigere Umbauten nur dort, wo der Profiler einen Hotspot zeigt",
-        "Überall und sofort, jede gesparte Allokation zählt",
-        "Nie, der Compiler optimiert das ohnehin weg"
+        "Billige Gewohnheiten immer, aufwendige Umbauten nur bei Hotspots",
+        "Überall und sofort: Jede gesparte Allokation zählt im Programm",
+        "Nie: Der Compiler entfernt Kopien und Allokationen ohnehin"
       ],
       "korrekt": 0,
       "erklaerung": "„Premature optimization is the root of all evil“ heisst nicht, dass man achtlos sein darf. Es heisst: keine aufwendigen, schwer lesbaren Optimierungen ohne Messung. Einfache, idiomatische Varianten, die gleich gut lesbar sind, nimmt man dagegen immer.",
       "begruendungen": [
-        "Richtig.",
+        "Gleich gut lesbare Varianten wie `const auto&` und `reserve` kosten nichts. Aufwendige Umbauten lohnen sich nur, wo der Profiler Zeit misst.",
         "Aufwendige Optimierungen ohne Messung machen Code komplizierter und bringen oft nichts.",
         "Der Compiler darf Kopien von Objekten mit Seiteneffekten (z. B. Allokationen) meist nicht entfernen."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "string-parameter",
+      "frage": "`bool istGueltig(std::string name)` liest `name` nur und wird millionenfach aufgerufen, mit kurzen und mit langen Namen. Welche Signatur schlägst du vor, und warum fällt der Unterschied bei kurzen Namen kleiner aus?",
+      "kernpunkte": [
+        "Per Wert wird bei jedem Aufruf der String kopiert, lange Namen mit Heap-Allokation",
+        "`std::string_view` oder `const std::string&` liest ohne Kopie",
+        "Kurze Namen passen dank SSO ohne Allokation ins String-Objekt"
+      ],
+      "musterantwort": "Per Wert entsteht bei jedem Aufruf eine Kopie. Bei langen Namen heisst das eine Heap-Allokation und eine Freigabe, millionenfach. Da `name` nur gelesen wird, genügt `std::string_view` oder `const std::string&`, dann wird nichts kopiert. Bei kurzen Namen ist der Unterschied kleiner, weil sie dank Small String Optimization direkt im `std::string`-Objekt liegen und die Kopie keinen Heap braucht.",
+      "erklaerung": "`std::string_view` besitzt nichts: Es zeigt nur auf Zeichen, die jemand anderes verwaltet. Für einen Parameter, der während des Aufrufs gelesen wird, ist das ideal. Speichert die Funktion den Namen dagegen, ist ein Parameter per Wert mit `std::move` die bessere Wahl.",
+      "hinweis": "Was passiert bei jedem Aufruf mit dem Argument, wenn der Parameter per Wert übergeben wird?"
     }
   ],
   "praxis": "Die Muster aus dieser Lektion gehören zu den häufigsten Review-Kommentaren in C++-Projekten, und clang-tidy findet viele davon automatisch (`performance-*`). Bei echten Performance-Problemen zeigt heaptrack oft überraschend viele kleine Allokationen in einer einzigen Schleife. Sie zu beseitigen, ist meist einfacher und wirksamer als jede Mikrooptimierung der Rechenschritte.",
