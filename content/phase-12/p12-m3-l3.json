@@ -9,25 +9,34 @@
     "Parser und Schnittstellen mit Fuzzing testen"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "In C und C++ prüft niemand automatisch, ob ein Zugriff innerhalb eines Puffers liegt oder ein Objekt noch lebt. Ein einziger ungeprüfter Längenwert aus einem Funkpaket kann genügen, damit ein Angreifer eigenen Code ausführt.",
+    "kern": "Die häufigsten schweren Lücken in C- und C++-Code sind **Speicherfehler**: Überläufe, Zugriffe nach dem Freigeben, nicht initialisierte Werte. Besonders gefährlich sind sie an **Vertrauensgrenzen**, wo Längen und Inhalte vom Angreifer stammen.\n\nDrei Verteidigungslinien ergänzen sich:\n\n- **Vermeiden**: Längen zuerst prüfen, `std::span` und Container statt roher Zeiger, Codierrichtlinien\n- **Finden**: Sanitizer in Tests und **Fuzzing**. Ein Fuzzer erzeugt Millionen Eingaben und behält jene, die neue Codepfade erreichen (*coverage-guided*).\n- **Erschweren**: **Härtung** im Build, etwa Stack-Kanarienwerte, geprüfte Kopierfunktionen, nicht ausführbarer Speicher. Sie verhindert keinen Fehler, macht das Ausnutzen aber schwerer.\n\nFuzzing braucht Parser, die sich auf dem PC übersetzen lassen, ein weiterer Grund, Logik und Hardware zu trennen.",
+    "merksatz": "Jede Länge, die von aussen kommt, ist eine Behauptung des Angreifers, bis du sie geprüft hast.",
+    "spickzettel": [
+      "safety-security"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Laut Microsoft und Google sind etwa 70 % der schweren Sicherheitslücken in ihren C- und C++-Codebasen von einer Art. Von welcher?",
       "optionen": [
-        "Speicherfehler: Pufferüberläufe, Use-after-free, Lesen nicht initialisierten Speichers",
-        "Falsche Passwörter",
-        "Fehler in Kryptografie-Algorithmen"
+        "Speicherfehler wie Pufferüberläufe, Use-after-free und nicht initialisierter Speicher",
+        "Schwache oder wiederverwendete Passwörter von Benutzern, Administratoren und Diensten",
+        "Fehler in den Algorithmen der eingesetzten Kryptografie-Bibliotheken"
       ],
       "korrekt": 0,
-      "erklaerung": "Darum fordern Behörden wie CISA und NSA einen Fahrplan zu **speichersicheren** Sprachen und Techniken. Für C++-Entwickler heisst das: moderne Sprachmittel nutzen (`span`, Container, RAII, Smart Pointer), Bibliotheken härten, Werkzeuge einsetzen und neue Komponenten an Vertrauensgrenzen eventuell in Rust schreiben. C++26 bringt mit Profilen, gehärteter Standardbibliothek und `std::span::at` weitere Bausteine.",
+      "erklaerung": "Darum fordern Behörden wie CISA und NSA einen Fahrplan zu **speichersicheren** Sprachen und Techniken. Für C++-Entwickler heisst das: moderne Sprachmittel nutzen (`span`, Container, RAII, Smart Pointer), Bibliotheken härten, Werkzeuge einsetzen und neue Komponenten an Vertrauensgrenzen eventuell in Rust schreiben. C++26 bringt mit der gehärteten Standardbibliothek und `std::span::at` weitere Bausteine; an Profilen für sichereres C++ wird gearbeitet.",
       "begruendungen": [
-        "Richtig.",
-        "Passwörter sind ein eigenes Problem, aber nicht die Mehrheit dieser Lücken.",
-        "Die Algorithmen selbst sind selten das Problem."
+        "Microsoft und das Chromium-Projekt haben je rund 70 % ihrer schweren Lücken auf Speicherfehler zurückgeführt. C und C++ prüfen Grenzen und Lebensdauer nicht automatisch.",
+        "Passwörter sind ein eigenes Problem, aber nicht die Mehrheit dieser Lücken in C- und C++-Code.",
+        "Die Algorithmen selbst sind selten das Problem, eher ihre Verwendung."
       ]
     },
     {
       "typ": "fehler-finden",
+      "hinweis": "Woher kommt `nameLaenge`, und wird sie irgendwo gegen die Grösse von `name` geprüft?",
       "frage": "Dieser Code verarbeitet einen Bluetooth-Befehl. Welche Zeile ermöglicht einem Angreifer, Code einzuschleusen?",
       "code": {
         "sprache": "cpp",
@@ -64,6 +73,7 @@
     },
     {
       "typ": "code-lesen",
+      "hinweis": "Wer ruft eine Funktion mit diesem besonderen Namen auf, und woher kommen `daten`?",
       "frage": "Was macht dieser Code?",
       "code": {
         "sprache": "cpp",
@@ -76,16 +86,16 @@
         ]
       },
       "optionen": [
-        "Ein Fuzz-Ziel für libFuzzer: Der Fuzzer ruft die Funktion millionenfach mit erzeugten Eingaben auf und meldet Abstürze und Sanitizer-Befunde",
-        "Ein Unit-Test mit festen Daten",
-        "Der Einstiegspunkt der Firmware"
+        "Ein Fuzz-Ziel: libFuzzer ruft die Funktion millionenfach mit erzeugten Eingaben auf",
+        "Ein Unit-Test, der den Parser einmal mit festen, vorher aufgezeichneten Beispieldaten aufruft",
+        "Der Einstiegspunkt der Firmware, über den Befehle vom Bus ankommen"
       ],
       "korrekt": 0,
       "erklaerung": "Übersetzt mit `clang++ -fsanitize=fuzzer,address` entsteht ein Programm, das sofort mit dem Fuzzing beginnt. Gefundene Eingaben werden als Dateien gespeichert und dienen danach als Regressionstests. In der CI laufen Fuzzer oft einige Minuten pro Build, über Nacht länger, oder dauerhaft in Diensten wie OSS-Fuzz.",
       "begruendungen": [
-        "Richtig.",
-        "Die Daten werden vom Fuzzer erzeugt, nicht fest vorgegeben.",
-        "Das ist ein Testeinstieg auf dem PC."
+        "`LLVMFuzzerTestOneInput` ist die Schnittstelle von libFuzzer. Der Fuzzer erzeugt die Daten, verändert erfolgreiche Eingaben weiter und meldet Abstürze und Sanitizer-Befunde.",
+        "Die Daten kommen vom Fuzzer, sie sind nicht fest vorgegeben.",
+        "Das ist ein Testeinstieg auf dem PC, kein Teil der Firmware."
       ]
     },
     {
@@ -103,17 +113,31 @@
         ]
       },
       "optionen": [
-        "Der Fuzzer hat eine Eingabe gefunden, die in `befehl.cpp` Zeile 5 einen Stack-Pufferüberlauf von 200 Byte auslöst, und sie als Datei gespeichert",
-        "Der Fuzzer selbst ist abgestürzt",
-        "Der Test war erfolgreich, es gibt keine Fehler"
+        "Eine Eingabe löst in `befehl.cpp` Zeile 5 einen Stack-Pufferüberlauf aus und ist gespeichert",
+        "Der Fuzzer selbst ist abgestürzt, weil sein Korpus zu gross geworden ist",
+        "Kein Fehler: ASan meldet nur, dass der Fuzzer viel Speicher kopiert hat"
       ],
       "korrekt": 0,
       "erklaerung": "Das ist genau der Fehler aus der Übung oben, in 40 Sekunden gefunden. Mit `./befehl_fuzzer crash-3f1a9c0e` lässt er sich reproduzieren und im Debugger untersuchen. Nach dem Fix gehört die Datei in den Korpus und in die Regressionstests.",
       "begruendungen": [
-        "Richtig.",
-        "Der Absturz liegt im getesteten Code, ASan hat ihn erkannt.",
-        "Ein Befund von ASan ist ein echter Fehler."
+        "ASan meldet einen Schreibzugriff von 200 Byte über einen Stack-Puffer in `verarbeiteBefehl`, Zeile 5. Die auslösende Eingabe liegt in `crash-3f1a9c0e`.",
+        "Der Absturz liegt im getesteten Code, ASan hat ihn dort erkannt.",
+        "`stack-buffer-overflow` ist ein echter Fehler, kein Hinweis auf Speicherverbrauch."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "fuzzing-vs-unittest-erklaeren",
+      "frage": "Warum findet ein Fuzzer zusammen mit AddressSanitizer einen Fehler wie den Bluetooth-Überlauf dieser Lektion zuverlässiger als handgeschriebene Unit-Tests?",
+      "kernpunkte": [
+        "Unit-Tests prüfen nur Eingaben, an die jemand gedacht hat",
+        "Der Fuzzer erzeugt Millionen Eingaben, auch absurde Längen",
+        "Er verändert gezielt Eingaben weiter, die neue Codepfade erreichen",
+        "ASan meldet den Überlauf sofort, auch wenn das Programm nicht abstürzt"
+      ],
+      "musterantwort": "Unit-Tests enthalten die Eingaben, an die ihr Autor gedacht hat, und eine Länge von 200 für einen 16-Byte-Namen gehört selten dazu. Ein Fuzzer erzeugt Millionen Eingaben und verändert gezielt jene weiter, die neue Codepfade erreichen, so trifft er auch absurde Längen. Ohne Sanitizer würde ein kleiner Überlauf oft gar nicht auffallen; AddressSanitizer meldet ihn sofort mit Zeile und Grösse.",
+      "erklaerung": "Die gefundene Eingabe wird danach zum festen Testfall. So ergänzen sich beide: Der Fuzzer findet unerwartete Eingaben, die Unit-Tests halten das Ergebnis fest.",
+      "hinweis": "An welche Eingaben denkt ein Mensch beim Schreiben eines Tests, und was passiert bei einem kleinen Überlauf ohne Sanitizer?"
     }
   ],
   "praxis": "Ein wirksames Security-Programm für Embedded-C++ besteht aus wenigen, konsequent umgesetzten Bausteinen: Bedrohungsanalyse, Codierrichtlinie mit Werkzeugprüfung, Härtungsoptionen im Build, Sanitizer in den Tests, Fuzzing aller Parser an Vertrauensgrenzen, SBOM und ein Prozess für Schwachstellenmeldungen und Updates. Als Senior-Entwickler sorgst du dafür, dass diese Bausteine Teil der normalen Pipeline sind, nicht ein Projekt am Ende.",

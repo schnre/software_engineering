@@ -9,6 +9,14 @@
     "Kryptografische Bausteine richtig einsetzen"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Ein vernetztes Gerät, das jede Firmware startet, gehört dem, der als Erster eine eigene einspielt. Und ein Schlüssel, der auf allen Geräten gleich ist, ist nach dem ersten ausgelesenen Gerät für alle verloren.",
+    "kern": "**Secure Boot** baut eine **Vertrauenskette** (*chain of trust*): Ein unveränderlicher **Root of Trust** im Chip prüft die Signatur des Bootloaders, dieser die der Firmware, diese die der Anwendungen. Nur geprüfter Code läuft. Ein Glied ohne Prüfung macht die ganze Kette wertlos.\n\nDie Kryptobausteine haben verschiedene Aufgaben: **Signaturen** belegen Echtheit, und jeder kann sie prüfen. **MACs** schützen mit einem gemeinsamen geheimen Schlüssel. **Authentifizierte Verschlüsselung** wie AES-GCM schützt Vertraulichkeit und Integrität zugleich, aber nur, wenn jede **Nonce** pro Schlüssel einmalig ist.\n\nDie meisten Fehler entstehen nicht im Algorithmus, sondern in der Verwendung: Schlüssel im Klartext, gleiche Schlüssel auf allen Geräten, Vergleiche, deren Laufzeit etwas verrät.",
+    "merksatz": "Geprüfte Bibliotheken für die Kryptografie, eigene Sorgfalt für Schlüssel, Nonces und Vergleiche.",
+    "spickzettel": [
+      "safety-security"
+    ]
+  },
   "schritte": [
     {
       "typ": "reihenfolge",
@@ -35,6 +43,7 @@
     },
     {
       "typ": "fehler-finden",
+      "hinweis": "Hängt die Laufzeit der Funktion davon ab, wie viele Bytes übereinstimmen?",
       "frage": "Dieser Code prüft ein Authentifizierungs-Token. Welche Zeile ist eine Schwachstelle?",
       "code": {
         "sprache": "cpp",
@@ -54,20 +63,21 @@
       "typ": "multiple-choice",
       "frage": "Wo speichert man den privaten Schlüssel, mit dem sich ein Gerät gegenüber der Cloud ausweist, am besten?",
       "optionen": [
-        "In einem **Secure Element** oder einem geschützten Bereich (TrustZone, Secure Enclave), aus dem er nicht ausgelesen werden kann. Er wird pro Gerät in der Fertigung erzeugt",
-        "Als Konstante im Quellcode, für alle Geräte gleich",
-        "In einer Datei auf der SD-Karte"
+        "Pro Gerät in der Fertigung erzeugt, in einem Secure Element, aus dem er nicht auslesbar ist",
+        "Als Konstante in der Firmware, für alle Geräte gleich, damit Updates einfach bleiben",
+        "Verschlüsselt im Flash, mit einem zweiten Schlüssel, der ebenfalls in der Firmware steht"
       ],
       "korrekt": 0,
       "erklaerung": "Ein Secure Element (z. B. Microchip ATECC608, NXP SE050, Infineon OPTIGA) führt Signaturen selbst aus. Der Schlüssel verlässt den Chip nie, auch nicht bei physischem Zugriff. Mit einem Schlüssel pro Gerät betrifft ein kompromittiertes Gerät nur sich selbst. Der Schlüssel für die Firmware-Signatur gehört dagegen nie auf ein Gerät, sondern in ein HSM beim Hersteller.",
       "begruendungen": [
-        "Richtig.",
-        "Dann reicht ein ausgelesenes Gerät, um alle zu kompromittieren.",
-        "Eine SD-Karte kann jeder auslesen."
+        "Ein Secure Element führt Signaturen selbst aus, der Schlüssel verlässt den Chip nie. Und ein kompromittiertes Gerät betrifft nur sich selbst.",
+        "Dann reicht ein ausgelesenes Gerät, um sich als jedes andere auszugeben.",
+        "Wer die Firmware ausliest, hat auch den zweiten Schlüssel. Die Verschlüsselung verschiebt das Problem nur."
       ]
     },
     {
       "typ": "code-lesen",
+      "hinweis": "Was bedeutet *number used once*, und wie oft wird `NONCE` hier verwendet?",
       "frage": "Was ist das Problem dieser Verschlüsselung von Telemetrie-Nachrichten?",
       "code": {
         "sprache": "cpp",
@@ -80,25 +90,52 @@
         ]
       },
       "optionen": [
-        "Die Nonce ist für jede Nachricht gleich. Bei AES-GCM zerstört eine wiederverwendete Nonce die Vertraulichkeit und erlaubt das Fälschen von Nachrichten",
-        "AES-GCM ist veraltet",
-        "Die Nonce ist zu lang"
+        "Dieselbe Nonce für jede Nachricht zerstört bei AES-GCM Vertraulichkeit und Integrität",
+        "AES-GCM gilt als veraltet und sollte durch eine eigene, schnellere XOR-Verschlüsselung ersetzt werden",
+        "Die Nonce ist mit 96 Bit zu kurz, GCM braucht mindestens 128 Bit"
       ],
       "korrekt": 0,
       "erklaerung": "Eine **Nonce** (*number used once*) darf mit demselben Schlüssel nie zweimal verwendet werden. Üblich ist ein Zähler, der über Neustarts hinweg im Flash weitergeführt wird, oder ein ausreichend langer Zufallswert aus einem echten Zufallsgenerator. Noch einfacher und robuster: TLS oder DTLS verwenden, das diese Details korrekt erledigt.",
       "begruendungen": [
-        "Richtig.",
-        "AES-GCM ist Standard und sicher, wenn man es richtig verwendet.",
+        "Eine Nonce darf mit demselben Schlüssel nie zweimal vorkommen. Wiederholt sie sich, lassen sich Klartexte vergleichen und Nachrichten fälschen.",
+        "AES-GCM ist Standard und sicher, wenn man es richtig verwendet. Eigene Kryptografie ist fast immer schwächer.",
         "96 Bit ist die empfohlene Nonce-Länge für GCM."
       ]
     },
     {
       "typ": "lueckentext",
+      "hinweis": "Wie heisst der Anfang einer Vertrauenskette, und wofür steht das Wort *Nonce*?",
       "frage": "Ergänze.",
       "text": "Die Vertrauenskette beginnt beim unveränderlichen {{?}} of Trust. Eine Nonce darf mit demselben Schlüssel {{?}} wiederverwendet werden.",
-      "luecken": [{ "loesungen": ["Root"] }, { "loesungen": ["nie"] }],
+      "luecken": [
+        {
+          "loesungen": [
+            "Root"
+          ]
+        },
+        {
+          "loesungen": [
+            "nie",
+            "niemals"
+          ]
+        }
+      ],
       "auswahl": ["Root", "nie", "Chain", "selten"],
       "erklaerung": "Beides sind Grundregeln, bei deren Verletzung die übrigen Massnahmen wertlos werden."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "rueckfall-bootloader-erklaeren",
+      "frage": "Ein Gerät prüft beim Start die Signatur der Firmware. Für Notfälle gibt es aber einen Rückfall-Bootloader, der über UART jede Firmware ohne Prüfung annimmt. Bewerte diesen Entwurf.",
+      "kernpunkte": [
+        "Eine Vertrauenskette ist nur so stark wie ihr schwächstes Glied",
+        "Über den Rückfallweg läuft beliebiger Code, Secure Boot ist umgangen",
+        "Wer Zugang zur UART hat, kann manipulierte Firmware einspielen",
+        "Auch der Rückfallweg muss Signaturen prüfen oder im Feld gesperrt sein"
+      ],
+      "musterantwort": "Die Vertrauenskette ist nur so stark wie ihr schwächstes Glied. Der Rückfall-Bootloader startet Firmware ohne Prüfung, also kann jeder, der an die UART kommt, manipulierte Firmware einspielen, und die Signaturprüfung im Normalfall ist wertlos. Auch der Notfallweg muss Signaturen prüfen oder im ausgelieferten Gerät gesperrt sein.",
+      "erklaerung": "Debug-Zugang, Fertigungs-Testmodus und Rückfall-Bootloader sind typische Hintertüren. Sie gehören in die Bedrohungsanalyse und müssen beim Übergang in den Feldbetrieb geschlossen werden.",
+      "hinweis": "Welche Firmware startet, wenn jemand den Rückfallweg benutzt?"
     }
   ],
   "praxis": "Kryptografie im Produkt ist zu einem grossen Teil Schlüsselverwaltung: Wer erzeugt Schlüssel, wo liegen sie, wie werden sie in der Fertigung eingebracht, wie werden sie erneuert oder widerrufen? Plane das mit Produktion und Betrieb zusammen. Und: Debug-Zugang, Fertigungs-Testmodus und Rückfall-Bootloader sind häufige Hintertüren, die im Feld geschlossen sein müssen.",

@@ -9,21 +9,29 @@
     "Gegenmassnahmen zuordnen und die regulatorischen Anforderungen kennen"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Security-Massnahmen ohne Analyse landen oft an der falschen Stelle: Die Telemetrie ist verschlüsselt, aber die Debug-Schnittstelle steht offen. Zudem verlangen Gesetze wie der Cyber Resilience Act inzwischen Security über den ganzen Lebenszyklus.",
+    "kern": "Eine **Bedrohungsanalyse** (*threat modeling*) beginnt mit einem **Datenflussdiagramm**: Akteure, Prozesse, Datenspeicher und die Flüsse dazwischen. Entscheidend sind die **Vertrauensgrenzen**, an denen Daten aus weniger vertrauenswürdiger Umgebung kommen: Netz, Funk, USB, Debug-Schnittstellen, Busse und das Gerät selbst in der Hand eines Angreifers.\n\nFür jedes Element prüft **STRIDE** sechs Bedrohungen. Jede verletzt eine Schutzeigenschaft:\n\n- **S**poofing: Authentizität\n- **T**ampering: Integrität\n- **R**epudiation: Nachweisbarkeit\n- **I**nformation Disclosure: Vertraulichkeit\n- **D**enial of Service: Verfügbarkeit\n- **E**levation of Privilege: Autorisierung\n\nEine Bedrohung zieht oft die nächste nach sich, und eine Schwachstelle, die auf allen Geräten gleich ist, trifft alle zugleich.",
+    "merksatz": "Erst fragen, was wer über welchen Weg angreifen kann, dann Massnahmen wählen.",
+    "spickzettel": [
+      "safety-security"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Ein vernetztes Gerät soll sicher gegen Angriffe sein. Womit beginnt man sinnvollerweise?",
       "optionen": [
-        "Mit einer **Bedrohungsanalyse** (*threat modeling*): Was wollen wir schützen, wer greift an, über welche Wege?",
-        "Mit der Verschlüsselung aller Daten",
-        "Mit einem Penetrationstest des fertigen Geräts"
+        "Mit einer Bedrohungsanalyse: Was schützen, wer greift an, über welche Wege?",
+        "Damit, alle Daten und Verbindungen des Geräts von Anfang an zu verschlüsseln",
+        "Mit einem Penetrationstest des fertigen Geräts durch externe Sicherheitsfachleute"
       ],
       "korrekt": 0,
       "erklaerung": "Security ohne Analyse führt zu Massnahmen an der falschen Stelle: Die Telemetrie ist verschlüsselt, aber die Debug-Schnittstelle ist offen. Die Analyse gehört an den Anfang, wenn Architekturentscheidungen noch günstig sind, und wird bei Änderungen fortgeschrieben. Ein Penetrationstest am Ende ergänzt sie.",
       "begruendungen": [
-        "Richtig.",
+        "Erst die Analyse zeigt, welche Werte und Schnittstellen gefährdet sind und wo Massnahmen wirken. Sie gehört an den Anfang, wenn Änderungen noch günstig sind.",
         "Verschlüsselung ist eine Massnahme. Ob und wo sie nötig ist, zeigt erst die Analyse.",
-        "Ein Test am Ende findet Probleme, wenn sie am teuersten zu beheben sind."
+        "Ein Test am Ende findet Probleme, wenn sie am teuersten zu beheben sind. Er ergänzt die Analyse, ersetzt sie aber nicht."
       ]
     },
     {
@@ -48,20 +56,21 @@
       "typ": "multiple-choice",
       "frage": "Ein Ladegerät hat eine offene SWD-Schnittstelle auf der Platine, und im Flash liegt der private Schlüssel für die Cloud-Verbindung. Welche STRIDE-Kategorie ist das vor allem?",
       "optionen": [
-        "Information Disclosure: Wer das Gerät öffnet, liest den Schlüssel aus und kann sich danach als dieses Gerät ausgeben",
-        "Denial of Service",
-        "Repudiation"
+        "Information Disclosure: Wer das Gerät öffnet, liest den Schlüssel aus",
+        "Denial of Service: Über SWD lässt sich das Gerät jederzeit anhalten oder löschen",
+        "Repudiation: Aktionen über SWD werden nicht protokolliert"
       ],
       "korrekt": 0,
       "erklaerung": "Aus der Offenlegung folgt Spoofing. Ist der Schlüssel auf allen Geräten gleich, betrifft der Angriff alle Geräte im Feld. Gegenmassnahmen: Debug-Schnittstelle in der Produktion sperren (Readout Protection, Lifecycle-Zustände), Schlüssel pro Gerät, Speicherung in einem Secure Element oder in einem geschützten Bereich (TrustZone).",
       "begruendungen": [
-        "Richtig.",
-        "Die Verfügbarkeit ist nicht direkt betroffen.",
-        "Es geht nicht um abgestrittene Aktionen."
+        "Der private Schlüssel wird offengelegt. Daraus folgt Spoofing: Mit dem Schlüssel kann sich ein Angreifer als dieses Gerät ausgeben.",
+        "Anhalten betrifft nur das Gerät in der Hand des Angreifers. Schwerer wiegt, dass der Schlüssel das Gerät verlässt.",
+        "Es geht nicht um abgestrittene Aktionen, sondern um ein Geheimnis, das ausgelesen wird."
       ]
     },
     {
       "typ": "fehler-finden",
+      "hinweis": "Welche Zeile wäre auf jedem ausgelieferten Gerät gleich und damit jedem Angreifer bekannt?",
       "frage": "Welche Zeile in dieser Konfiguration eines vernetzten Geräts ist die schwerwiegendste Schwachstelle?",
       "code": {
         "sprache": "text",
@@ -75,23 +84,37 @@
         ]
       },
       "fehlerZeile": 4,
-      "erklaerung": "Ein Standardpasswort, das auf allen Geräten gleich ist, gehört zu den häufigsten Ursachen für IoT-Angriffe. Botnetze wie Mirai haben so Hunderttausende Geräte übernommen. Die EN 18031 (Funkanlagenrichtlinie) und der Cyber Resilience Act verbieten universelle Standardpasswörter. Richtig: Passwort pro Gerät oder Einrichtung beim ersten Start erzwingen."
+      "erklaerung": "Ein Standardpasswort, das auf allen Geräten gleich ist, gehört zu den häufigsten Ursachen für IoT-Angriffe. Das Botnetz Mirai hat so Hunderttausende Geräte übernommen. Die Norm ETSI EN 303 645 und das britische PSTI-Gesetz verbieten universelle Standardpasswörter, der Cyber Resilience Act verlangt sichere Voreinstellungen. Richtig: Passwort pro Gerät oder Einrichtung beim ersten Start erzwingen."
     },
     {
       "typ": "multiple-choice",
       "frage": "Was verlangt der **EU Cyber Resilience Act** (CRA) von Herstellern vernetzter Produkte?",
       "optionen": [
-        "Security über den ganzen Lebenszyklus: sichere Voreinstellungen, Behandlung von Schwachstellen, Sicherheitsupdates über den Supportzeitraum, Meldung aktiv ausgenutzter Schwachstellen und eine Software-Stückliste",
-        "Nur einen einmaligen Penetrationstest vor dem Verkauf",
-        "Nichts, er gilt nur für Cloud-Dienste"
+        "Security über den ganzen Lebenszyklus, mit Updates, Schwachstellenbehandlung und SBOM",
+        "Einen einmaligen Penetrationstest vor dem Verkauf, danach keine weiteren Pflichten",
+        "Er gilt nur für Cloud-Dienste, nicht für Geräte mit eigener Firmware"
       ],
       "korrekt": 0,
       "erklaerung": "Der CRA gilt schrittweise ab 2026/2027 für fast alle Produkte mit digitalen Elementen, die in der EU verkauft werden. Für Fahrzeuge gelten UN R155/R156 und ISO/SAE 21434, für Industrieanlagen die Normreihe IEC 62443. Security wird damit wie Safety zur Pflicht mit Nachweisen. Eine **SBOM** (*software bill of materials*) listet alle enthaltenen Komponenten, damit man bei einer neuen Schwachstelle sofort weiss, welche Produkte betroffen sind.",
       "begruendungen": [
-        "Richtig.",
-        "Der CRA verlangt Pflichten über den gesamten Supportzeitraum.",
-        "Er gilt gerade für Hardware- und Softwareprodukte."
+        "Verlangt werden unter anderem sichere Voreinstellungen, Behandlung von Schwachstellen, Sicherheitsupdates über den Supportzeitraum, Meldung aktiv ausgenutzter Schwachstellen und eine Software-Stückliste.",
+        "Der CRA verlangt Pflichten über den gesamten Supportzeitraum, nicht nur vor dem Verkauf.",
+        "Er gilt gerade für Produkte mit digitalen Elementen, also für Hardware und Software."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "gleiche-geheimnisse-erklaeren",
+      "frage": "Ein Hersteller liefert alle Geräte mit demselben Admin-Passwort und demselben Cloud-Schlüssel aus, weil die Fertigung so einfacher ist. Warum ist das besonders gefährlich, und was wäre besser?",
+      "kernpunkte": [
+        "Ein einmal bekanntes Geheimnis gilt für alle Geräte im Feld",
+        "Ein Angreifer kann viele Geräte übernehmen oder sich als jedes ausgeben",
+        "Besser: Geheimnisse pro Gerät, z. B. Schlüssel in der Fertigung erzeugt",
+        "Passwort beim ersten Start setzen lassen, Schlüssel im Secure Element"
+      ],
+      "musterantwort": "Ein Geheimnis, das auf allen Geräten gleich ist, muss nur einmal bekannt werden, etwa durch ein ausgelesenes Gerät oder ein Handbuch. Dann kann ein Angreifer alle Geräte im Feld übernehmen oder sich gegenüber der Cloud als jedes beliebige ausgeben, wie beim Botnetz Mirai. Besser sind Geheimnisse pro Gerät: in der Fertigung erzeugte Schlüssel in einem Secure Element und ein Passwort, das beim ersten Start gesetzt werden muss.",
+      "erklaerung": "In STRIDE-Begriffen: Information Disclosure bei einem Gerät führt zu Spoofing bei allen. Geheimnisse pro Gerät begrenzen den Schaden auf das eine Gerät, das ein Angreifer in der Hand hat.",
+      "hinweis": "Wie viele Geräte sind betroffen, wenn ein Angreifer ein einziges Gerät öffnet?"
     }
   ],
   "praxis": "Eine Bedrohungsanalyse muss kein schweres Dokument sein: Ein Datenflussdiagramm an der Wand, STRIDE pro Element, eine Tabelle mit Bedrohung, Risiko und Massnahme, und das Ganze im Repository gepflegt. Werkzeuge wie der Microsoft Threat Modeling Tool oder OWASP Threat Dragon helfen. Wichtig ist, dass Entwickler mitmachen. Sie kennen die Schnittstellen und ihre Schwächen am besten.",
