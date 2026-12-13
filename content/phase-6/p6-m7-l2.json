@@ -9,19 +9,24 @@
     "Typische Fehler beim Sprung in die Anwendung erkennen"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Geräte im Feld brauchen Fehlerkorrekturen und neue Funktionen, oft per Funk. Geht dabei etwas schief, etwa ein Stromausfall mitten im Schreiben, darf das Gerät nicht unbrauchbar werden, denn niemand kommt mit einem Programmiergerät vorbei.",
+    "kern": "Ein **Bootloader** ist ein kleines Programm am Anfang des Flash, das selbst kaum je aktualisiert wird. Beim Start entscheidet er, welches Firmware-Image läuft.\n\nDamit ein Update **atomar** wirkt, also entweder ganz oder gar nicht, schreibt man das neue Image in einen **freien Bereich** (Slot), nicht über die laufende Anwendung. Erst wenn es vollständig und geprüft ist, wird umgeschaltet. Bestätigt die neue Firmware nach dem Start nicht, dass sie funktioniert, fällt der Bootloader auf die alte zurück.\n\nGeprüft wird zweifach: Eine **CRC** erkennt zufällige Übertragungsfehler, eine **kryptografische Signatur** beweist die Herkunft.\n\nFür den Sprung setzt der Bootloader die Vektortabelle (VTOR) auf die der Anwendung, lädt Stackpointer und Reset-Vektor aus ihr und springt. Die Anwendung muss dafür für **ihre** Startadresse gelinkt sein.",
+    "merksatz": "Nie über die laufende Firmware schreiben: neues Image in einen freien Slot, Signatur prüfen, umschalten, und ohne Bestätigung zurückfallen."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Geräte im Feld sollen neue Firmware bekommen. Was darf dabei auf keinen Fall passieren?",
       "optionen": [
-        "Ein Stromausfall mitten im Update macht das Gerät unbrauchbar (*brick*)",
-        "Das Update dauert ein paar Sekunden länger",
-        "Die neue Firmware ist grösser als die alte"
+        "Ein Stromausfall im Update macht das Gerät unbrauchbar",
+        "Das Update dauert ein paar Sekunden länger als geplant",
+        "Die neue Firmware braucht mehr Flash als die alte"
       ],
       "korrekt": 0,
       "erklaerung": "Ein Update muss **atomar** wirken: Entweder läuft danach die neue Version, oder die alte läuft weiter. Dafür sorgt ein kleiner **Bootloader**, der selbst nie aktualisiert wird (oder nur sehr vorsichtig) und entscheidet, welches Image gestartet wird.",
       "begruendungen": [
-        "Richtig.",
+        "Ein Update muss atomar wirken: Danach läuft entweder die neue Version oder weiter die alte. Ein Gerät im Feld, das nicht mehr startet, ist ein teurer Ausfall.",
         "Dauer ist meist unkritisch.",
         "Grösse ist eine Planungsfrage, kein grundsätzliches Risiko."
       ]
@@ -74,23 +79,36 @@
         ]
       },
       "fehlerZeile": 3,
-      "erklaerung": "Die Anwendung wurde für den Flash-Anfang gelinkt. Alle absoluten Adressen, Sprünge und die Vektortabelle zeigen damit in den Bootloader. Richtig wäre `ORIGIN = 0x08010000` (Bootloader mit 64 KB davor). Ebenso muss die Anwendung `SCB->VTOR` auf ihre eigene Tabelle setzen, falls der Bootloader das nicht tut."
+      "erklaerung": "Die Anwendung wurde für den Flash-Anfang gelinkt. Alle absoluten Adressen, Sprünge und die Vektortabelle zeigen damit in den Bootloader. Richtig wäre `ORIGIN = 0x08010000` (Bootloader mit 64 KB davor). Ebenso muss die Anwendung `SCB->VTOR` auf ihre eigene Tabelle setzen, falls der Bootloader das nicht tut.",
+      "hinweis": "Für welche Startadresse wurde die Anwendung gelinkt, und wohin springt der Bootloader?"
     },
     {
       "typ": "multiple-choice",
       "frage": "Warum reicht eine CRC-Prüfsumme allein nicht, wenn Updates über das Internet kommen?",
       "optionen": [
-        "Eine CRC erkennt Übertragungsfehler, aber kein Angreifer-Image. Dazu braucht es eine kryptografische Signatur, die der Bootloader mit einem öffentlichen Schlüssel prüft",
-        "Weil CRC zu langsam ist",
-        "Eine CRC reicht völlig aus"
+        "Eine CRC erkennt Zufallsfehler, aber keine Manipulation",
+        "Weil eine CRC über das ganze Image zu langsam ist",
+        "Weil eine CRC bei grossen Images zu viele Fehler übersieht"
       ],
       "korrekt": 0,
       "erklaerung": "Wer ein manipuliertes Image einspielt, berechnet einfach die passende CRC dazu. Eine Signatur (z. B. ECDSA oder Ed25519) kann nur erstellen, wer den privaten Schlüssel hat. Das ist die Grundlage von **Secure Boot**, mehr dazu in Modul 12.3. Dazu gehört auch ein Schutz gegen **Downgrade** auf alte, verwundbare Versionen.",
       "begruendungen": [
-        "Richtig.",
+        "Wer ein Image manipuliert, rechnet einfach die passende CRC dazu. Nur eine kryptografische Signatur, geprüft mit einem öffentlichen Schlüssel, beweist die Herkunft.",
         "CRC ist sehr schnell, das ist nicht das Problem.",
-        "Gegen absichtliche Manipulation schützt CRC nicht."
+        "Für zufällige Übertragungsfehler ist eine CRC sehr zuverlässig. Gegen absichtliche Manipulation schützt sie aber nicht."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "update-strategie",
+      "frage": "Ein Team plant Firmware-Updates per Funk. Um Flash zu sparen, soll das neue Image direkt über die laufende Anwendung geschrieben werden. Welche Risiken siehst du, und was schlägst du vor?",
+      "kernpunkte": [
+        "Fällt beim Schreiben der Strom aus, gibt es keine startfähige Anwendung mehr",
+        "Neues Image in einen freien Slot schreiben, die alte Version bleibt als Rückfall",
+        "Der Bootloader prüft die Signatur und fällt ohne Bestätigung der neuen Firmware zurück"
+      ],
+      "musterantwort": "Wird die laufende Anwendung überschrieben, ist sie während des Updates halb alt, halb neu. Fällt dann der Strom aus oder bricht die Funkverbindung ab, startet das Gerät nicht mehr. Besser sind zwei Slots: Das neue Image kommt in den freien Slot, der Bootloader prüft Signatur und Prüfsumme und startet es zur Probe. Bestätigt die neue Firmware nicht, dass sie läuft, fällt er auf die alte zurück. Das kostet Flash, schützt aber vor ausgefallenen Geräten.",
+      "hinweis": "Welche Firmware kann das Gerät starten, wenn der Strom genau in der Mitte des Schreibens ausfällt?"
     }
   ],
   "praxis": "Die Update-Fähigkeit ist eine Architekturentscheidung, die ganz am Anfang fallen muss: Flash-Aufteilung, Bootloader, Signaturschlüssel, Versionierung, Rückfall. Nachträglich ist das kaum noch einzubauen. Seit dem EU Cyber Resilience Act sind sichere Updates für vernetzte Produkte zudem Pflicht. In Reviews fragst du: Was passiert bei Stromausfall in jeder Phase des Updates?",

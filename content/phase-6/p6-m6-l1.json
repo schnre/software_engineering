@@ -85,15 +85,15 @@
       "frage": "Ein Vibrationssensor liefert Anteile bis 800 Hz. Welche Abtastrate ist mindestens nötig, um diese Anteile korrekt zu erfassen?",
       "optionen": [
         "Mehr als 1600 Hz",
-        "800 Hz, also die Signalfrequenz selbst",
-        "400 Hz, mit einem Mittelwertfilter danach"
+        "Genau 800 Hz",
+        "Mindestens 400 Hz"
       ],
       "korrekt": 0,
       "erklaerung": "Nach Nyquist braucht es mehr als die doppelte Signalfrequenz. Weil reale Filter nicht perfekt sind, wählt man deutlich mehr. Mit 800 Hz würde ein 800-Hz-Anteil als Gleichspannung erscheinen.",
       "begruendungen": [
         "Nach dem Abtasttheorem braucht es mehr als die doppelte höchste Signalfrequenz. Weil reale Filter nicht perfekt sind, wählt man in der Praxis eher 4 bis 10 kHz.",
         "Damit würde man jede Schwingung nur einmal treffen, und das Signal erschiene konstant.",
-        "Zu tiefe Abtastung erzeugt Aliasing, ein Mittelwert macht das nicht rückgängig."
+        "400 Hz liegt sogar unter der Signalfrequenz. Zu tiefe Abtastung erzeugt Aliasing, das sich nachträglich nicht korrigieren lässt."
       ]
     },
     {

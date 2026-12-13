@@ -92,7 +92,7 @@
     {
       "typ": "multiple-choice",
       "frage": "Auf einem STM32 liegt der Flash ab `0x0800 0000`, der SRAM ab `0x2000 0000` und die Peripherie ab `0x4000 0000`. Wozu gehört die Adresse `0x4002 0014` am wahrscheinlichsten?",
-      "optionen": ["Zum Flash-Speicher", "Zum SRAM (Arbeitsspeicher)", "Zur Peripherie"],
+      "optionen": ["Zum Flash-Speicher", "Zum SRAM (Arbeitsspeicher)", "Zum Peripheriebereich"],
       "korrekt": 2,
       "fest": true,
       "erklaerung": "Bei Cortex-M ist der Adressraum in feste Bereiche aufgeteilt, die **Speicherkarte** (memory map). `0x4002 0014` liegt im Peripheriebereich, beim STM32F4 ist es das Ausgangsregister `ODR` von GPIO-Port A. Wer Adressen lesen kann, versteht Fehlermeldungen, Map-Files und Debugger-Ausgaben viel schneller.",

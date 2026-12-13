@@ -121,7 +121,7 @@
       "frage": "Bei ausgeschaltetem System misst du zwischen CAN-H und CAN-L 120 Ω statt der erwarteten 60 Ω. Was bedeutet das?",
       "optionen": [
         "Einer der beiden Abschlusswiderstände fehlt",
-        "Der Bus ist richtig abgeschlossen, 120 Ω ist der Sollwert",
+        "Der Bus ist richtig abgeschlossen",
         "Beide Abschlusswiderstände sind kurzgeschlossen"
       ],
       "korrekt": 0,
