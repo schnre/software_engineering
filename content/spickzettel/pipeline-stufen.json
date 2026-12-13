@@ -1,0 +1,594 @@
+{
+  "$schema": "../../schema/spickzettel.schema.json",
+  "id": "pipeline-stufen",
+  "titel": "Welche Prüfung in welche Pipeline-Stufe",
+  "untertitel": "Prüfungen nach Kosten ordnen, Gates setzen, Artefakte rückverfolgbar machen",
+  "phasen": [
+    8
+  ],
+  "einleitung": "Eine Pipeline ist eine Folge von Stufen. Jede Stufe erhöht das Vertrauen in eine Änderung und kostet mehr Zeit. Daraus folgen drei Regeln:\n\n- **Fail fast**: Was schnell ist und nichts voraussetzt, läuft zuerst und parallel. Ein Tippfehler soll nach Sekunden auffallen, nicht nach dem Hardware-Test.\n- **Einmal bauen**: Das Artefakt entsteht genau einmal und wird durch die späteren Stufen befördert.\n- **Gates statt Anzeigen**: Eine Prüfung schützt nur, wenn ihr Rot den Merge oder die Auslieferung verhindert.\n\nDie Beispiele verwenden GitHub Actions und CMake. In GitLab CI heissen die Stufen `stages`, in Jenkins `stage`; das Prinzip ist dasselbe. Ziel für die Prüfungen eines Pull Requests: unter etwa zehn Minuten.",
+  "entscheidung": {
+    "frage": "Was willst du prüfen?",
+    "zeilen": [
+      {
+        "wenn": "Formatierung und Stil",
+        "dann": "Ganz am Anfang, Sekunden, bei jedem Push",
+        "eintrag": "format"
+      },
+      {
+        "wenn": "dass der Code mit allen Compilern und Plattformen ohne Warnungen baut",
+        "dann": "Build-Matrix im Pull Request",
+        "eintrag": "build-matrix"
+      },
+      {
+        "wenn": "typische Fehlermuster ohne Ausführung finden",
+        "dann": "Statische Analyse parallel zu den Unit-Tests",
+        "eintrag": "statische-analyse"
+      },
+      {
+        "wenn": "ob bestehendes Verhalten noch stimmt",
+        "dann": "Unit-Tests im Pull Request, Pflichtprüfung",
+        "eintrag": "unit-tests"
+      },
+      {
+        "wenn": "Speicherfehler, undefiniertes Verhalten oder Data Races finden",
+        "dann": "Eigene Sanitizer-Jobs im Pull Request",
+        "eintrag": "sanitizer"
+      },
+      {
+        "wenn": "sicherstellen, dass neuer Code getestet ist",
+        "dann": "Abdeckung des geänderten Codes als Gate",
+        "eintrag": "abdeckung"
+      },
+      {
+        "wenn": "bekannte Sicherheitslücken in Abhängigkeiten erkennen",
+        "dann": "Abhängigkeitsprüfung im Pull Request und regelmässig auf `main`",
+        "eintrag": "abhaengigkeiten"
+      },
+      {
+        "wenn": "Design, Lesbarkeit und Wissensverteilung prüfen",
+        "dann": "Review als Pflicht vor dem Merge",
+        "eintrag": "review"
+      },
+      {
+        "wenn": "das Zusammenspiel mit echter Hardware oder anderen Diensten prüfen",
+        "dann": "Integrationstests nach dem Build, oft nach dem Merge",
+        "eintrag": "integrationstests"
+      },
+      {
+        "wenn": "Prüfungen, die Stunden dauern (Fuzzing, Langzeit, volle Hardware-Matrix)",
+        "dann": "Nächtliche Pipeline statt bei jedem Pull Request",
+        "eintrag": "nachtlauf"
+      },
+      {
+        "wenn": "ein auslieferbares, rückverfolgbares Ergebnis brauchst",
+        "dann": "Packaging erst, wenn alles grün ist",
+        "eintrag": "packaging"
+      },
+      {
+        "wenn": "eine Auslieferung bewusst freigeben willst",
+        "dann": "Freigabe-Gate vor der Produktionsumgebung",
+        "eintrag": "freigabe"
+      }
+    ]
+  },
+  "eintraege": [
+    {
+      "id": "format",
+      "name": "Formatierung",
+      "kategorie": "Schnelle Prüfung",
+      "kurz": "Prüft, ob der Code dem vereinbarten Format entspricht. Ändert nichts, meldet nur Abweichungen.",
+      "problem": "Reviews drehen sich um Leerzeichen statt um Inhalt, und Diffs enthalten zufällige Formatänderungen.",
+      "wann": [
+        "Bei jedem Push, als allererste Prüfung",
+        "Zusätzlich lokal als Pre-Commit-Hook, damit die Pipeline gar nicht erst rot wird"
+      ],
+      "nichtWann": [
+        "Als Job, der Formatierungen selbst committet: Dann ändert die Pipeline den geprüften Stand"
+      ],
+      "code": {
+        "sprache": "bash",
+        "datei": "format.sh",
+        "zeilen": [
+          "clang-format --dry-run --Werror $(git ls-files '*.cpp' '*.h')"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "`--dry-run` schreibt nichts, `--Werror` macht jede Abweichung zum Fehler. Die Regeln stehen in `.clang-format` im Repository."
+          }
+        ]
+      },
+      "kosten": "Sekunden. Einmal ein Format für das ganze Repository festlegen und alles umformatieren, danach fast kostenlos.",
+      "verwandt": [
+        "statische-analyse"
+      ],
+      "lektionen": [
+        "p8-m2-l1"
+      ]
+    },
+    {
+      "id": "build-matrix",
+      "name": "Build-Matrix mit Warnungen als Fehler",
+      "kategorie": "Schnelle Prüfung",
+      "kurz": "Baut dieselbe Änderung mit mehreren Compilern, Plattformen und Build-Typen. Jede Kombination der Achsen ist ein eigener Job.",
+      "problem": "Code baut auf dem Rechner des Entwicklers, aber nicht mit dem anderen Compiler oder für das Zielsystem. Warnungen häufen sich, bis niemand sie mehr liest.",
+      "wann": [
+        "Das Produkt wird mit mehreren Compilern oder für mehrere Plattformen gebaut",
+        "Neue Warnungen sollen den Merge verhindern"
+      ],
+      "nichtWann": [
+        "Jede denkbare Kombination bei jedem Pull Request: Seltene Kombinationen gehören in den Nachtlauf"
+      ],
+      "code": {
+        "sprache": "yaml",
+        "datei": ".github/workflows/ci.yml",
+        "zeilen": [
+          "strategy:",
+          "  matrix:",
+          "    compiler: [gcc-13, clang-17]",
+          "    build_type: [Debug, Release]",
+          "steps:",
+          "  - run: cmake -B build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DCMAKE_COMPILE_WARNING_AS_ERROR=ON",
+          "  - run: cmake --build build"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 3,
+            "text": "Zwei Achsen mit je zwei Werten ergeben vier Jobs, die parallel laufen."
+          },
+          {
+            "zeile": 6,
+            "text": "`CMAKE_COMPILE_WARNING_AS_ERROR` (ab CMake 3.24) macht Warnungen zu Fehlern, ohne Compiler-Optionen von Hand zu setzen. Die Compiler-Auswahl selbst ist hier verkürzt."
+          }
+        ]
+      },
+      "kosten": "Jede Achse vervielfacht die Zahl der Jobs. Caches wie `ccache` halten die Laufzeit erträglich.",
+      "verwandt": [
+        "unit-tests",
+        "sanitizer"
+      ],
+      "lektionen": [
+        "p8-m2-l1"
+      ]
+    },
+    {
+      "id": "statische-analyse",
+      "name": "Statische Analyse",
+      "kategorie": "Schnelle Prüfung",
+      "kurz": "Werkzeuge wie `clang-tidy` untersuchen den Code, ohne ihn auszuführen, und melden typische Fehlermuster.",
+      "problem": "Fehler wie Kopien statt Verschieben, vergessene `override` oder gefährliche Konvertierungen fallen im Test nicht auf.",
+      "wann": [
+        "Bei jedem Pull Request, parallel zu den Unit-Tests",
+        "Als Gate „keine neuen Funde“, damit sich nichts ansammelt"
+      ],
+      "nichtWann": [
+        "Mit allen verfügbaren Regeln auf einmal: Viele Fehlalarme führen zu `NOLINT` überall, und das Gate verliert seinen Wert"
+      ],
+      "code": {
+        "sprache": "bash",
+        "datei": "analyse.sh",
+        "zeilen": [
+          "cmake -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
+          "clang-tidy -p build --warnings-as-errors='*' $(git ls-files 'src/*.cpp')"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "`compile_commands.json` verrät `clang-tidy`, mit welchen Optionen jede Datei übersetzt wird."
+          },
+          {
+            "zeile": 2,
+            "text": "Welche Regeln gelten, steht in `.clang-tidy`. `--warnings-as-errors` macht Funde zu Fehlern und damit zum Gate."
+          }
+        ]
+      },
+      "kosten": "Minuten bei grossen Projekten. Prüft man nur geänderte Dateien, wird es deutlich schneller.",
+      "verwandt": [
+        "format",
+        "sanitizer"
+      ],
+      "lektionen": [
+        "p8-m2-l1",
+        "p8-m2-l2"
+      ]
+    },
+    {
+      "id": "unit-tests",
+      "name": "Unit-Tests",
+      "kategorie": "Pflicht vor dem Merge",
+      "kurz": "Schnelle Tests ohne Hardware und Netzwerk prüfen das Verhalten einzelner Bausteine.",
+      "problem": "Eine Änderung zerstört bestehendes Verhalten (Regression), und niemand merkt es bis zum Systemtest.",
+      "wann": [
+        "Bei jedem Push und jedem Pull Request",
+        "Als Pflichtprüfung (*required status check*) für den Merge"
+      ],
+      "nichtWann": [
+        "Tests, die gelegentlich ohne Grund rot sind (*flaky*): Sie müssen repariert oder in Quarantäne, sonst wird das Gate umgangen"
+      ],
+      "code": {
+        "sprache": "bash",
+        "datei": "test.sh",
+        "zeilen": [
+          "cmake --build build",
+          "ctest --test-dir build --output-on-failure -j 8"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 2,
+            "text": "`--output-on-failure` zeigt die Ausgabe nur fehlgeschlagener Tests, `-j 8` lässt Tests parallel laufen."
+          }
+        ]
+      },
+      "kosten": "Sekunden bis wenige Minuten. Wer hier lange wartet, hat meist Integrationstests als Unit-Tests getarnt.",
+      "verwandt": [
+        "sanitizer",
+        "abdeckung"
+      ],
+      "lektionen": [
+        "p8-m2-l1",
+        "p8-m2-l2"
+      ]
+    },
+    {
+      "id": "sanitizer",
+      "name": "Sanitizer-Jobs",
+      "kategorie": "Pflicht vor dem Merge",
+      "kurz": "Dieselben Tests laufen noch einmal mit instrumentiertem Code, der Speicherfehler, undefiniertes Verhalten oder Data Races meldet.",
+      "problem": "Ein Pufferüberlauf oder ein Zugriff auf freigegebenen Speicher bleibt im normalen Test unbemerkt und zeigt sich erst im Feld.",
+      "wann": [
+        "Bei jedem Pull Request als eigener Job neben den normalen Tests",
+        "ASan und UBSan zusammen, TSan in einem eigenen Job"
+      ],
+      "nichtWann": [
+        "Für die Auslieferung: Instrumentierter Code ist langsamer und gehört nicht ins Artefakt",
+        "ASan und TSan im selben Build: Sie lassen sich nicht kombinieren"
+      ],
+      "code": {
+        "sprache": "bash",
+        "datei": "asan.sh",
+        "zeilen": [
+          "cmake -B build-asan -DCMAKE_BUILD_TYPE=Debug \\",
+          "      -DCMAKE_CXX_FLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer'",
+          "cmake --build build-asan",
+          "ctest --test-dir build-asan --output-on-failure"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 2,
+            "text": "Ein eigenes Build-Verzeichnis: Der Sanitizer-Build ist ein zweiter Build neben dem normalen, nicht das auszuliefernde Artefakt."
+          },
+          {
+            "zeile": 4,
+            "text": "Ein Fund beendet den Test mit einem Fehler und einem Bericht samt Stacktrace."
+          }
+        ]
+      },
+      "kosten": "Der instrumentierte Code läuft deutlich langsamer und braucht mehr Speicher. Darum ein separater Job, parallel zu den normalen Tests.",
+      "verwandt": [
+        "unit-tests",
+        "nachtlauf"
+      ],
+      "lektionen": [
+        "p8-m2-l1"
+      ]
+    },
+    {
+      "id": "abdeckung",
+      "name": "Abdeckung des geänderten Codes",
+      "kategorie": "Pflicht vor dem Merge",
+      "kurz": "Misst, welche Zeilen die Tests ausführen, und prüft die Schwelle nur für neue und geänderte Zeilen.",
+      "problem": "Ein Gate auf die Gesamtabdeckung blockiert in einem Legacy-Projekt jeden Pull Request oder führt zu Tests, die nur Zeilen ausführen, ohne etwas zu prüfen.",
+      "wann": [
+        "Als Gate für neuen Code (*clean as you code*)",
+        "Als Signal im Review: Welche geänderten Zeilen sind ungetestet?"
+      ],
+      "nichtWann": [
+        "Als Ziel an sich: Hohe Abdeckung sagt nicht, dass die Tests etwas Sinnvolles prüfen"
+      ],
+      "code": {
+        "sprache": "bash",
+        "datei": "abdeckung.sh",
+        "zeilen": [
+          "gcovr --cobertura coverage.xml",
+          "diff-cover coverage.xml --compare-branch=origin/main --fail-under=80"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "`gcovr` fasst die Abdeckungsdaten eines Builds mit `--coverage` zusammen und schreibt sie im Cobertura-Format."
+          },
+          {
+            "zeile": 2,
+            "text": "`diff-cover` betrachtet nur die Zeilen, die sich gegenüber `main` geändert haben, und schlägt fehl, wenn davon weniger als 80 % getestet sind."
+          }
+        ]
+      },
+      "kosten": "Ein zusätzlicher Build mit Instrumentierung. Die Schwelle ist eine Teamentscheidung, keine Naturkonstante.",
+      "verwandt": [
+        "unit-tests",
+        "review"
+      ],
+      "lektionen": [
+        "p8-m2-l2"
+      ]
+    },
+    {
+      "id": "abhaengigkeiten",
+      "name": "Abhängigkeiten und SBOM",
+      "kategorie": "Pflicht vor dem Merge",
+      "kurz": "Prüft, ob eine Änderung Abhängigkeiten mit bekannten Sicherheitslücken einführt, und erzeugt eine Liste aller enthaltenen Komponenten (*Software Bill of Materials*, SBOM).",
+      "problem": "Eine Bibliothek mit bekannter Lücke gelangt unbemerkt ins Produkt. Wird später eine Lücke bekannt, weiss niemand, welche ausgelieferten Versionen betroffen sind.",
+      "wann": [
+        "Im Pull Request, wenn sich Abhängigkeiten ändern",
+        "Regelmässig auf `main`, weil neue Lücken auch in alten Abhängigkeiten bekannt werden",
+        "SBOM beim Packaging für jedes Release"
+      ],
+      "nichtWann": [
+        "Als Gate auf jede Schwachstelle jeder Schwere: Dann ist es ständig rot. Üblich ist ein Gate ab „kritisch“ oder „hoch“"
+      ],
+      "code": {
+        "sprache": "yaml",
+        "datei": ".github/workflows/abhaengigkeiten.yml",
+        "zeilen": [
+          "on: pull_request",
+          "jobs:",
+          "  pruefen:",
+          "    runs-on: ubuntu-latest",
+          "    steps:",
+          "      - uses: actions/checkout@v4",
+          "      - uses: actions/dependency-review-action@v4",
+          "        with:",
+          "          fail-on-severity: critical"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 7,
+            "text": "Vergleicht die Abhängigkeiten des Pull Requests mit dem Ziel-Branch und meldet neu hinzukommende mit bekannten Lücken."
+          },
+          {
+            "zeile": 9,
+            "text": "Die Schwelle legt fest, ab welcher Schwere das Gate rot wird."
+          }
+        ]
+      },
+      "kosten": "Wenig Laufzeit. Der Aufwand liegt in der Pflege: Funde bewerten, Abhängigkeiten aktualisieren, Ausnahmen begründen.",
+      "verwandt": [
+        "packaging",
+        "freigabe"
+      ],
+      "lektionen": [
+        "p8-m2-l1",
+        "p8-m2-l2"
+      ]
+    },
+    {
+      "id": "review",
+      "name": "Review als Pflicht",
+      "kategorie": "Pflicht vor dem Merge",
+      "kurz": "Mindestens eine weitere Person muss eine Änderung freigeben, bevor sie gemergt werden kann. Erzwungen über Branch Protection oder Rulesets.",
+      "problem": "Design-Fehler und Wissen, das nur eine Person hat. Kein Werkzeug findet, dass eine Lösung am Problem vorbeigeht.",
+      "wann": [
+        "Für jeden Merge in den Hauptzweig",
+        "Mit festgelegten Verantwortlichen für kritische Bereiche"
+      ],
+      "nichtWann": [
+        "Als Ersatz für automatische Prüfungen: Menschen sollen Design prüfen, nicht Formatierung"
+      ],
+      "code": {
+        "sprache": "text",
+        "datei": ".github/CODEOWNERS",
+        "zeilen": [
+          "*                  @firma/entwicklung",
+          "/src/sicherheit/   @firma/safety-team",
+          "/.github/          @firma/plattform"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Standard: Jemand aus dem Entwicklungsteam wird als Reviewer angefragt."
+          },
+          {
+            "zeile": 2,
+            "text": "Die letzte passende Zeile gewinnt. Für sicherheitsrelevanten Code ist das Safety-Team zuständig, und mit der Schutzregel „Review von Code Owners“ wird seine Freigabe Pflicht."
+          },
+          {
+            "zeile": 3,
+            "text": "Auch die Pipeline-Definition selbst ist Code und braucht ein Review, sonst lassen sich alle Gates mit einem Commit abschalten."
+          }
+        ]
+      },
+      "kosten": "Wartezeit. Kleine Pull Requests halten sie kurz; grosse werden langsamer und oberflächlicher geprüft.",
+      "verwandt": [
+        "unit-tests",
+        "freigabe"
+      ],
+      "lektionen": [
+        "p8-m2-l2"
+      ]
+    },
+    {
+      "id": "integrationstests",
+      "name": "Integrationstests und Prüfstand",
+      "kategorie": "Nach dem Build",
+      "kurz": "Tests mit echten Komponenten: mehrere Prozesse, eine Datenbank, ein Hardware-Prüfstand (*hardware in the loop*, HIL).",
+      "problem": "Jeder Baustein funktioniert für sich, aber das Zusammenspiel nicht, etwa Zeitverhalten, Protokolle oder Treiber.",
+      "wann": [
+        "Nach Build und Unit-Tests, mit genau dem gebauten Artefakt",
+        "Bei knappen Prüfständen nach dem Merge oder für ausgewählte Pull Requests"
+      ],
+      "nichtWann": [
+        "Vor den schnellen Prüfungen: Ein Tippfehler soll nicht einen Prüfstand eine halbe Stunde belegen"
+      ],
+      "code": {
+        "sprache": "yaml",
+        "datei": ".github/workflows/ci.yml",
+        "zeilen": [
+          "hil:",
+          "  needs: [build, unit-tests]",
+          "  runs-on: [self-hosted, pruefstand]",
+          "  steps:",
+          "    - uses: actions/download-artifact@v4",
+          "      with:",
+          "        name: firmware"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 2,
+            "text": "Gate: Der Prüfstand startet nur, wenn Build und Unit-Tests erfolgreich waren."
+          },
+          {
+            "zeile": 3,
+            "text": "Ein eigener Runner mit Label `pruefstand`, an dem die Hardware hängt."
+          },
+          {
+            "zeile": 5,
+            "text": "Das Artefakt aus dem Build wird weitergereicht, nicht neu gebaut."
+          }
+        ]
+      },
+      "kosten": "Minuten bis Stunden, dazu teure, knappe Ressourcen. Prüfstände brauchen Wartung, sonst werden die Tests flaky.",
+      "verwandt": [
+        "nachtlauf",
+        "packaging"
+      ],
+      "lektionen": [
+        "p8-m1-l2",
+        "p8-m2-l1"
+      ]
+    },
+    {
+      "id": "nachtlauf",
+      "name": "Nächtliche Pipeline",
+      "kategorie": "Zeitgesteuert",
+      "kurz": "Langsame Prüfungen laufen zeitgesteuert auf dem aktuellen Stand von `main`, statt jeden Pull Request aufzuhalten.",
+      "problem": "Fuzzing, Langzeittests oder die volle Hardware-Matrix dauern Stunden. Bei jedem Pull Request würden sie die Rückmeldung unbrauchbar langsam machen.",
+      "wann": [
+        "Prüfungen, die länger als einige Minuten dauern",
+        "Seltene Kombinationen der Build-Matrix"
+      ],
+      "nichtWann": [
+        "Für Prüfungen, die schnell genug für jeden Pull Request sind: Je später ein Fehler auffällt, desto schwerer ist er einer Änderung zuzuordnen"
+      ],
+      "code": {
+        "sprache": "yaml",
+        "datei": ".github/workflows/nachts.yml",
+        "zeilen": [
+          "on:",
+          "  schedule:",
+          "    - cron: '0 2 * * *'",
+          "  workflow_dispatch:"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 3,
+            "text": "Jeden Tag um 02:00. Ohne weitere Angabe rechnet GitHub Actions in UTC."
+          },
+          {
+            "zeile": 4,
+            "text": "Zusätzlich von Hand startbar, etwa um einen Fix sofort zu prüfen."
+          }
+        ]
+      },
+      "kosten": "Ein Fehler fällt erst am nächsten Morgen auf, und mehrere Änderungen kommen als Ursache infrage. Jemand muss die Ergebnisse jeden Tag ansehen.",
+      "verwandt": [
+        "integrationstests",
+        "sanitizer"
+      ],
+      "lektionen": [
+        "p8-m2-l1"
+      ]
+    },
+    {
+      "id": "packaging",
+      "name": "Packaging",
+      "kategorie": "Nach allen Prüfungen",
+      "kurz": "Erzeugt genau einmal ein auslieferbares Artefakt mit eindeutiger Version aus Git, Prüfsumme und SBOM und legt es ab.",
+      "problem": "Ein Kunde meldet einen Fehler in „Version 2.4.1“, aber niemand weiss, aus welchem Commit sie stammt oder ob die Datei verändert wurde.",
+      "wann": [
+        "Am Ende der Pipeline, wenn alle Prüfungen grün sind",
+        "Für jeden Stand, der ausgeliefert werden könnte (Continuous Delivery)"
+      ],
+      "nichtWann": [
+        "Aus einem Arbeitsverzeichnis mit nicht committeten Änderungen: Dann bricht der Release-Build besser ab"
+      ],
+      "code": {
+        "sprache": "bash",
+        "datei": "paket.sh",
+        "zeilen": [
+          "version=$(git describe --tags --dirty)",
+          "case \"$version\" in *-dirty) echo 'Arbeitsverzeichnis nicht sauber'; exit 1;; esac",
+          "cp build/firmware.bin \"firmware-$version.bin\"",
+          "sha256sum \"firmware-$version.bin\" > \"firmware-$version.bin.sha256\""
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Die Version führt eindeutig auf einen Commit, z. B. `v2.4.0-17-g3f9c2ab`."
+          },
+          {
+            "zeile": 2,
+            "text": "`-dirty` heisst: Es gibt Änderungen, die in keinem Commit stehen. Ein solches Artefakt wäre nicht nachvollziehbar."
+          },
+          {
+            "zeile": 4,
+            "text": "Die Prüfsumme zeigt später, dass die Datei unterwegs nicht verändert wurde. Für Firmware kommt oft eine Signatur hinzu."
+          }
+        ]
+      },
+      "kosten": "Speicherplatz im Artefakt-Speicher und eine Aufbewahrungsregel. Für Firmware gehört das ELF mit Debug-Informationen dazu.",
+      "verwandt": [
+        "freigabe",
+        "abhaengigkeiten"
+      ],
+      "lektionen": [
+        "p8-m1-l2",
+        "p8-m2-l1"
+      ]
+    },
+    {
+      "id": "freigabe",
+      "name": "Freigabe vor Produktion",
+      "kategorie": "Vor der Auslieferung",
+      "kurz": "Ein letztes Gate vor der Produktionsumgebung: automatische Bedingungen und bei Continuous Delivery eine bewusste Entscheidung.",
+      "problem": "Ein grüner Build geht ungeprüft in Produktion, oder umgekehrt hängt die Auslieferung an einer Person, die „schnell lokal das Release baut“.",
+      "wann": [
+        "Continuous Delivery: Auslieferung auf Knopfdruck nach einer Entscheidung",
+        "Regulierte Produkte, die eine dokumentierte Freigabe brauchen"
+      ],
+      "nichtWann": [
+        "Als Ort, an dem neu gebaut wird: Ausgeliefert wird das geprüfte Artefakt"
+      ],
+      "code": {
+        "sprache": "yaml",
+        "datei": ".github/workflows/ci.yml",
+        "zeilen": [
+          "deploy:",
+          "  needs: [hil, paket]",
+          "  if: github.ref == 'refs/heads/main'",
+          "  environment: produktion",
+          "  runs-on: ubuntu-latest"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 2,
+            "text": "Ohne Statusfunktion in `if` läuft der Job nur, wenn alle Jobs unter `needs` erfolgreich waren."
+          },
+          {
+            "zeile": 4,
+            "text": "Für die Umgebung `produktion` lassen sich in den Repository-Einstellungen Pflicht-Freigeber festlegen. Der Job wartet dann auf ihre Zustimmung."
+          }
+        ]
+      },
+      "kosten": "Wartezeit bis zur Entscheidung. Bei Continuous Deployment entfällt die manuelle Freigabe, die automatischen Bedingungen bleiben.",
+      "verwandt": [
+        "packaging",
+        "review"
+      ],
+      "lektionen": [
+        "p8-m1-l2",
+        "p8-m2-l2"
+      ]
+    }
+  ]
+}
