@@ -9,6 +9,11 @@
     "Hardware-Breakpoints und Watchpoints gezielt einsetzen"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Auf dem Mikrocontroller gibt es keine Konsole, kein Betriebssystem, das einen Absturz meldet, und oft keinen Bildschirm. Ein `printf` verändert ausserdem das Zeitverhalten. Wer die Debug-Schnittstelle des Chips nutzen kann, sieht dagegen direkt in Register und Speicher, auch nach einem Absturz.",
+    "kern": "Die Debug-Logik ist **im Chip** eingebaut und arbeitet unabhängig von der Firmware. Über SWD oder JTAG kann eine Probe die CPU anhalten, Speicher lesen und schreiben, den Flash programmieren und Breakpoints setzen. Ein GDB-Server wie OpenOCD übersetzt dafür GDB-Befehle in Zugriffe über die Probe.\n\nDie Debug-Einheit hat wenige **Hardware-Komparatoren**. Sie vergleichen Adressen von Befehlen oder Speicherzugriffen und halten die CPU an, ohne das Programm zu verlangsamen. So entstehen Breakpoints im Flash und Watchpoints auf Variablen.\n\nBei einem schweren Fehler springt der Cortex-M in den **HardFault-Handler**. Vorher sichert er Register samt PC auf den Stack, und Fault-Register halten fest, was passiert ist, bei präzisen Busfehlern auch an welcher Adresse. Diese Spuren sind die Diagnose; man muss sie nur sichern und lesen.",
+    "merksatz": "Die Debug-Einheit sieht in den Chip, ohne ihn zu bremsen, und ein HardFault hinterlässt Spuren, die man nur lesen muss."
+  },
   "schritte": [
     {
       "typ": "zuordnen",
@@ -37,16 +42,16 @@
         ]
       },
       "optionen": [
-        "Verbinden, Chip anhalten, Firmware flashen, Breakpoint auf `main` setzen und starten",
-        "Die Firmware wird nur im RAM simuliert",
-        "GDB liest die Firmware vom Chip zurück"
+        "Verbinden, anhalten, Firmware flashen, Breakpoint auf `main`, starten",
+        "Die Firmware wird in einem Simulator auf dem PC ausgeführt",
+        "Die Firmware wird vom Chip gelesen und mit dem ELF verglichen"
       ],
       "korrekt": 0,
       "erklaerung": "`monitor` reicht einen Befehl direkt an OpenOCD weiter. `load` schreibt die Abschnitte aus dem ELF in den Flash. Die Debug-Informationen im ELF (`-g`) erlauben danach die Zuordnung zu Quellzeilen, auch wenn sie selbst nie auf den Chip kommen.",
       "begruendungen": [
-        "Richtig.",
-        "Es läuft auf echter Hardware.",
-        "`load` schreibt, statt zu lesen."
+        "`target extended-remote` verbindet mit OpenOCD, `monitor reset halt` hält den Chip an, `load` schreibt die Abschnitte in den Flash, danach Breakpoint und Start.",
+        "Die Befehle gehen über OpenOCD an echte Hardware. `lma 0x8000000` ist die Flash-Adresse des Chips.",
+        "`load` schreibt die Abschnitte in den Flash, statt sie zu lesen."
       ]
     },
     {
@@ -58,32 +63,32 @@
       "typ": "multiple-choice",
       "frage": "Nach einem HardFault zeigt das CFSR das Bit `PRECISERR` und `BFARVALID`, BFAR enthält `0x00000004`. Was ist die wahrscheinlichste Ursache?",
       "optionen": [
-        "Ein Zugriff über einen Nullzeiger auf ein Element mit Offset 4, etwa `p->zweitesFeld` mit `p == nullptr`",
-        "Ein Stacküberlauf",
-        "Die Taktkonfiguration ist falsch"
+        "Ein Zugriff über einen Nullzeiger auf ein Feld mit Offset 4",
+        "Ein Stacküberlauf, der über den unteren Rand des RAM hinausläuft",
+        "Eine falsche Taktkonfiguration des Busses zur Peripherie"
       ],
       "korrekt": 0,
       "erklaerung": "Ein präziser Busfehler nennt die exakte Adresse. Adressen knapp über 0 sind fast immer Nullzeiger mit Feldoffset. Auf manchen Chips ist Adresse 0 allerdings lesbar (Flash-Spiegelung), dann fällt der Fehler erst beim Schreiben auf. Mit dem gesicherten PC findest du die Codezeile: `addr2line -e firmware.elf 0x0800 1A3C`.",
       "begruendungen": [
-        "Richtig.",
-        "Ein Stacküberlauf zeigt eher eine Adresse unterhalb des RAM-Bereichs.",
-        "Ein falscher Takt verursacht keinen Busfehler auf Adresse 4."
+        "Ein präziser Busfehler nennt die exakte Adresse. Adressen knapp über 0 entstehen fast immer durch `p->feld` mit `p == nullptr`.",
+        "Ein Stacküberlauf zeigt eher eine Adresse am Rand des RAM-Bereichs, nicht 4.",
+        "Ein falscher Takt verursacht keinen Busfehler auf genau Adresse 4."
       ]
     },
     {
       "typ": "multiple-choice",
       "frage": "Eine globale Variable wird irgendwo mit einem falschen Wert überschrieben, du weisst nicht wo. Welches Werkzeug hilft am schnellsten?",
       "optionen": [
-        "Ein Hardware-**Watchpoint** auf die Variable: `watch zaehler`. Die CPU hält bei jedem Schreibzugriff an",
-        "In jeder Funktion `printf` einfügen",
-        "Einen Breakpoint in `main` setzen"
+        "Ein Hardware-Watchpoint auf die Variable, etwa `watch zaehler`",
+        "In jeder Funktion, die `zaehler` benutzt, ein `printf` einfügen",
+        "Einen Breakpoint in `main` setzen und von dort schrittweise durchgehen"
       ],
       "korrekt": 0,
       "erklaerung": "Die Debug-Einheit (DWT) des Cortex-M kann Adressen überwachen, ohne das Programm zu verlangsamen. Meist gibt es nur 2 bis 4 solcher Komparatoren, ebenso nur 4 bis 8 Hardware-Breakpoints im Flash. Das reicht, wenn man sie gezielt einsetzt. Mit `watch zaehler if zaehler > 100` hält er nur bei bestimmten Werten.",
       "begruendungen": [
-        "Richtig.",
-        "Das verändert das Zeitverhalten und findet den Fehler oft nicht.",
-        "Ein Breakpoint zeigt nicht, wer die Variable überschreibt."
+        "Die Debug-Einheit vergleicht jede Schreibadresse in Hardware und hält die CPU beim Schreibzugriff an, ohne das Programm zu verlangsamen.",
+        "Das verändert das Zeitverhalten und findet Schreibzugriffe über falsche Zeiger gar nicht.",
+        "Schrittweises Durchgehen dauert ewig und zeigt nicht, wer die Variable überschreibt, etwa eine ISR."
       ]
     },
     {
@@ -100,7 +105,22 @@
         ]
       },
       "fehlerZeile": 4,
-      "erklaerung": "PA13 und PA14 sind auf dem STM32 SWDIO und SWCLK. Werden sie zu normalen Ausgängen, ist die Debug-Schnittstelle weg, sobald `initPins` läuft. Rettung: Probe mit „connect under reset“ verbinden, dann hält der Chip an, bevor der Code die Pins umkonfiguriert. Im Code: Nur die benötigten Bits ändern (Lektion 6.2)."
+      "erklaerung": "PA13 und PA14 sind auf dem STM32 SWDIO und SWCLK. Werden sie zu normalen Ausgängen, ist die Debug-Schnittstelle weg, sobald `initPins` läuft. Rettung: Probe mit „connect under reset“ verbinden, dann hält der Chip an, bevor der Code die Pins umkonfiguriert. Im Code: Nur die benötigten Bits ändern (Lektion 6.2).",
+      "hinweis": "Über welche Pins spricht die Probe mit dem Chip, und auf welchem Port liegen sie beim STM32?"
+    },
+    {
+      "typ": "erklaeren",
+      "id": "hardfault-feld-erklaeren",
+      "frage": "Ein Gerät im Feld stürzt etwa einmal pro Woche mit einem HardFault ab und startet neu. Ein Debugger ist dort nie angeschlossen. Was baust du in die Firmware ein, damit du die Ursache trotzdem findest?",
+      "kernpunkte": [
+        "Ein Fault-Handler sichert CFSR, BFAR bzw. MMFAR und den gesicherten PC",
+        "Die Werte landen in einem Speicher, der den Neustart übersteht",
+        "Nach dem Neustart werden sie mit der Firmware-Version ausgegeben oder gemeldet",
+        "Mit dem aufbewahrten ELF und `addr2line` wird der PC einer Codezeile zugeordnet"
+      ],
+      "musterantwort": "Ich baue einen Fault-Handler ein, der CFSR, BFAR bzw. MMFAR und den vom Prozessor gesicherten PC in einen Speicherbereich schreibt, der den Reset übersteht, etwa nicht initialisiertes RAM oder Flash. Nach dem Neustart gibt die Firmware diese Werte zusammen mit ihrer Version aus oder meldet sie an einen Server. Mit dem ELF genau dieser Version und `addr2line` finde ich die Codezeile, und das CFSR sagt, welche Art Fehler es war.",
+      "erklaerung": "Ohne diese Vorbereitung bleibt nur „passiert manchmal, nicht reproduzierbar“. Darum bewahrt man für jedes ausgelieferte Release das ELF mit Debug-Informationen auf.",
+      "hinweis": "Welche Spuren hinterlässt der Cortex-M bei einem HardFault, und wie überstehen sie den Neustart?"
     }
   ],
   "praxis": "Ein Senior-Embedded-Entwickler hat einen Fault-Handler im Projekt, der Register und Stack sichert und nach dem Neustart ausgibt oder an einen Server meldet (z. B. mit Memfault oder einer eigenen Lösung). Damit werden Abstürze im Feld diagnostizierbar. Ohne diese Vorbereitung bleibt nur „passiert manchmal, nicht reproduzierbar“.",
