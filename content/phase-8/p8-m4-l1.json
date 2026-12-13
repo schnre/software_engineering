@@ -24,7 +24,7 @@
       "optionen": [
         "Eine Shared Library mit gemeinsamen Bausteinen, die alle Jenkinsfiles einbinden",
         "Ein Skript, das die 40 Jenkinsfiles automatisch per Suchen und Ersetzen ändert",
-        "Ein einziges grosses Repository, in dem alle 40 Projekte liegen"
+        "Ein einziges grosses Repository (Monorepo), in dem alle 40 Projekte zusammen liegen"
       ],
       "korrekt": 0,
       "erklaerung": "Eine **Shared Library** ist ein eigenes Git-Repository mit Groovy-Code, das Jenkins in Pipelines laden kann. Die gemeinsamen Teile stehen dort genau einmal. Jedes Jenkinsfile schrumpft auf wenige Zeilen.",
