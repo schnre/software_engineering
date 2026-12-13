@@ -65,7 +65,7 @@
       "optionen": ["0,25 %", "2,5 %", "25 %", "75 %"],
       "korrekt": 2,
       "fest": true,
-      "erklaerung": "250 / 1000 = 25 %. Der Ausgang ist ein Viertel der Periode High. Ob „aktiv“ High oder Low bedeutet, legt der PWM-Modus und die Polarität fest. Lohnt sich im Referenzhandbuch zu prüfen.",
+      "erklaerung": "250 / 1000 = 25 %. Der Ausgang ist ein Viertel der Periode High. Ob „aktiv“ High oder Low bedeutet, legt der PWM-Modus und die Polarität fest. Lohnt sich im Referenzhandbuch zu prüfen. Ist CCR grösser als ARR, bleibt der Ausgang die ganze Periode aktiv, mehr als 100 % gibt es nicht.",
       "begruendungen": [
         "Das wäre mit ARR = 99 999.",
         "Das wäre mit ARR = 9999.",
