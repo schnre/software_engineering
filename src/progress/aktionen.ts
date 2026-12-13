@@ -2,7 +2,8 @@
 import { plusTage } from './datum';
 import { bewertung, einplanen, INTERVALLE, wiederholungVerbuchen } from './leitner';
 import { streakAktualisieren } from './streak';
-import { levelFuer, xpFuerLektion, XP_PRO_RICHTIGER_WIEDERHOLUNG, XP_WIEDERHOLUNG_ABGESCHLOSSEN } from './xp';
+import { anteilProLektion, GEFESTIGT_AB, type LektionsAnteil } from './modulcheck';
+import { levelFuer, xpFuerLektion, XP_MODUL_GEFESTIGT, XP_PRO_RICHTIGER_WIEDERHOLUNG, XP_WIEDERHOLUNG_ABGESCHLOSSEN } from './xp';
 import type { Fortschritt } from './zustand';
 
 export interface Antwort {
@@ -101,5 +102,56 @@ export function wiederholungAbschliessen(
     fehlerfrei: richtige === antworten.length,
     gemeistert,
     einplanung,
+  };
+}
+
+export interface ModulCheckErgebnis extends Ergebnis {
+  /** Anteil richtig pro Lektion, in der Reihenfolge des Moduls. */
+  proLektion: LektionsAnteil[];
+  /** Dieser Durchgang erreicht mindestens GEFESTIGT_AB. */
+  gefestigt: boolean;
+  /** Das Modul ist mit diesem Durchgang zum ersten Mal gefestigt (Bonus-XP). */
+  neuGefestigt: boolean;
+  /** Bestes Ergebnis vor diesem Durchgang. */
+  besteVorher?: number;
+}
+
+/**
+ * Modul-Check verbuchen: Antworten wie im Mischtraining einplanen (ADR 0010), XP wie ein Mischtraining
+ * plus einmalig XP_MODUL_GEFESTIGT, wenn das Modul zum ersten Mal gefestigt ist. Speichert das beste Ergebnis.
+ */
+export function modulCheckAbschliessen(
+  f: Fortschritt,
+  modulId: string,
+  lektionIds: string[],
+  antworten: Antwort[],
+  tag: string,
+): ModulCheckErgebnis {
+  const basis = wiederholungAbschliessen(f, antworten, tag, 'training');
+  const bisher = f.modulChecks[modulId];
+  const warGefestigt = (bisher?.beste ?? 0) >= GEFESTIGT_AB;
+  const gefestigt = antworten.length > 0 && basis.genauigkeit >= GEFESTIGT_AB;
+  const neuGefestigt = gefestigt && !warGefestigt;
+  let levelAufstieg = basis.levelAufstieg;
+  let xp = basis.xp;
+  if (neuGefestigt) {
+    levelAufstieg = xpGutschreiben(f, XP_MODUL_GEFESTIGT, tag) ?? levelAufstieg;
+    xp += XP_MODUL_GEFESTIGT;
+  }
+  if (antworten.length) {
+    f.modulChecks[modulId] = {
+      beste: Math.max(bisher?.beste ?? 0, basis.genauigkeit),
+      am: tag,
+      durchgaenge: (bisher?.durchgaenge ?? 0) + 1,
+    };
+  }
+  return {
+    ...basis,
+    xp,
+    levelAufstieg,
+    proLektion: anteilProLektion(antworten, lektionIds),
+    gefestigt,
+    neuGefestigt,
+    besteVorher: bisher?.beste,
   };
 }

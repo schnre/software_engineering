@@ -1,20 +1,59 @@
 // Wiederholen: fällige Leitner-Karten und freies Mischtraining (Interleaving über Module hinweg).
-import { curriculum, uebung, uebungenVon } from '../engine/content';
+import { curriculum, eintrag, uebung, uebungenVon } from '../engine/content';
 import { neueAbzeichen } from '../progress/abzeichen';
 import { wiederholungAbschliessen } from '../progress/aktionen';
 import { heute } from '../progress/datum';
 import { BOXEN, INTERVALLE, KONTROLLE_TAGE, faelligeKarten, kartenProBox, kontrollKarten, naechsteFaelligkeit, sitzungsAuswahl } from '../progress/leitner';
+import { lueckenListe, trainingsAuswahl, type Luecke } from '../progress/modulcheck';
 import { aendern, aktuelleAbzeichen, zustand } from './app';
-import { h, leeren, mischen } from './dom';
+import { h, leeren } from './dom';
 import { ergebnisAnsicht } from './ergebnis';
 import { icon } from './icons';
+import { lueckenAktionen } from './modulcheck';
 import { sitzungAnsicht, type SitzungsElement } from './sitzung';
+import { theorieOeffner } from './theorie';
 
 const MAX_PRO_SITZUNG = 12;
+/** So viele Lücken sind sofort sichtbar, der Rest ist eingeklappt. */
+export const LUECKEN_SICHTBAR = 8;
 /** Ab dieser Box werden Lückentexte ohne Bausteine abgefragt (freier Abruf statt Wiedererkennen). */
 export const SCHWER_AB_BOX = 3;
 
 const tage = (n: number) => `${n} ${n === 1 ? 'Tag' : 'Tage'}`;
+const uebungen = (n: number) => `${n} ${n === 1 ? 'Übung' : 'Übungen'}`;
+
+function lueckenEintrag(l: Luecke): HTMLElement {
+  const titel = eintrag(l.lektionId)!.lektion.titel;
+  const details = [`${uebungen(l.box1)} in Box 1`, l.box2 ? `${l.box2} in Box 2` : '', l.faellig ? `${l.faellig} heute fällig` : '']
+    .filter(Boolean).join(' · ');
+  return h('li', { class: 'luecke' },
+    h('div', { class: 'luecke-text' },
+      h('strong', {}, titel),
+      h('span', { class: 'hinweis-klein' }, details)),
+    lueckenAktionen(l.lektionId));
+}
+
+/** „Deine Lücken“: Lektionen mit Übungen in Box 1, die dringendsten zuerst (ADR 0012). */
+function lueckenAbschnitt(): HTMLElement {
+  const f = zustand();
+  const liste = lueckenListe(f.leitner, heute()).filter((l) => eintrag(l.lektionId));
+  const sichtbar = liste.slice(0, LUECKEN_SICHTBAR);
+  const rest = liste.slice(LUECKEN_SICHTBAR);
+  const leer = Object.keys(f.leitner).length
+    ? 'Keine Lücken! Nichts liegt gerade in Box 1: Alles, was du zuletzt beantwortet hast, sass. Weiter so.'
+    : 'Noch keine Lücken. Sobald du Übungen beantwortest, siehst du hier, welche Lektionen du dir nochmals ansehen solltest.';
+  return h('section', { class: 'karte luecken', 'aria-labelledby': 'luecken-titel' },
+    h('div', { class: 'karten-kopf' }, h('span', { class: 'karten-symbol' }, icon('ziel')), h('h2', { id: 'luecken-titel' }, 'Deine Lücken')),
+    liste.length
+      ? [h('p', { class: 'hinweis-klein' }, 'Lektionen mit Übungen in Box 1, also zuletzt falsch oder eher geraten. Die dringendsten stehen oben.'),
+         h('ul', { class: 'luecken-liste' }, sichtbar.map(lueckenEintrag)),
+         rest.length
+           ? h('details', { class: 'luecken-mehr' },
+               h('summary', {}, `${rest.length} weitere ${rest.length === 1 ? 'Lektion' : 'Lektionen'} anzeigen`),
+               h('ul', { class: 'luecken-liste' }, rest.map(lueckenEintrag)))
+           : null]
+      : h('p', { class: 'leer-hinweis luecken-leer' }, icon('haken'), h('span', {}, leer)));
+}
 
 export function wiederholenAnsicht(ziel: HTMLElement): void {
   const f = zustand();
@@ -60,9 +99,10 @@ export function wiederholenAnsicht(ziel: HTMLElement): void {
             ? `Alles erledigt. Die nächste Wiederholung ist am ${new Date(naechste).toLocaleDateString('de-CH')} fällig.`
             : 'Keine Übungen fällig. Jede Übung, die du in einer Lektion beantwortest, erscheint hier automatisch wieder.'),
     ),
+    lueckenAbschnitt(),
     h('section', { class: 'karte' },
       h('div', { class: 'karten-kopf' }, h('span', { class: 'karten-symbol' }, icon('mischen')), h('h2', {}, 'Mischtraining')),
-      h('p', {}, 'Zufällige Übungen aus abgeschlossenen Lektionen, bunt gemischt. Das Wechseln zwischen Themen ist anstrengender, und genau deshalb wirksam. Falsche und geratene Antworten kommen früher in die Wiederholung.'),
+      h('p', {}, 'Übungen aus abgeschlossenen Lektionen, bunt gemischt. Das Wechseln zwischen Themen ist anstrengender, und genau deshalb wirksam. Schwache Übungen (niedrige Boxen, Lektionen mit Lücken) kommen öfter dran.'),
       abgeschlossen.length
         ? [h('label', { for: 'training-phase', class: 'label' }, 'Auswahl'), phasenAuswahl,
            h('button', { type: 'button', class: 'knopf knopf-sekundaer knopf-gross', onClick: () => starten('training') }, icon('mischen'), '10 gemischte Übungen')]
@@ -75,13 +115,18 @@ export function wiederholenAnsicht(ziel: HTMLElement): void {
     if (modus === 'leitner') {
       elemente = sitzungsAuswahl(f, faellig, MAX_PRO_SITZUNG).map((s) => {
         const u = uebung(s)!;
-        return { schritt: u.schritt, schluessel: s, herkunft: u.lektion.titel, schwer: (f.leitner[s]?.box ?? 1) >= SCHWER_AB_BOX };
+        return {
+          schritt: u.schritt, schluessel: s, herkunft: u.lektion.titel,
+          schwer: (f.leitner[s]?.box ?? 1) >= SCHWER_AB_BOX, theorie: theorieOeffner(u.lektion.id),
+        };
       });
     } else {
       const phase = phasenAuswahl.value;
       const ids = abgeschlossen.filter((id) => !phase || id.startsWith(`p${phase}-`));
-      elemente = mischen(uebungenVon(ids)).slice(0, 10)
-        .map((u) => ({ schritt: u.schritt, schluessel: u.schluessel, herkunft: u.lektion.titel }));
+      elemente = trainingsAuswahl(uebungenVon(ids).map((u) => u.schluessel), f.leitner, 10).map((s) => {
+        const u = uebung(s)!;
+        return { schritt: u.schritt, schluessel: s, herkunft: u.lektion.titel, theorie: theorieOeffner(u.lektion.id) };
+      });
     }
     if (!elemente.length) return;
     leeren(ziel);
