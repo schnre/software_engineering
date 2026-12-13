@@ -62,15 +62,15 @@
         "sprache": "text",
         "zeilen": ["Tastverhältnis = CCR / (ARR + 1)"]
       },
-      "optionen": ["2,5 %", "25 %", "75 %", "250 %"],
-      "korrekt": 1,
+      "optionen": ["0,25 %", "2,5 %", "25 %", "75 %"],
+      "korrekt": 2,
       "fest": true,
       "erklaerung": "250 / 1000 = 25 %. Der Ausgang ist ein Viertel der Periode High. Ob „aktiv“ High oder Low bedeutet, legt der PWM-Modus und die Polarität fest. Lohnt sich im Referenzhandbuch zu prüfen.",
       "begruendungen": [
+        "Das wäre mit ARR = 99 999.",
         "Das wäre mit ARR = 9999.",
         "Eine Periode hat ARR + 1 = 1000 Schritte, davon 250 aktiv: 250 / 1000 = 25 %.",
-        "75 % wäre der Anteil, in dem der Ausgang nicht aktiv ist.",
-        "Mehr als 100 % gibt es nicht. CCR grösser als ARR bedeutet dauerhaft aktiv."
+        "75 % wäre der Anteil, in dem der Ausgang nicht aktiv ist."
       ],
       "hinweis": "Wie viele Schritte hat eine Periode, und in wie vielen davon ist der Ausgang aktiv?"
     },
@@ -102,15 +102,15 @@
     {
       "typ": "multiple-choice",
       "frage": "Ein Servo braucht alle 20 ms (50 Hz) einen Puls. Der Timer zählt mit 1 MHz. Welcher ARR-Wert passt?",
-      "optionen": ["49", "999", "19 999", "20 000"],
-      "korrekt": 2,
+      "optionen": ["999", "19 999", "20 000", "49 999"],
+      "korrekt": 1,
       "fest": true,
       "erklaerung": "20 ms bei 1 µs pro Schritt sind 20 000 Schritte, also ARR = 19 999. Ein Puls von 1,5 ms (Mittelstellung) entspricht dann CCR = 1500.",
       "begruendungen": [
-        "Das wäre mit einem Zähltakt von 2,5 kHz.",
         "Das ergäbe 1 kHz.",
         "20 ms bei 1 µs pro Schritt sind 20 000 Schritte. Weil von 0 bis einschliesslich ARR gezählt wird, ist ARR = 19 999.",
-        "Wieder das „+ 1“: 20 000 ergibt 20 001 Schritte."
+        "Wieder das „+ 1“: 20 000 ergibt 20 001 Schritte.",
+        "Das wären 50 000 Schritte, also 50 ms oder 20 Hz. Die 50 aus „50 Hz“ gehört nicht in den ARR-Wert."
       ]
     },
     {
