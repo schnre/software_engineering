@@ -9,21 +9,50 @@
     "Mit vollen Containern bewusst umgehen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Ohne Heap fallen `std::vector`, `std::string` und `std::map` weg, denn sie fordern beim Wachsen Speicher an. Ein `std::array` allein reicht nicht, wenn sich die Anzahl der Elemente zur Laufzeit ändert. Container mit fester Kapazität schliessen diese Lücke.",
+    "kern": "Ein Container mit fester Kapazität trägt den Speicher für **höchstens N** Elemente im Objekt selbst, verwaltet aber eine **variable** Anzahl wie ein `std::vector`. Er liegt dort, wo das Objekt liegt: statisch, auf dem Stack oder in einem anderen Objekt. Die Kapazität ist Teil des Typs und steht beim Bauen fest.\n\nDer Preis: Der Container kann **voll** werden. Das ist kein seltener Ausnahmefall, sondern ein Zustand, über den das Design entscheidet. Je nach Daten heisst die Antwort: ältesten Wert überschreiben, ablehnen und melden, verwerfen und zählen oder in einen sicheren Zustand gehen. Wer den vollen Fall nicht prüft, bekommt je nach Bibliothek eine Assertion, einen Fehlerhandler oder bei rohen Arrays einen Pufferüberlauf.",
+    "tabelle": {
+      "kopf": [
+        "Typ",
+        "Anzahl Elemente",
+        "Speicher"
+      ],
+      "zeilen": [
+        [
+          "`std::array<T, N>`",
+          "immer genau N",
+          "im Objekt"
+        ],
+        [
+          "`std::vector<T>`",
+          "variabel, ohne feste Obergrenze",
+          "Heap"
+        ],
+        [
+          "`etl::vector<T, N>`, `std::inplace_vector<T, N>` (C++26)",
+          "variabel, höchstens N",
+          "im Objekt"
+        ]
+      ]
+    },
+    "merksatz": "Feste Kapazität verschiebt die Frage von „Ist noch Speicher da?“ zu „Was tun, wenn er voll ist?“ – und die muss man beantworten."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Du brauchst eine Liste mit höchstens 16 Messwerten, deren Anzahl sich zur Laufzeit ändert. Welcher Typ passt ohne Heap?",
       "optionen": [
-        "Ein Vektor mit fester Kapazität wie `etl::vector<Messwert, 16>` oder `std::inplace_vector<Messwert, 16>` (C++26)",
-        "`std::array<Messwert, 16>`",
-        "`std::vector<Messwert>` mit `reserve(16)`"
+        "Ein Vektor mit fester Kapazität, etwa `etl::vector<Messwert, 16>`",
+        "`std::array<Messwert, 16>`, denn es fasst höchstens 16 Elemente",
+        "`std::vector<Messwert>` nach einem einmaligen `reserve(16)`"
       ],
       "korrekt": 0,
       "erklaerung": "Ein Vektor mit fester Kapazität hat den Speicher für 16 Elemente im Objekt selbst, verhält sich aber wie ein `std::vector` mit `push_back`, `size` und Iteratoren. `std::array` hat immer genau 16 konstruierte Elemente und keine variable Grösse. `reserve` ruft trotzdem den Heap auf, nur einmal.",
       "begruendungen": [
-        "Richtig.",
-        "`std::array` hat eine feste Grösse, keine variable Anzahl.",
-        "`reserve` alloziert ebenfalls auf dem Heap."
+        "Der Speicher für 16 Elemente liegt im Objekt selbst, die Anzahl ändert sich mit `push_back`. Ab C++26 gibt es dafür `std::inplace_vector<Messwert, 16>`.",
+        "`std::array` hat immer genau 16 konstruierte Elemente, keine variable Anzahl.",
+        "`reserve` holt den Speicher ebenfalls vom Heap, nur einmal."
       ]
     },
     {
@@ -45,17 +74,18 @@
         ]
       },
       "optionen": [
-        "`v` enthält 0 bis 3, `verworfen` wird zweimal erhöht",
-        "`v` wächst auf 6 Elemente",
-        "Das Programm stürzt beim fünften `push_back` ab"
+        "`v` enthält 0 bis 3, und `verworfen` wird zweimal erhöht",
+        "`v` wächst wie ein `std::vector` und enthält am Ende 0 bis 5",
+        "Das Programm bricht beim fünften `push_back` mit einem Fehler ab"
       ],
       "korrekt": 0,
       "erklaerung": "Ein voller Container ist kein Ausnahmefall, sondern ein Zustand, über den man entscheiden muss. Ohne die Prüfung löst `push_back` bei der ETL je nach Konfiguration eine Assertion oder einen Fehlerhandler aus. Bei `std::inplace_vector` gibt es dafür `try_push_back`, das ohne Exception einen Nullzeiger zurückgibt.",
       "begruendungen": [
-        "Richtig.",
-        "Die Kapazität ist fest und kann nicht wachsen.",
-        "Die Prüfung mit `full()` verhindert genau das."
-      ]
+        "Nach vier Elementen liefert `full()` true. Die Werte 4 und 5 werden gezählt und verworfen, `push_back` wird auf dem vollen Container nie aufgerufen.",
+        "Die Kapazität ist Teil des Typs und kann nicht wachsen.",
+        "Die Prüfung mit `full()` in Zeile 3 verhindert genau das."
+      ],
+      "hinweis": "Was liefert `full()`, nachdem das vierte Element eingefügt wurde?"
     },
     {
       "typ": "zuordnen",
@@ -83,23 +113,38 @@
         ]
       },
       "fehlerZeile": 4,
-      "erklaerung": "Kommen mehr als 31 Zeichen, schreibt `memcpy` über das Ende des Arrays hinaus: ein klassischer Pufferüberlauf, oft auch eine Sicherheitslücke (Modul 12.3). Zeile 5 hat dasselbe Problem. Besser: `etl::string<31>` mit `assign`, das kürzt oder einen Fehler meldet, oder vorher die Grösse prüfen und ablehnen."
+      "erklaerung": "Kommen mehr als 31 Zeichen, schreibt `memcpy` über das Ende des Arrays hinaus: ein klassischer Pufferüberlauf, oft auch eine Sicherheitslücke (Modul 12.3). Zeile 5 hat dasselbe Problem. Besser: `etl::string<31>` mit `assign`, das kürzt oder einen Fehler meldet, oder vorher die Grösse prüfen und ablehnen.",
+      "hinweis": "Wer garantiert, dass die empfangenen Daten in `befehl` passen?"
     },
     {
       "typ": "multiple-choice",
       "frage": "Welcher Vorteil ergibt sich, wenn alle Container eine feste Kapazität haben?",
       "optionen": [
-        "Der gesamte RAM-Bedarf ist nach dem Linken bekannt, und `arm-none-eabi-size` zeigt, ob er passt",
-        "Das Programm wird automatisch schneller",
-        "Man braucht keine Tests mehr für Grenzfälle"
+        "Der RAM-Bedarf ist nach dem Linken bekannt und lässt sich prüfen",
+        "Das Programm wird automatisch schneller, weil nie Speicher kopiert wird",
+        "Grenzfälle wie volle Container muss man nicht mehr eigens testen"
       ],
       "korrekt": 0,
       "erklaerung": "Ohne Heap ist der Speicherbedarf (abgesehen vom Stack) statisch. Passt er nicht ins RAM, scheitert der Build, nicht das Gerät im Feld. Das ist eine der wertvollsten Eigenschaften eines heapfreien Designs.",
       "begruendungen": [
-        "Richtig.",
-        "Die Geschwindigkeit ist ein Nebeneffekt, kein Ziel.",
-        "Die Grenzfälle werden sogar wichtiger, weil Container voll werden können."
+        "Ohne Heap ist der Speicherbedarf bis auf den Stack statisch. `arm-none-eabi-size` zeigt nach dem Build, ob er passt, und ein zu grosses Programm scheitert schon beim Linken.",
+        "Schneller kann es werden, das ist aber ein Nebeneffekt und nicht der Kern des Vorteils.",
+        "Die Grenzfälle werden sogar wichtiger, weil Container jetzt voll werden können."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "kapazitaet-erhoehen-erklaeren",
+      "frage": "Der CAN-Empfang legt Befehle in einen `etl::vector<Befehl, 8>`. Ein Kollege schlägt vor, die Kapazität auf 64 zu erhöhen, „dann wird er nie voll, und wir sparen uns die Behandlung“. Was hältst du davon?",
+      "kernpunkte": [
+        "Auch 64 kann voll werden, etwa wenn ein fehlerhafter Sender ununterbrochen Befehle schickt",
+        "Für den vollen Fall braucht es trotzdem eine festgelegte Reaktion, hier: ablehnen und melden",
+        "Die Kapazität folgt aus der Anforderung (Höchstrate × Verarbeitungszeit), nicht aus dem Gefühl",
+        "Mehr Kapazität kostet RAM und kann eine zu langsame Verarbeitung verdecken"
+      ],
+      "musterantwort": "Eine grössere Kapazität schiebt das Problem nur hinaus: Ein fehlerhafter Sender, der ununterbrochen Befehle schickt, füllt auch 64 Plätze. Der volle Fall braucht deshalb immer eine festgelegte Reaktion, bei Befehlen von aussen etwa ablehnen und dem Sender einen Fehler melden. Die Kapazität selbst leitet man aus der Anforderung ab, etwa Höchstrate mal Verarbeitungszeit. 64 statt 8 kostet ausserdem RAM und versteckt, wenn die Verarbeitung zu langsam ist.",
+      "erklaerung": "Ein guter Test füllt jeden Container absichtlich über die Grenze und prüft die festgelegte Reaktion. Erst dann ist die Kapazität eine Designentscheidung und keine Hoffnung.",
+      "hinweis": "Was passiert mit 64 Plätzen, wenn ein defektes Gerät Befehle im Dauerfeuer schickt?"
     }
   ],
   "praxis": "Die ETL ist in vielen Embedded-C++-Projekten Standard, oft zusammen mit eigenen Containern. Prüfe beim Einsatz die Konfiguration: Was passiert bei Fehlern (`ETL_THROW_EXCEPTIONS`, `ETL_LOG_ERRORS`, eigener Handler)? In Code-Reviews lohnt bei jedem Container die Frage: Woher stammt die Kapazität, und was passiert, wenn sie erreicht wird?",
