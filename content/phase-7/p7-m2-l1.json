@@ -9,21 +9,29 @@
     "Stackgrössen sinnvoll festlegen und überwachen"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Im Superloop wartet eine dringende Aufgabe, bis alle anderen fertig sind. Sobald einige Aufgaben lange rechnen und andere schnell reagieren müssen, reicht das nicht mehr. Ein präemptives RTOS (*real-time operating system*) löst das, bringt aber neue Fehlerquellen mit: zu kleine Stacks und Tasks, die nie drankommen.",
+    "kern": "Eine **Task** ist eine Funktion mit eigenem Stack und fester Priorität, meist eine Endlosschleife. Der Scheduler folgt einer einzigen, strengen Regel: **Es läuft die höchstpriorisierte Task, die bereit ist.** Wird eine wichtigere Task bereit, etwa weil ein Interrupt sie weckt, entzieht er der laufenden sofort die CPU (Präemption). Auf einem Kern läuft trotzdem immer nur eine Task.\n\nDaraus folgt: Eine Task muss regelmässig **blockieren**, also auf eine Zeit, eine Queue oder ein Ereignis warten. Nur dann kommen niedrigere Prioritäten dran. Zeitscheiben teilen die CPU nur unter Tasks **gleicher** Priorität.\n\nBeim Wechsel sichert das RTOS die Register der alten Task auf **ihren** Stack. Jede Task braucht deshalb einen Stack, der für ihre tiefste Aufrufkette, ihre lokalen Puffer und den gesicherten Kontext reicht. Läuft er über, überschreibt er fremden Speicher.",
+    "merksatz": "Die höchste bereite Priorität läuft. Wer nie blockiert, lässt alle darunter verhungern.",
+    "spickzettel": [
+      "rtos-primitive"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Was unterscheidet einen präemptiven RTOS-Scheduler von einem Superloop?",
       "optionen": [
-        "Er kann eine laufende Task jederzeit unterbrechen, wenn eine höher priorisierte bereit wird",
-        "Er führt mehrere Tasks gleichzeitig auf einem Kern aus",
-        "Er braucht keine Interrupts"
+        "Er kann eine laufende Task unterbrechen, sobald eine wichtigere bereit wird",
+        "Er führt mehrere Tasks auf einem einzigen Kern wirklich gleichzeitig aus",
+        "Er kommt ohne Interrupts aus, weil er die Tasks selbst nacheinander aufruft"
       ],
       "korrekt": 0,
       "erklaerung": "Präemptiv heisst: Der Scheduler entzieht der laufenden Task die CPU, sobald eine wichtigere bereit ist, typischerweise in einem Interrupt. So hängt die Reaktionszeit einer hochpriorisierten Task nicht davon ab, wie lange niedrigere rechnen. Gleichzeitig läuft auf einem Kern trotzdem immer nur eine Task.",
       "begruendungen": [
-        "Richtig.",
+        "Präemption heisst: Der Scheduler entzieht der laufenden Task die CPU, typischerweise in einem Interrupt. So hängt die Reaktionszeit nicht davon ab, wie lange niedrigere Tasks rechnen.",
         "Auf einem Kern wechselt er nur sehr schnell, echte Gleichzeitigkeit gibt es nicht.",
-        "Gerade Interrupts (SysTick, PendSV) treiben den Scheduler an."
+        "Gerade Interrupts (SysTick, PendSV) treiben den Scheduler an. Tasks nacheinander aufrufen ist der Superloop."
       ]
     },
     {
@@ -47,17 +55,18 @@
         ]
       },
       "optionen": [
-        "Sie läuft genau alle 10 ms, unabhängig davon, wie lange `regle()` braucht, und ist dazwischen blockiert",
+        "Sie startet alle 10 ms, egal wie lange `regle()` dauert, und ist dazwischen blockiert",
         "Sie wartet nach jedem Durchlauf 10 ms, die Periode ist also 10 ms plus Laufzeit",
-        "Sie blockiert die CPU durchgehend"
+        "Sie fragt in einer Schleife die Tickzahl ab und belegt dabei durchgehend die CPU"
       ],
       "korrekt": 0,
       "erklaerung": "`vTaskDelayUntil` wartet bis zu einem absoluten Zeitpunkt, so entsteht eine feste Periode ohne Drift. `vTaskDelay(10)` würde relativ ab jetzt warten, und die Periode wüchse um die Laufzeit. Für Regelkreise ist der Unterschied entscheidend.",
       "begruendungen": [
-        "Richtig.",
-        "Das wäre das Verhalten von `vTaskDelay`.",
-        "Während des Wartens ist die Task blockiert, andere Tasks laufen."
-      ]
+        "`vTaskDelayUntil` wartet bis zu einem absoluten Zeitpunkt, `letzter` + 10 ms. So entsteht eine feste Periode ohne Drift.",
+        "Das wäre das Verhalten von `vTaskDelay`, das relativ ab dem Aufruf wartet.",
+        "Während des Wartens ist die Task **Blocked**, andere Tasks laufen."
+      ],
+      "hinweis": "Wartet `vTaskDelayUntil` eine Zeitspanne ab jetzt oder bis zu einem festen Zeitpunkt, und was wird in `letzter` gespeichert?"
     },
     {
       "typ": "reihenfolge",
@@ -91,31 +100,47 @@
         ]
       },
       "fehlerZeile": 11,
-      "erklaerung": "128 Wörter sind 512 Byte. Allein der Puffer braucht 256 Byte, `snprintf` mit `%f` braucht oft mehrere hundert Byte zusätzlich. Der Stack läuft über und überschreibt fremden Speicher. Abhilfe: Stack grösser wählen, mit `uxTaskGetStackHighWaterMark` messen und `configCHECK_FOR_STACK_OVERFLOW` aktivieren. Grosse Puffer gehören nicht auf Task-Stacks."
+      "erklaerung": "128 Wörter sind 512 Byte. Allein der Puffer braucht 256 Byte, `snprintf` mit `%f` braucht oft mehrere hundert Byte zusätzlich. Der Stack läuft über und überschreibt fremden Speicher. Abhilfe: Stack grösser wählen, mit `uxTaskGetStackHighWaterMark` messen und `configCHECK_FOR_STACK_OVERFLOW` aktivieren. Grosse Puffer gehören nicht auf Task-Stacks.",
+      "hinweis": "Rechne nach: Wie viele Byte stehen der Task zur Verfügung, und wie viel belegen allein die lokalen Variablen?"
     },
     {
       "typ": "multiple-choice",
       "frage": "Zwei Tasks: A (Priorität 3) rechnet in einer Schleife ohne zu blockieren, B (Priorität 2) soll alle 100 ms eine LED schalten. Was passiert?",
       "optionen": [
-        "B läuft nie, weil A immer bereit ist und höher priorisiert",
-        "B und A teilen sich die CPU halb und halb",
-        "B unterbricht A alle 100 ms"
+        "B kommt nie dran, weil A immer bereit und höher priorisiert ist",
+        "A und B teilen sich die CPU im Zeitscheibenverfahren halb und halb",
+        "B unterbricht A alle 100 ms kurz, weil seine Wartezeit abgelaufen ist"
       ],
       "korrekt": 0,
       "erklaerung": "Das ist **Verhungern** (*starvation*). Ein RTOS mit festen Prioritäten ist streng: Solange eine höhere Task bereit ist, kommt keine niedrigere dran. Rechenintensive Arbeit gehört auf eine niedrige Priorität, oder die Task muss regelmässig blockieren.",
       "begruendungen": [
-        "Richtig.",
+        "Es läuft immer die höchste bereite Priorität. A blockiert nie, also ist A immer bereit und B verhungert (*starvation*).",
         "Zeitscheiben gibt es nur zwischen Tasks gleicher Priorität.",
-        "B hat die niedrigere Priorität und kann A nicht unterbrechen."
+        "Nach 100 ms ist B zwar bereit, hat aber die niedrigere Priorität und kann A nicht verdrängen."
       ]
     },
     {
       "typ": "lueckentext",
       "frage": "Ergänze.",
       "text": "Der Scheduler lässt immer die höchstpriorisierte Task laufen, die im Zustand {{?}} ist. Eine Task, die auf eine Queue wartet, ist {{?}}.",
-      "luecken": [{ "loesungen": ["Ready"] }, { "loesungen": ["Blocked"] }],
+      "luecken": [{"loesungen":["Ready", "bereit"]},{"loesungen":["Blocked", "blockiert"]}],
       "auswahl": ["Ready", "Blocked", "Running", "Suspended"],
-      "erklaerung": "Gute RTOS-Systeme haben die meisten Tasks fast immer im Zustand Blocked. Dann läuft die Idle-Task, die die CPU schlafen legen kann."
+      "erklaerung": "Gute RTOS-Systeme haben die meisten Tasks fast immer im Zustand Blocked. Dann läuft die Idle-Task, die die CPU schlafen legen kann.",
+      "hinweis": "Welcher Zustand heisst „könnte laufen“, und welcher „wartet auf etwas“?"
+    },
+    {
+      "typ": "erklaeren",
+      "id": "prioritaet-verhungern-erklaeren",
+      "frage": "Eine neue Task berechnet eine FFT über 4096 Werte in einer Schleife ohne Wartepunkt. Der Entwickler gibt ihr die höchste Priorität, „damit sie schnell fertig wird“. Danach reagiert die Bedienung nicht mehr. Erkläre, warum, und welche Priorität die FFT-Task bekommen sollte.",
+      "kernpunkte": [
+        "Der Scheduler lässt immer die höchste bereite Priorität laufen",
+        "Die FFT-Task blockiert während der Rechnung nie, also kommen niedrigere Tasks nicht dran",
+        "Rechenintensive Tasks bekommen eine niedrige Priorität",
+        "Kurze, reaktive Tasks (Bedienung, Regelung) bekommen hohe Prioritäten"
+      ],
+      "musterantwort": "Ein RTOS mit festen Prioritäten lässt immer die höchstpriorisierte bereite Task laufen. Die FFT-Task rechnet ohne zu blockieren, also ist sie ständig bereit, und die Bedienung kommt während der ganzen Rechnung nicht dran. Richtig ist es umgekehrt: Kurze, reaktive Tasks bekommen hohe Prioritäten, lange Rechnungen eine niedrige. Dann unterbricht die Bedienung die FFT kurz und die FFT rechnet in der übrigen Zeit weiter.",
+      "erklaerung": "Prioritäten drücken Dringlichkeit aus, nicht Wichtigkeit. Eine Faustregel ist das Rate-Monotonic-Prinzip aus Modul 7.1: Kürzere Periode oder Frist bekommt höhere Priorität.",
+      "hinweis": "Wann kommt eine niedriger priorisierte Task überhaupt dran?"
     }
   ],
   "praxis": "Die verbreitetsten RTOS sind FreeRTOS, Zephyr, ThreadX (Eclipse ThreadX), embOS und in der Sicherheitstechnik SafeRTOS oder PikeOS. Die Konzepte sind überall gleich. Zum Projektstart gehören eine Task-Liste mit Priorität, Periode, Stackgrösse und Begründung, eine Stack-Überwachung und eine Laufzeitstatistik pro Task.",

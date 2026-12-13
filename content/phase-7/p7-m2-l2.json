@@ -9,6 +9,14 @@
     "Den Unterschied zwischen Semaphor und Mutex erklären"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Sobald mehrere Tasks und ISRs zusammenarbeiten, müssen sie Daten austauschen und auf Ereignisse warten. Mit globalen Variablen und Flags entstehen Wettläufe (*race conditions*) und Tasks, die ständig abfragen. Das RTOS bietet dafür eigene Mittel, die blockieren können, statt CPU-Zeit zu verbrauchen.",
+    "kern": "Die Mittel lösen **drei verschiedene Probleme**:\n\n- **Daten übergeben**: Eine Queue kopiert Elemente vom Sender zum Empfänger. Der Empfänger blockiert, bis etwas da ist. Jeder Wert gehört danach genau einer Task.\n- **Ereignis melden**: Ein Semaphor ist ein Zähler. Wer ihn gibt, muss ihn nicht genommen haben, deshalb kann eine ISR geben und eine Task nehmen.\n- **Exklusiv nutzen**: Ein Mutex hat einen **Besitzer**. Nur wer ihn genommen hat, gibt ihn zurück, und das RTOS kann deshalb dessen Priorität anheben (nächste Lektion).\n\nFür ISRs gilt eine harte Regel: Eine ISR darf **nie blockieren**. Sie benutzt nur die Funktionen mit `FromISR` im Namen, gibt also, aber wartet nie. Die eigentliche Arbeit erledigt eine Task, die von der ISR geweckt wird.",
+    "merksatz": "Daten über Nachrichten weitergeben statt teilen; ISRs melden nur, Tasks arbeiten.",
+    "spickzettel": [
+      "rtos-primitive"
+    ]
+  },
   "schritte": [
     {
       "typ": "zuordnen",
@@ -44,17 +52,18 @@
         ]
       },
       "optionen": [
-        "Die ISR legt jedes Byte in eine Queue und weckt die Task. Ist die Task höher priorisiert als die unterbrochene, läuft sie direkt nach der ISR",
-        "Die Task fragt die UART ständig ab",
-        "Die ISR verarbeitet das Protokoll selbst"
+        "Die ISR legt jedes Byte in eine Queue und weckt damit die wartende Task",
+        "Die Task fragt die UART in einer Schleife ab und holt neue Bytes selbst",
+        "Die ISR wertet das Protokoll aus und legt nur fertige Pakete ab"
       ],
       "korrekt": 0,
       "erklaerung": "In ISRs sind nur die `FromISR`-Varianten erlaubt, denn eine ISR darf nicht blockieren. `portYIELD_FROM_ISR` sorgt dafür, dass der Scheduler nach der ISR sofort zur geweckten Task wechselt, statt bis zum nächsten Tick zu warten. Bei hohen Datenraten ist eine Queue pro Byte aber teuer. Dann nimmt man einen Stream Buffer oder DMA.",
       "begruendungen": [
-        "Richtig.",
-        "Die Task ist blockiert, bis Daten da sind.",
-        "Die ISR übergibt nur das Byte, verarbeitet wird in der Task."
-      ]
+        "Die ISR kopiert nur das Byte mit `xQueueSendFromISR` und meldet über `weckt`, ob eine höher priorisierte Task bereit wurde. Dann läuft sie direkt nach der ISR.",
+        "Die Task ist in `xQueueReceive` blockiert, bis Daten da sind. Sie fragt nichts ab.",
+        "Die ISR übergibt nur das Byte, `parser.verarbeite` läuft in der Task."
+      ],
+      "hinweis": "Was tut die Task in Zeile 11, solange die Queue leer ist?"
     },
     {
       "typ": "fehler-finden",
@@ -71,7 +80,8 @@
         ]
       },
       "fehlerZeile": 3,
-      "erklaerung": "Eine ISR darf niemals blockierend warten. Hält eine Task gerade den Mutex, wartet die ISR auf eine Task, die selbst nicht laufen kann, solange die ISR läuft: Das System steht. Ausserdem sind Mutexe in ISRs grundsätzlich nicht erlaubt. Die ISR sollte nur eine Task wecken, die dann den SPI-Zugriff erledigt."
+      "erklaerung": "Eine ISR darf niemals blockierend warten. Hält eine Task gerade den Mutex, wartet die ISR auf eine Task, die selbst nicht laufen kann, solange die ISR läuft: Das System steht. Ausserdem sind Mutexe in ISRs grundsätzlich nicht erlaubt. Die ISR sollte nur eine Task wecken, die dann den SPI-Zugriff erledigt.",
+      "hinweis": "In welchem Kontext läuft dieser Code, und darf dieser Kontext warten?"
     },
     {
       "typ": "erklaerung",
@@ -82,16 +92,16 @@
       "typ": "multiple-choice",
       "frage": "Zwei Tasks schreiben über dieselbe UART Meldungen aus. Was ist die sauberste Lösung?",
       "optionen": [
-        "Eine eigene Logger-Task besitzt die UART. Die anderen Tasks schicken ihre Meldungen über eine Queue",
-        "Beide schreiben direkt, die Meldungen sind kurz",
-        "Vor jedem Schreiben werden alle Interrupts gesperrt"
+        "Eine Logger-Task besitzt die UART, die anderen schicken Meldungen über eine Queue",
+        "Beide schreiben direkt, denn die Meldungen sind kurz und die UART puffert sie",
+        "Vor jedem Schreiben werden alle Interrupts gesperrt und danach wieder freigegeben"
       ],
       "korrekt": 0,
       "erklaerung": "Das Muster heisst **Gatekeeper-Task**: Eine Task besitzt die Ressource exklusiv. Ein Mutex ginge auch, doch die Queue entkoppelt besser: Die sendenden Tasks warten nicht auf die langsame UART. Interrupts minutenlang zu sperren zerstört das Echtzeitverhalten.",
       "begruendungen": [
-        "Richtig.",
-        "Dann vermischen sich die Zeichen beider Meldungen.",
-        "Interrupts sperrt man nur für wenige Instruktionen."
+        "Das ist das Gatekeeper-Muster: Nur eine Task berührt die UART, es gibt nichts zu sperren, und die Sender warten nicht auf die langsame Übertragung.",
+        "Dann vermischen sich die Zeichen beider Meldungen, sobald eine Task die andere verdrängt.",
+        "Eine UART-Meldung dauert Millisekunden. So lange Interrupts zu sperren zerstört das Echtzeitverhalten."
       ]
     },
     {
@@ -112,17 +122,32 @@
         ]
       },
       "optionen": [
-        "Der Mutex wird im Destruktor immer freigegeben, auch bei frühem `return`. Kopieren ist verboten, damit nicht zweimal freigegeben wird",
-        "Sie macht den Mutex schneller",
-        "Sie erlaubt die Verwendung in ISRs"
+        "Der Destruktor gibt den Mutex in jedem Pfad frei, Kopieren ist verboten",
+        "Sie macht den Mutex schneller, weil der Compiler die Aufrufe einbettet",
+        "Sie erlaubt es, den Mutex auch in Interrupt-Routinen zu verwenden"
       ],
       "korrekt": 0,
       "erklaerung": "RAII aus Modul 2.2 funktioniert genauso mit RTOS-Objekten. Wer `take` und `give` von Hand paart, vergisst früher oder später ein `give` in einem Fehlerpfad. Danach hängt das System.",
       "begruendungen": [
-        "Richtig.",
-        "Die Geschwindigkeit ändert sich nicht.",
-        "In ISRs sind Mutexe weiterhin verboten."
-      ]
+        "RAII bindet die Sperre an den Gültigkeitsbereich: Auch bei frühem `return` läuft der Destruktor. Ohne Kopie gibt es nie zwei Freigaben.",
+        "Die Geschwindigkeit ändert sich nicht; es geht um Korrektheit in jedem Pfad.",
+        "In ISRs sind Mutexe weiterhin verboten, egal wie man sie verpackt."
+      ],
+      "hinweis": "Was passiert mit einem lokalen Objekt, wenn die Funktion an einer beliebigen Stelle verlassen wird?"
+    },
+    {
+      "typ": "erklaeren",
+      "id": "semaphor-statt-mutex-erklaeren",
+      "frage": "Ein Kollege schützt den SPI-Bus mit einem **binären Semaphor** statt mit einem Mutex: „Beide haben doch `Take` und `Give`.“ Zwei Tasks unterschiedlicher Priorität nutzen den Bus. Warum ist das riskant?",
+      "kernpunkte": [
+        "Ein Semaphor hat keinen Besitzer, jede Task oder ISR darf ihn geben",
+        "Ohne Besitzer gibt es keine Prioritätsvererbung",
+        "Dadurch droht Prioritätsinversion: Eine mittlere Task kann die hohe indirekt blockieren",
+        "Für gegenseitigen Ausschluss ist der Mutex gedacht"
+      ],
+      "musterantwort": "Ein Semaphor dient zum Signalisieren und hat keinen Besitzer, jede Task oder ISR darf ihn geben. Darum weiss das RTOS nicht, wer die Ressource gerade hält, und kann dessen Priorität nicht anheben. Nimmt die niedrige Task den Bus und wartet die hohe darauf, kann eine mittlere Task die niedrige verdrängen: Prioritätsinversion. Ein Mutex hat einen Besitzer und Prioritätsvererbung und ist deshalb das richtige Mittel für gegenseitigen Ausschluss.",
+      "erklaerung": "In FreeRTOS steht das direkt in der API-Dokumentation: Binäre Semaphore nutzen keine Prioritätsvererbung, Mutexe schon. Mutexe dürfen dafür nicht in ISRs verwendet werden.",
+      "hinweis": "Was weiss das RTOS bei einem Mutex über den aktuellen Halter, und was bei einem Semaphor?"
     }
   ],
   "praxis": "Ein grosser Teil der Fehler in RTOS-Projekten sind Synchronisationsfehler: vergessene Freigabe, blockierende Aufrufe in ISRs, Deadlocks durch unterschiedliche Sperrreihenfolge, zu kleine Queues. Gute Architekturen verringern die Zahl gemeinsamer Ressourcen: Jede Hardware gehört einer Task, kommuniziert wird über Nachrichten. Das ist auch die Grundlage des Active-Object-Musters in Modul 11.2.",
