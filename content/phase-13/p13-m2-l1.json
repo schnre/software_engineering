@@ -9,23 +9,31 @@
     "„Es kommt darauf an“ in eine hilfreiche Antwort verwandeln"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Technische Diskussionen drehen sich oft im Kreis, weil jeder seine Lieblingslösung verteidigt. Ohne gemeinsame Kriterien gewinnt am Ende die lauteste Stimme, nicht die beste Begründung.",
+    "kern": "Fast jede technische Entscheidung tauscht etwas gegen etwas: Leistung gegen Einfachheit, Flexibilität gegen Verständlichkeit, Kompilierzeit gegen Laufzeit. Eine gute Entscheidung macht diese **Trade-offs** sichtbar.\n\nDer Massstab sind die **Anforderungen**, nicht technische Eleganz. Eine Lösung, die weit mehr kann als nötig, ist kein Gewinn, wenn sie mehr Entwicklung, Tests und Wartung kostet.\n\nBewährt hat sich, die **Kriterien vor dem Vergleich** festzulegen, etwa Qualitätsmerkmale nach ISO 25010 mit einer Gewichtung für dieses Projekt. Dann streitet man über Gewichte und Fakten statt über Vorlieben. „Es kommt darauf an“ ist erst dann eine gute Antwort, wenn sie sagt, **worauf** es ankommt.",
+    "merksatz": "Eine Lösung ist nicht gut, weil sie viel kann, sondern weil sie die Anforderung mit den geringsten Kosten erfüllt.",
+    "spickzettel": [
+      "architekturstile-ipc"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Für die Verarbeitung von Messwerten gibt es zwei Entwürfe. A: einfach, zwei Tage Aufwand, schafft 5 000 Nachrichten pro Sekunde. B: lock-free und hochoptimiert, drei Wochen Aufwand, schafft 500 000. Gefordert sind 800 pro Sekunde, für die nächsten Jahre wird höchstens eine Verdopplung erwartet. Was empfiehlst du?",
       "optionen": [
-        "A: Er erfüllt die Anforderung mit grossem Puffer. B kostet mehr in Entwicklung und Wartung, ohne dass jemand den Nutzen braucht",
-        "B, weil schneller immer besser ist",
-        "Keinen von beiden, sondern zuerst ein noch schnelleres C",
-        "B, weil man nie weiss, was kommt"
+        "A: Er erfüllt die Anforderung mit grossem Puffer, B kostet mehr, ohne dass jemand es braucht",
+        "B, weil die höhere Leistung immer die bessere technische Lösung ist und nichts kostet",
+        "Keinen von beiden, sondern zuerst einen noch schnelleren Entwurf C ausarbeiten",
+        "B, weil man nie weiss, welche Datenraten in einigen Jahren tatsächlich kommen"
       ],
       "korrekt": 0,
-      "erklaerung": "Eine gute Entscheidung misst Lösungen an den **Anforderungen**, nicht an technischer Eleganz. A hat sechsfachen Puffer gegenüber der erwarteten Spitze. B wäre schwerer zu verstehen, zu testen und zu ändern, also Kosten für jeden, der den Code später anfasst. Ändern sich die Anforderungen, kann man neu entscheiden.",
+      "erklaerung": "Eine gute Entscheidung misst Lösungen an den **Anforderungen**, nicht an technischer Eleganz. A hat gegenüber den geforderten 800 Nachrichten sechsfachen, gegenüber der erwarteten Verdopplung immer noch gut dreifachen Puffer. B wäre schwerer zu verstehen, zu testen und zu ändern, also Kosten für jeden, der den Code später anfasst. Ändern sich die Anforderungen, kann man neu entscheiden.",
       "begruendungen": [
-        "Richtig.",
-        "Schnelligkeit ohne Bedarf ist ein Kostenfaktor.",
+        "Gefordert sind 800, erwartet höchstens 1 600 Nachrichten pro Sekunde. A schafft das mit gut dreifachem Puffer, B wäre schwerer zu verstehen, zu testen und zu ändern.",
+        "Leistung ohne Bedarf ist ein Kostenfaktor: drei Wochen Entwicklung und schwerer wartbarer Code.",
         "Ohne Bedarf ist das noch mehr Aufwand ohne Nutzen.",
-        "Für ungewisse Zukunft hält man Code einfach und änderbar. Das spricht für A."
+        "Für eine ungewisse Zukunft hält man Code einfach und änderbar. Das spricht für A."
       ]
     },
     {
@@ -60,16 +68,16 @@
       "typ": "multiple-choice",
       "frage": "Warum lohnt es sich, die Bewertungskriterien **vor** dem Vergleich der Lösungen aufzuschreiben?",
       "optionen": [
-        "So rechtfertigt man nicht nachträglich die Lieblingslösung, und Meinungsverschiedenheiten über Gewichtungen werden sichtbar",
-        "Weil man ohne Kriterien keine Tabelle zeichnen kann",
-        "Weil das Management es so verlangt"
+        "So rechtfertigt man nicht nachträglich die Lieblingslösung, und Streit über Gewichte wird sichtbar",
+        "Weil man ohne vorher festgelegte Kriterien keine Bewertungstabelle zeichnen kann",
+        "Weil das Management und die Prozessvorgaben es für jede einzelne technische Entscheidung so verlangen"
       ],
       "korrekt": 0,
       "erklaerung": "Wer zuerst die Lösung mag, findet danach immer passende Argumente. Werden die Kriterien vorher festgelegt, streitet man produktiver: über die Gewichtung („Ist Wartbarkeit hier wichtiger als Leistung?“) und über Fakten („Schafft A wirklich 5 000?“), statt über Vorlieben.",
       "begruendungen": [
-        "Richtig.",
-        "Die Tabelle ist nur ein Hilfsmittel.",
-        "Es hilft vor allem dem Team selbst."
+        "Wer zuerst eine Lösung mag, findet danach immer passende Argumente. Vorher festgelegte Kriterien lenken den Streit auf Gewichtung und Fakten.",
+        "Die Tabelle ist nur ein Hilfsmittel, der Zweck liegt woanders.",
+        "Es hilft vor allem dem Team selbst, ehrlicher zu entscheiden."
       ]
     },
     {
@@ -81,20 +89,21 @@
       "typ": "multiple-choice",
       "frage": "Ein Junior fragt: „Was ist besser, `std::map` oder `std::unordered_map`?“ Welche Antwort hilft am meisten?",
       "optionen": [
-        "„Das hängt davon ab, ob du sortiert durchlaufen musst, wie viele Einträge es sind und wie oft du suchst. Erzähl mir den Fall, dann überlegen wir zusammen.“",
-        "„Immer `unordered_map`, die ist schneller.“",
-        "„Immer `map`, die ist sicherer.“"
+        "„Kommt darauf an: Musst du sortiert durchlaufen, wie viele Einträge, wie oft suchst du? Erzähl mir den Fall.“",
+        "„Immer `unordered_map`: Hash-Tabellen finden jeden Eintrag in konstanter Zeit, also sind sie in jedem Fall schneller.“",
+        "„Immer `map`: Sie ist sortiert, sicherer und kennt keine Kollisionen, darum nimmt man sie standardmässig.“"
       ],
       "korrekt": 0,
       "erklaerung": "Die erste Antwort gibt Kriterien, die der Junior auch beim nächsten Mal anwenden kann, und lädt zum gemeinsamen Denken ein. Pauschale Regeln sind schneller gesagt, aber manchmal falsch: `unordered_map` ist bei kleinen Mengen oft langsamer, und `map` ist nicht „sicherer“.",
       "begruendungen": [
-        "Richtig.",
-        "Nicht immer, z. B. bei kleinen Mengen oder wenn die Hash-Funktion teuer ist.",
+        "Die Antwort nennt Kriterien, die der Junior beim nächsten Mal selbst anwenden kann, und lädt zum gemeinsamen Denken ein.",
+        "Nicht immer: Bei kleinen Mengen oder teurer Hash-Funktion ist `unordered_map` oft langsamer.",
         "Beide sind gleich sicher. Sie unterscheiden sich in Ordnung und Leistung."
       ]
     },
     {
       "typ": "lueckentext",
+      "hinweis": "Was legt man vor dem Vergleich fest, und wie heisst das kurze Dokument für Architekturentscheidungen aus Modul 10.7?",
       "frage": "Ergänze.",
       "text": "Gute Architektur-Entscheidungen machen die {{?}} ausdrücklich und halten die Begründung in einem {{?}} fest.",
       "luecken": [
@@ -105,7 +114,8 @@
         },
         {
           "loesungen": [
-            "ADR"
+            "ADR",
+            "Architecture Decision Record"
           ]
         }
       ],
@@ -116,6 +126,20 @@
         "Kommentar"
       ],
       "erklaerung": "Kriterien, Abwägung und verworfene Alternativen sind genau das, was in den Abschnitt „Konsequenzen“ eines ADR gehört (Modul 10.7)."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "kriterien-zuerst-erklaeren",
+      "frage": "Zwei Kollegen streiten, ob ein neues Gerät seine Konfiguration als JSON oder in einem eigenen Binärformat speichern soll. Wie führst du die Diskussion zu einer begründeten Entscheidung?",
+      "kernpunkte": [
+        "Zuerst Kriterien aus den Anforderungen festlegen, z. B. Speicher, Lesbarkeit, Versionierung",
+        "Die Kriterien für dieses Projekt gewichten, bevor Lösungen verglichen werden",
+        "Behauptungen mit Fakten prüfen, z. B. Grösse und Parsezeit messen",
+        "Entscheidung und verworfene Alternative in einem ADR festhalten"
+      ],
+      "musterantwort": "Bevor jemand eine Lösung verteidigt, legen wir die Kriterien aus den Anforderungen fest, etwa Flash-Bedarf, Lesbarkeit beim Service, Versionierung und Parsezeit, und gewichten sie für dieses Gerät. Dann prüfen wir Behauptungen mit Fakten, zum Beispiel messen wir Grösse und Parsezeit beider Varianten. So streiten wir über Gewichte und Zahlen statt über Vorlieben. Die Entscheidung samt verworfener Alternative kommt in ein ADR.",
+      "erklaerung": "Oft zeigt sich dabei, dass die Kollegen gar nicht über die Lösung uneins sind, sondern über die Gewichtung: Der eine denkt an den Speicher, die andere an den Service. Das sichtbar zu machen, ist schon die halbe Entscheidung.",
+      "hinweis": "Was sollte feststehen, bevor jemand JSON oder das Binärformat verteidigt?"
     }
   ],
   "praxis": "In Design-Diskussionen erkennt man Seniors daran, dass sie Optionen und Kriterien auf den Tisch legen, statt eine Lösung zu verteidigen. Ein einfaches Werkzeug dafür ist eine Tabelle mit Optionen als Spalten und Kriterien als Zeilen. Sie passt in jeden Pull Request und jedes ADR und macht Entscheidungen auch für die Kolleginnen und Kollegen nachvollziehbar, die nicht dabei waren.",
