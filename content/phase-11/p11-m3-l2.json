@@ -9,6 +9,14 @@
     "Pipelines auf mehrere Kerne verteilen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Steckt eine ganze Verarbeitungskette in einer Funktion, kann man keinen Schritt einzeln testen, austauschen oder auf einen anderen Kern legen. Und oft zeigt sich erst im Feld, dass eine Stufe nicht mitkommt.",
+    "kern": "Bei **Pipes & Filters** ist jeder Verarbeitungsschritt ein **Filter** mit klarer Eingabe und Ausgabe, der nichts über seine Nachbarn weiss. **Pipes** sind Puffer dazwischen. Die erste Stufe heisst Quelle, die letzte Senke.\n\nDrei Fragen entscheiden über eine gute Pipeline:\n\n- **Takt**: Wie viele Daten liefert die Quelle pro Sekunde, wie viele schafft jede Stufe? Eine Kette kann nie mehr durchlassen als ihr Engpass.\n- **Gegendruck** (*backpressure*): Was passiert, wenn ein Puffer voll ist? Blockieren, verwerfen mit Zähler, dezimieren. Einen Sensor kann man oft nicht bremsen.\n- **Verteilung**: Laufen die Stufen als eigene Threads, bearbeiten sie gleichzeitig verschiedene Datenblöcke (*Pipelining*). Das erhöht den Durchsatz, nicht die Latenz pro Block.",
+    "merksatz": "Eine Pipeline ist nie schneller als ihr Engpass, und jeder Puffer ist irgendwann voll.",
+    "spickzettel": [
+      "architekturstile-ipc"
+    ]
+  },
   "schritte": [
     {
       "typ": "reihenfolge",
@@ -37,20 +45,21 @@
       "typ": "multiple-choice",
       "frage": "Die FFT-Stufe ist langsamer als die Erfassung. Was passiert ohne Gegenmassnahme?",
       "optionen": [
-        "Die Pipe vor der FFT läuft voll. Dann gehen Daten verloren oder die Quelle muss gebremst werden",
-        "Die FFT wird automatisch schneller",
-        "Nichts, Pipes sind unendlich gross"
+        "Die Pipe vor der FFT läuft voll; dann gehen Daten verloren oder die Quelle muss warten",
+        "Die Erfassung wird automatisch langsamer, weil sich die Stufen über die Pipe gegenseitig takten",
+        "Nichts, solange die Pipe dynamisch wächst, denn dann geht kein Wert verloren"
       ],
       "korrekt": 0,
       "erklaerung": "Das Thema heisst **Gegendruck** (*backpressure*): Wie erfährt eine schnelle Quelle, dass die Verarbeitung nicht nachkommt? Möglichkeiten sind Blockieren beim Schreiben, Verwerfen mit Zähler, Dezimieren oder eine schnellere Implementierung. Bei Echtzeitdaten von Sensoren kann man die Quelle oft nicht bremsen. Dann muss die Pipeline im schlechtesten Fall schnell genug sein.",
       "begruendungen": [
-        "Richtig.",
-        "Die Laufzeit eines Filters ändert sich nicht von selbst.",
-        "Puffer haben immer eine feste Grösse, besonders auf Mikrocontrollern."
+        "Der Puffer füllt sich mit der Differenz der beiden Raten. Ist er voll, muss eine Strategie für Gegendruck greifen.",
+        "Stufen takten sich nicht von selbst. Ohne Gegendruck-Mechanismus schreibt die Quelle einfach weiter.",
+        "Ein wachsender Puffer verschiebt das Problem nur: Der Speicher läuft voll, und die Latenz wächst ohne Grenze."
       ]
     },
     {
       "typ": "code-lesen",
+      "hinweis": "Wem gehört der Speicher, auf dem `verarbeite` arbeitet, und was prüft ein Concept eigentlich?",
       "frage": "Was ist der Vorteil dieser Filter-Schnittstelle?",
       "code": {
         "sprache": "cpp",
@@ -69,41 +78,69 @@
         ]
       },
       "optionen": [
-        "Filter arbeiten blockweise auf fremden Puffern, ohne selbst Speicher anzufordern. Sie sind mit aufgezeichneten Daten testbar und lassen sich statisch verketten",
-        "Jeder Filter läuft automatisch in einem eigenen Thread",
-        "Die Filter müssen voneinander erben"
+        "Filter rechnen blockweise auf fremden Puffern ohne eigene Allokation und sind einzeln testbar",
+        "Jeder Filter, der das Concept erfüllt, läuft automatisch in einem eigenen Thread",
+        "Das Concept erzwingt eine gemeinsame Basisklasse, damit alle Filter virtuell aufgerufen werden können"
       ],
       "korrekt": 0,
       "erklaerung": "Blockweise Verarbeitung (z. B. 64 Werte auf einmal) ist viel effizienter als Wert für Wert: weniger Aufrufe, bessere Cache-Nutzung, SIMD möglich. Die Rückgabe sagt, wie viele Ausgabewerte entstanden sind. Bei Dezimierung sind das weniger als Eingabewerte.",
       "begruendungen": [
-        "Richtig.",
-        "Die Zuordnung zu Threads ist eine eigene Entscheidung.",
-        "Das Concept verlangt keine Basisklasse."
+        "`verarbeite` bekommt Ein- und Ausgabe als `std::span`, also Sichten auf Speicher des Aufrufers. So lässt sich jeder Filter mit aufgezeichneten Daten prüfen.",
+        "Ein Concept prüft nur beim Übersetzen eine Schnittstelle. Die Verteilung auf Threads ist eine eigene Entscheidung.",
+        "Concepts verlangen keine Vererbung. `Tiefpass` erfüllt `Filter`, ohne von etwas abzuleiten, und wird statisch aufgerufen."
       ]
     },
     {
       "typ": "multiple-choice",
       "frage": "Ein Linux-System mit vier Kernen verarbeitet Kamerabilder in fünf Stufen. Wie nutzt man die Kerne am besten?",
       "optionen": [
-        "Jede Stufe als eigener Thread mit Queue dazwischen (**Pipelining**): Während Stufe 3 Bild n bearbeitet, bearbeitet Stufe 2 schon Bild n+1",
-        "Alle fünf Stufen nacheinander in einem Thread, aber viermal gleichzeitig",
-        "Mehr Kerne bringen bei Pipelines nichts"
+        "Jede Stufe als eigener Thread mit Queue dazwischen, sodass mehrere Bilder gleichzeitig in Arbeit sind",
+        "Vier Threads, die je die ganze Kette für ein eigenes Bild durchlaufen",
+        "Gar nicht: Die Stufen hängen voneinander ab und müssen ohnehin nacheinander laufen"
       ],
       "korrekt": 0,
       "erklaerung": "Pipelining erhöht den Durchsatz, die Latenz pro Bild bleibt gleich oder steigt leicht. Der Durchsatz wird durch die langsamste Stufe begrenzt. Diese kann man zusätzlich parallelisieren. Frameworks wie Intel TBB (`parallel_pipeline`) oder GStreamer übernehmen viel davon. Auch Variante B kann sinnvoll sein, wenn die Reihenfolge der Bilder egal ist.",
       "begruendungen": [
-        "Richtig.",
-        "Das geht, wenn die Reihenfolge egal ist, braucht aber viermal so viel Speicher für Zwischenergebnisse.",
-        "Gerade Pipelines lassen sich gut verteilen."
+        "Pipelining: Während Stufe 3 Bild n bearbeitet, arbeitet Stufe 2 schon an Bild n+1. Der Durchsatz steigt bis zur langsamsten Stufe.",
+        "Das geht nur, wenn die Reihenfolge der Bilder egal ist, und braucht viermal den Speicher für Zwischenergebnisse.",
+        "Für ein einzelnes Bild stimmt das, aber verschiedene Bilder können gleichzeitig in verschiedenen Stufen sein."
       ]
     },
     {
       "typ": "lueckentext",
+      "hinweis": "Denk an eine Kette von Förderbändern: Welche Stelle bestimmt, wie viel am Ende ankommt?",
       "frage": "Ergänze.",
       "text": "Der Durchsatz einer Pipeline wird durch die {{?}} Stufe begrenzt. Wenn eine Quelle schneller ist als die Verarbeitung, spricht man von {{?}}.",
-      "luecken": [{ "loesungen": ["langsamste"] }, { "loesungen": ["Gegendruck"] }],
+      "luecken": [
+        {
+          "loesungen": [
+            "langsamste"
+          ]
+        },
+        {
+          "loesungen": [
+            "Gegendruck",
+            "Backpressure",
+            "backpressure"
+          ]
+        }
+      ],
       "auswahl": ["langsamste", "Gegendruck", "schnellste", "Polling"],
       "erklaerung": "Darum misst man in jeder Pipeline zuerst die Laufzeit jeder Stufe und die Füllstände der Puffer."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "pipeline-spitzen-erklaeren",
+      "frage": "Eine Vibrationsüberwachung erfasst Daten per DMA mit fester Rate. Die FFT-Stufe braucht im Mittel 80 % der verfügbaren Zeit, bei einzelnen Blöcken aber 150 %. Den Sensor kann man nicht bremsen. Wie machst du die Pipeline zuverlässig?",
+      "kernpunkte": [
+        "Im Mittel ist die FFT schnell genug, das ist die Voraussetzung",
+        "Ein Puffer vor der FFT fängt kurze Spitzen ab, Grösse aus der längsten Spitze",
+        "Festlegen, was bei vollem Puffer passiert: verwerfen mit Zähler oder dezimieren",
+        "Füllstand und verworfene Blöcke im Betrieb messen"
+      ],
+      "musterantwort": "Weil die FFT im Mittel schneller ist als die Erfassung, reicht ein Puffer vor der FFT, der die kurzen Spitzen abfängt; seine Grösse folgt aus der längsten Spitze. Da ich den Sensor nicht bremsen kann, lege ich fest, was bei vollem Puffer passiert: ganze Blöcke verwerfen und zählen oder dezimieren. Füllstand und verworfene Blöcke messe ich laufend, damit sich falsche Annahmen im Feld zeigen.",
+      "erklaerung": "Wäre die FFT auch im Mittel zu langsam, hilft kein Puffer: Dann braucht es eine schnellere Implementierung, eine kleinere Rate oder eine zusätzliche Dezimierung vor der FFT.",
+      "hinweis": "Was hilft gegen kurze Spitzen, und was muss trotzdem im Mittel gelten?"
     }
   ],
   "praxis": "Datenflussarchitekturen sind in Mess-, Audio-, Bild- und Regelungssystemen zentral. Gute Pipelines haben messbare Stufen (Laufzeit, Füllstand, verworfene Daten), klar definierte Datenformate zwischen den Stufen und Testdaten, mit denen man jeden Filter einzeln prüfen kann. In der Signalverarbeitung lohnt es sich, Filter in Python zu entwerfen und die C++-Implementierung gegen dieselben Testvektoren zu prüfen.",

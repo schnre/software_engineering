@@ -9,21 +9,30 @@
     "Die ABI-Fallen bei C++-Schnittstellen über Bibliotheksgrenzen kennen"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Soll ein Prüfstand Messgeräte von Drittherstellern unterstützen, darf nicht jede Erweiterung einen neuen Build der ganzen Anwendung verlangen. Gleichzeitig stürzen Plugins ab, die mit einem anderen Compiler gebaut wurden, wenn die Schnittstelle nicht dafür gemacht ist.",
+    "kern": "Eine **Komponente** hat eine klar umrissene Aufgabe und eine stabile Schnittstelle, hinter der sich die Implementierung austauschen lässt. Eine **Plugin-Architektur** treibt das weiter: Der Kern findet Plugins zur Laufzeit und lädt sie, unter Linux mit `dlopen` und `dlsym`.\n\n`dlsym` sucht Funktionen **nach ihrem Namen** in der Bibliothek. C++ verschlüsselt Namen aber je nach Compiler (*name mangling*), C nicht.\n\nDie grössere Falle ist die **ABI** (*application binary interface*): Grössen, Layouts, Reihenfolge der vtable und Aufrufkonventionen. Kern und Plugin müssen sie gleich sehen, sonst liest der eine Speicher, den der andere anders angelegt hat. Was die Grenze überquert, braucht deshalb ein Layout, das nicht von Compiler oder Standardbibliothek abhängt.",
+    "merksatz": "An einer Plugin-Grenze zählt das Speicherlayout, nicht der Quelltext.",
+    "spickzettel": [
+      "architekturstile-ipc",
+      "architekturmuster"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Was macht eine gute **Komponente** aus?",
       "optionen": [
-        "Eine klar umrissene Aufgabe, eine stabile Schnittstelle nach aussen und austauschbare Implementierung dahinter",
-        "Möglichst viele Klassen in einem Ordner",
-        "Zugriff auf alle anderen Komponenten"
+        "Eine klare Aufgabe, eine stabile Schnittstelle und eine austauschbare Implementierung dahinter",
+        "Möglichst viele zusammengehörige Klassen in einem gemeinsamen Ordner und Namensraum",
+        "Direkter Zugriff auf die Daten der anderen Komponenten, damit zwischen ihnen nichts kopiert werden muss"
       ],
       "korrekt": 0,
       "erklaerung": "Eine Komponente ist eine Einheit, die man getrennt entwickeln, testen und ersetzen kann. Ihre Schnittstelle ist ein Vertrag (Modul 9.2): bereitgestellte und benötigte Dienste. Kohäsion innen, lose Kopplung aussen.",
       "begruendungen": [
-        "Richtig.",
-        "Die Grösse sagt nichts über die Qualität.",
-        "Je weniger Abhängigkeiten, desto besser."
+        "Dann kann man die Komponente getrennt entwickeln, testen und ersetzen, solange der Vertrag an der Schnittstelle gilt.",
+        "Ordner und Namensräume ordnen Code, machen aber noch keine Komponente mit Vertrag und austauschbarer Implementierung.",
+        "Direkter Datenzugriff koppelt Komponenten eng. Jede interne Änderung bricht dann die Nachbarn."
       ]
     },
     {
@@ -33,6 +42,7 @@
     },
     {
       "typ": "code-lesen",
+      "hinweis": "Wie findet der Kern nach `dlopen` die Fabrikfunktion im Plugin?",
       "frage": "Warum hat diese Plugin-Schnittstelle eine `extern \"C\"`-Fabrikfunktion?",
       "code": {
         "sprache": "cpp",
@@ -53,16 +63,16 @@
         ]
       },
       "optionen": [
-        "`dlsym` sucht Symbole nach Namen. Mit `extern \"C\"` ist der Name ungemangelt und vorhersagbar, unabhängig vom Compiler",
-        "Damit das Plugin in C geschrieben werden muss",
-        "Damit die Funktionen schneller sind"
+        "`dlsym` sucht nach Namen, und `extern \"C\"` macht den Namen ungemangelt und vorhersagbar",
+        "`extern \"C\"` erzwingt, dass das Plugin selbst vollständig in C statt in C++ geschrieben wird",
+        "Funktionen mit C-Bindung werden schneller aufgerufen, weil keine vtable nötig ist"
       ],
       "korrekt": 0,
       "erklaerung": "Der Kern lädt die Bibliothek und holt sich `plugin_erzeuge` per Namen. Die API-Version erlaubt es, inkompatible Plugins abzulehnen. `plugin_zerstoere` sorgt dafür, dass das Objekt mit demselben Heap und derselben Laufzeitbibliothek freigegeben wird, mit der es erzeugt wurde. Unter Windows ist das bei verschiedenen CRT-Versionen entscheidend.",
       "begruendungen": [
-        "Richtig.",
-        "Die Funktionen selbst können in C++ implementiert sein.",
-        "An der Geschwindigkeit ändert sich nichts."
+        "C++ verschlüsselt Namen je nach Compiler unterschiedlich. Mit C-Bindung heisst das Symbol einfach `plugin_erzeuge`, und der Kern findet es.",
+        "Nur die Bindung der Namen ist C. Der Funktionskörper kann normales C++ sein und C++-Objekte erzeugen.",
+        "Freie Funktionen haben ohnehin keine vtable, und an der Geschwindigkeit ändert die Bindung nichts."
       ]
     },
     {
@@ -78,6 +88,7 @@
     },
     {
       "typ": "fehler-finden",
+      "hinweis": "Welcher Typ in der Schnittstelle hat ein Speicherlayout, das von der Standardbibliothek abhängt?",
       "frage": "Diese Plugin-Schnittstelle führt zu Abstürzen, wenn das Plugin mit einer anderen Compiler-Version gebaut wurde. Welche Zeile ist am gefährlichsten?",
       "code": {
         "sprache": "cpp",
@@ -98,16 +109,30 @@
       "frage": "Ein Prüfstand soll Messgeräte von Drittherstellern unterstützen, ohne dass die Hauptanwendung neu gebaut wird. Was ist die robusteste Plugin-Grenze?",
       "optionen": [
         "Eine schmale C-Schnittstelle mit Versionsnummer, oder Plugins als eigene Prozesse mit IPC",
-        "Ein C++-Interface mit `std::function` und `std::map` in den Signaturen",
-        "Header-only-Templates"
+        "Ein C++-Interface, das `std::function`, `std::map` und `std::string` direkt übergibt",
+        "Eine Bibliothek aus Header-only-Templates, die die Hersteller in ihr Plugin einbinden"
       ],
       "korrekt": 0,
       "erklaerung": "Eine C-Schnittstelle ist über Compiler und sogar Sprachen hinweg stabil. Plugins als eigene Prozesse gehen noch weiter: Ein abstürzendes Plugin reisst die Hauptanwendung nicht mit, und Rechte lassen sich einschränken. Der Preis ist die IPC (Modul 11.4).",
       "begruendungen": [
-        "Richtig.",
-        "Standardtypen an der Grenze sind die häufigste Quelle von ABI-Problemen.",
-        "Templates müssen mit der Anwendung übersetzt werden. Dann ist es kein Plugin mehr."
+        "Eine C-Schnittstelle hängt nicht von Compiler oder Standardbibliothek ab. Eigene Prozesse isolieren zusätzlich Abstürze und Rechte.",
+        "Standardtypen an der Grenze sind die häufigste Quelle von ABI-Problemen, weil ihr Layout von der Bibliothek abhängt.",
+        "Templates werden beim Übersetzen eingesetzt. Ändert sich der Header im Kern, passt das fertige Plugin nicht mehr dazu."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "vtable-abi-erklaeren",
+      "frage": "In `IMessgeraet` wurde eine neue virtuelle Funktion **in der Mitte** eingefügt und nur der Kern neu gebaut. Seitdem ruft der Kern bei einem alten Plugin die falsche Funktion auf. Erkläre, warum, und wie man das vermeidet.",
+      "kernpunkte": [
+        "Virtuelle Aufrufe gehen über einen festen Platz (Index) in der vtable",
+        "Die neue Funktion verschiebt die Plätze aller Funktionen danach",
+        "Das alte Plugin hat seine vtable noch in der alten Reihenfolge",
+        "Abhilfe: Schnittstelle nicht ändern, sondern neue Version mit Versionsprüfung"
+      ],
+      "musterantwort": "Ein virtueller Aufruf springt über einen festen Platz in der vtable, den der Compiler beim Übersetzen festlegt. Durch die neue Funktion in der Mitte rücken alle späteren Funktionen einen Platz weiter. Der neu gebaute Kern ruft also Platz 3 auf, im alten Plugin steht dort aber noch die frühere Funktion. Man ändert eine veröffentlichte Schnittstelle deshalb nicht, sondern führt eine neue Version ein und prüft `plugin_api_version()`.",
+      "erklaerung": "Der Quelltext beider Seiten sieht dabei völlig korrekt aus, und der Compiler warnt nicht: Die beiden Binärdateien wurden mit verschiedenen Headern gebaut. Genau das meint ABI-Stabilität.",
+      "hinweis": "Wie findet ein virtueller Aufruf zur Laufzeit die richtige Funktion?"
     }
   ],
   "praxis": "Plugin-Architekturen sind mächtig, aber teuer: Schnittstellen müssen über Jahre stabil bleiben, Versionen verwaltet und Fehler isoliert werden. Für interne Erweiterbarkeit reicht oft eine statische Registrierung beim Linken. Echte Laufzeit-Plugins lohnen sich, wenn Dritte erweitern oder wenn Kunden verschiedene Pakete installieren.",
