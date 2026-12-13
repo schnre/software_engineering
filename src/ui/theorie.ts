@@ -1,9 +1,9 @@
 // Theorieteil einer Lektion: kurzer Advance Organizer vor der ersten Übung.
-// Erscheint als ganze Seite nach "Lektion starten" und ist während der Sitzung als Dialog
-// über das Buch-Symbol erreichbar. Die Theorie ist kein Schritt: Leitner-Schlüssel bleiben stabil.
-import { spickzettel } from '../engine/content';
+// Erscheint als ganze Seite nach "Lektion starten", jederzeit unter #/lektion/<id>/theorie und während
+// Sitzungen als Dialog über das Buch-Symbol. Die Theorie ist kein Schritt: Leitner-Schlüssel bleiben stabil.
+import { eintrag, spickzettel } from '../engine/content';
 import { codeAnzeige, tabellenAnzeige } from '../exercises/bausteine';
-import type { Theorie } from '../types';
+import type { Lektion, Theorie } from '../types';
 import { h } from './dom';
 import { icon } from './icons';
 import { inline, md } from './markdown';
@@ -34,11 +34,34 @@ export function theorieInhalt(t: Theorie, linksInNeuemTab = false): HTMLElement 
   );
 }
 
-/** Ganzseitige Theorie-Karte vor den Übungen. */
-export function theorieSeite(t: Theorie, titel: string, farbe: number | undefined, weiter: () => void): HTMLElement {
+/**
+ * Frage für die Vorab-Frage (Pretesting, ADR 0012): die erste Übung, deren Fragetext allein verständlich ist.
+ * Das sind Auswahl- und Erklären-Übungen ohne Code und Terminal. Bei Lückentext, Reihenfolge, Zuordnen und
+ * Code-Übungen ergibt der Fragetext ohne den Rest der Übung keinen Sinn.
+ */
+export function vorabFrage(l: Lektion): string | undefined {
+  for (const s of l.schritte) {
+    if (s.typ !== 'multiple-choice' && s.typ !== 'erklaeren') continue;
+    if (s.code || ('terminal' in s && s.terminal)) continue;
+    return s.frage;
+  }
+  return undefined;
+}
+
+/** Kasten „Denk kurz darüber nach“: nur die Frage, ohne Optionen und ohne Bewertung. */
+function vorabKasten(frage: string): HTMLElement {
+  return h('aside', { class: 'vorab-frage', 'aria-labelledby': 'vorab-titel' },
+    h('p', { class: 'vorab-titel', id: 'vorab-titel' }, icon('lampe'), 'Denk kurz darüber nach'),
+    h('div', { class: 'vorab-text', html: md(frage) }),
+    h('p', { class: 'hinweis-klein vorab-hinweis' }, 'Die Antwort findest du gleich in der Theorie und in den Übungen.'));
+}
+
+/** Ganzseitige Theorie-Karte vor den Übungen, optional mit Vorab-Frage ganz oben. */
+export function theorieSeite(t: Theorie, titel: string, farbe: number | undefined, weiter: () => void, frage?: string): HTMLElement {
   const knopf = h('button', { type: 'button', class: 'knopf knopf-primaer knopf-gross', onClick: weiter },
     'Verstanden – zu den Übungen', icon('pfeilRechts'));
   const seite = h('div', { class: 'ansicht theorie-seite', style: farbe !== undefined ? `--hue:${farbe}` : undefined },
+    frage ? vorabKasten(frage) : null,
     h('section', { class: 'karte theorie-karte' },
       h('p', { class: 'ueberzeile' }, 'Theorie · vor den Übungen'),
       h('div', { class: 'karten-kopf' }, h('span', { class: 'karten-symbol' }, icon('buch')), h('h1', {}, titel)),
@@ -50,6 +73,7 @@ export function theorieSeite(t: Theorie, titel: string, farbe: number | undefine
 
 /** Öffnet die Theorie als modalen Dialog. Schliesst per Knopf, Escape, Klick auf den Hintergrund und bei hashchange. */
 export function theorieDialogOeffnen(t: Theorie, titel: string, farbe?: number): HTMLDialogElement {
+  const vorher = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const schliessenKnopf = h('button', { type: 'button', class: 'knopf-icon', 'aria-label': 'Theorie schliessen' }, icon('kreuz'));
   const dialog = h('dialog', { class: 'theorie-dialog', 'aria-label': `Theorie: ${titel}`, style: farbe !== undefined ? `--hue:${farbe}` : undefined },
     h('div', { class: 'theorie-dialog-innen' },
@@ -66,6 +90,8 @@ export function theorieDialogOeffnen(t: Theorie, titel: string, farbe?: number):
       else dialog.removeAttribute('open');
     }
     dialog.remove();
+    // Fokus zurück auf den auslösenden Knopf, damit man mit der Tastatur dort weitermacht.
+    if (vorher?.isConnected) vorher.focus({ preventScroll: true });
   };
   schliessenKnopf.addEventListener('click', schliessen);
   dialog.addEventListener('close', schliessen);
@@ -79,4 +105,12 @@ export function theorieDialogOeffnen(t: Theorie, titel: string, farbe?: number):
   else dialog.setAttribute('open', '');
   schliessenKnopf.focus();
   return dialog;
+}
+
+/** Öffner für den Theorie-Dialog einer Lektion, oder undefined, wenn sie keine Theorie hat. */
+export function theorieOeffner(lektionId: string): (() => void) | undefined {
+  const e = eintrag(lektionId);
+  const t = e?.lektion.theorie;
+  if (!e || !t) return undefined;
+  return () => theorieDialogOeffnen(t, e.lektion.titel, e.phase.farbe);
 }

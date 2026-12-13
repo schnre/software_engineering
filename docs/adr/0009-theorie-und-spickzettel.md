@@ -46,3 +46,7 @@ Unter `content/spickzettel/<id>.json` liegen Nachschlagekarten mit einer Entsche
 - Autorinnen und Autoren müssen darauf achten, dass die Theorie die Übungen vorbereitet, aber nicht einfach die Lösungen vorsagt. Die Übungen sollen weiterhin Abruf und Anwendung verlangen.
 - Die mobile Navigation hat fünf statt vier Einträge. Die Beschriftungen bleiben einzeilig und werden unter 440 px kleiner.
 - **Verworfen:** Theorie als zusätzlicher `erklaerung`-Schritt (verschiebt Leitner-Schlüssel, siehe oben); Theorie fest vor jeder Lektion ohne Überspringen (Expertise-Reversal); Spickzettel als Teil des Glossars (Entscheidungsfragen passen nicht in eine Begriffsliste).
+
+### Nachtrag: Vorab-Frage und Theorie jederzeit
+
+Seit [0012](0012-modul-check-und-luecken.md) zeigt die Theorieseite vor einer Sitzung oben eine Vorab-Frage zum Nachdenken (Pretesting), ohne Optionen und ohne Bewertung. Die Theorie ist ausserdem jederzeit unter `#/lektion/<id>/theorie` erreichbar und in Wiederholung und Mischtraining pro Übung über das Buch-Symbol.

@@ -9,6 +9,14 @@
     "Fluent Interfaces von Verstössen unterscheiden"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Eine Zeile wie `a.b().c().d()` funktioniert, verrät aber viel Wissen über fremde Klassen. Ändert sich irgendwo in der Kette die Struktur, bricht der Aufrufer, und meist nicht nur an einer Stelle.",
+    "kern": "Das **Law of Demeter** (Prinzip des geringsten Wissens, Ende der 1980er-Jahre im Demeter-Projekt formuliert) empfiehlt: Eine Methode spricht nur mit ihren direkten Bekannten, also mit dem eigenen Objekt und seinen Membern, mit ihren Parametern und mit Objekten, die sie selbst erzeugt. Mit Objekten, die sie erst *über* andere erreicht, spricht sie nicht.\n\nDer Grund ist Kopplung: Jeder Schritt in einer Kette ist eine Annahme über die innere Struktur einer fremden Klasse.\n\n**Tell, don't ask** führt zum selben Ziel: Statt Daten abzufragen und selbst zu entscheiden, sagt man dem Objekt, was es tun soll. Regel und Daten liegen dann an einer Stelle, und das Objekt kann Prüfen und Ändern gemeinsam schützen.\n\nEs geht um Wissen über Strukturen, nicht ums Punktezählen: Ein Aufruf, der dasselbe Objekt zurückgibt, navigiert nirgendwohin.",
+    "merksatz": "Frag nicht nach den Innereien eines Objekts, sag ihm, was es tun soll.",
+    "spickzettel": [
+      "prinzipien"
+    ]
+  },
   "schritte": [
     {
       "typ": "code-lesen",
@@ -20,17 +28,18 @@
         ]
       },
       "optionen": [
-        "Der Aufrufer hängt von der gesamten inneren Struktur des Fahrzeugs ab. Jede Umgestaltung dort bricht diese Zeile",
-        "Vier Funktionsaufrufe sind zu langsam",
-        "Nichts, so greift man auf verschachtelte Objekte zu"
+        "Der Aufrufer hängt von der ganzen inneren Struktur des Fahrzeugs ab",
+        "Vier verschachtelte Funktionsaufrufe kosten spürbar Laufzeit",
+        "Nichts, so greift man in C++ auf verschachtelte Objekte zu"
       ],
       "korrekt": 0,
       "erklaerung": "Der Aufrufer weiss: Ein Fahrzeug hat einen Antrieb, der einen Motor, der nummerierte Sensoren, von denen Nummer 3 die Temperatur misst. Das sind vier Annahmen über fremde Interna. Bekommt das Fahrzeug einen Elektroantrieb ohne `motor()`, bricht der Code hier und an jeder ähnlichen Stelle.",
       "begruendungen": [
-        "Richtig. Starke Kopplung über eine Kette.",
-        "Die Laufzeit ist vernachlässigbar.",
-        "Es funktioniert, ist aber eng gekoppelt."
-      ]
+        "Die Zeile kennt Antrieb, Motor und die Sensornummer 3. Jede Umgestaltung dieser Interna, etwa ein Elektroantrieb ohne `motor()`, bricht sie.",
+        "Solche Getter sind meist inline und praktisch kostenlos. Das Problem ist die Kopplung, nicht die Laufzeit.",
+        "Es funktioniert, koppelt den Aufrufer aber eng an fremde Interna."
+      ],
+      "hinweis": "Wie viele Annahmen über fremde Klassen stecken in dieser einen Zeile?"
     },
     {
       "typ": "erklaerung",
@@ -51,7 +60,8 @@
         ]
       },
       "fehlerZeile": 2,
-      "erklaerung": "Die Werkstatt navigiert durch Antrieb und Motor und kennt sogar den Grenzwert von 120 °C. Diese Regel gehört ins Fahrzeug: `if (f.motorUeberhitzt())`. Zeile 3 ist in Ordnung, `kennzeichen()` ist eine direkte Eigenschaft des Parameters."
+      "erklaerung": "Die Werkstatt navigiert durch Antrieb und Motor und kennt sogar den Grenzwert von 120 °C. Diese Regel gehört ins Fahrzeug: `if (f.motorUeberhitzt())`. Zeile 3 ist in Ordnung, `kennzeichen()` ist eine direkte Eigenschaft des Parameters.",
+      "hinweis": "Welche Zeile müsste sich ändern, wenn das Fahrzeug einen Elektroantrieb bekommt?"
     },
     {
       "typ": "multiple-choice",
@@ -64,7 +74,7 @@
       "korrekt": 0,
       "erklaerung": "Das Fahrzeug kennt seine Struktur und den Grenzwert, also beantwortet es die Frage selbst. Die zweite Variante verschiebt die Kette nur in eine Hilfsvariable, die Kopplung bleibt dieselbe.",
       "begruendungen": [
-        "Richtig.",
+        "Das Fahrzeug kennt seine Struktur und den Grenzwert und beantwortet die Frage selbst. Der Aufrufer braucht kein Wissen über Antrieb oder Motor.",
         "Dieselbe Kopplung, nur auf zwei Zeilen verteilt.",
         "Das fügt eine versteckte globale Abhängigkeit hinzu."
       ]
@@ -96,32 +106,33 @@
         ]
       },
       "optionen": [
-        "Die Regel „nicht überziehen“ steht beim Aufrufer statt im Konto. Mit mehreren Threads kann sich der Saldo zwischen Prüfung und Buchung ändern",
-        "`saldo()` wird zweimal aufgerufen, das ist zu langsam",
-        "Kein Problem, der Code ist korrekt"
+        "Die Regel steht beim Aufrufer, und Prüfen und Buchen sind nicht atomar",
+        "`saldo()` wird zweimal aufgerufen, das kostet doppelte Laufzeit pro Buchung",
+        "Kein Problem, der Code prüft den Saldo ja vor dem Abbuchen"
       ],
       "korrekt": 0,
       "erklaerung": "Jeder Aufrufer muss die Regel kennen und richtig umsetzen, einer vergisst es. Ausserdem ist es ein check-then-act-Muster (Modul 5.1): Selbst wenn beide Aufrufe gesperrt sind, sind sie zusammen nicht atomar. `konto.abheben(betrag)` löst beides: Die Regel steht an einer Stelle, und das Konto kann Prüfen und Buchen unter einer Sperre erledigen.",
       "begruendungen": [
-        "Richtig.",
-        "Die Laufzeit ist nicht das Problem.",
-        "Für einen Thread und einen sorgfältigen Aufrufer ja, sonst nicht."
-      ]
+        "Jeder Aufrufer muss die Regel kennen, und mit mehreren Threads kann sich der Saldo zwischen Prüfung und Buchung ändern (check-then-act).",
+        "Ein Getter-Aufruf mehr ist vernachlässigbar. Gefährlich sind die verstreute Regel und die Lücke zwischen Prüfen und Buchen.",
+        "Für einen Thread und einen sorgfältigen Aufrufer stimmt das, aber jeder andere Aufrufer muss die Regel wiederholen."
+      ],
+      "hinweis": "Was passiert, wenn ein zweiter Thread zwischen Zeile 1 und Zeile 2 abbucht?"
     },
     {
       "typ": "multiple-choice",
       "frage": "Verletzt ein Builder wie `Anfrage().url(u).timeout(5s).header(h).sende()` das Law of Demeter?",
       "optionen": [
-        "Nein. Jeder Aufruf liefert dasselbe Objekt zurück (Fluent Interface), man navigiert nicht in eine fremde Struktur",
-        "Ja, mehr als ein Punkt ist immer ein Verstoss",
-        "Ja, Builder sind in C++ grundsätzlich schlechter Stil"
+        "Nein, jeder Aufruf liefert dasselbe Objekt, man navigiert nicht",
+        "Ja, mehr als ein Punkt pro Ausdruck ist immer ein Verstoss",
+        "Ja, weil der Builder intern fremde Objekte zusammensetzt"
       ],
       "korrekt": 0,
       "erklaerung": "Das Prinzip zielt auf Wissen über fremde Strukturen, nicht auf das Zählen von Punkten. Ein Fluent Interface spricht immer mit demselben Gegenüber. Auch Werttypen wie `std::string` (`s.substr(2).size()`) sind unbedenklich, weil keine Struktur offengelegt wird.",
       "begruendungen": [
-        "Richtig.",
+        "Ein Fluent Interface spricht immer mit demselben Gegenüber. Das Prinzip zielt auf Wissen über fremde Strukturen, nicht auf das Zählen von Punkten.",
         "„Ein Punkt“ ist eine Faustregel, kein Gesetz.",
-        "Builder sind ein etabliertes Muster für Objekte mit vielen optionalen Einstellungen."
+        "Was der Builder intern tut, ist sein Geheimnis. Der Aufrufer weiss davon nichts, also entsteht keine Kopplung an fremde Struktur."
       ]
     },
     {
@@ -146,7 +157,22 @@
         "Show",
         "call"
       ],
-      "erklaerung": "Beide Prinzipien führen zum selben Ergebnis: Verhalten wandert zu den Daten. Klassen bekommen dadurch aussagekräftige Methoden wie `abheben`, `motorUeberhitzt` oder `istAbgelaufen` statt nur Getter und Setter."
+      "erklaerung": "Beide Prinzipien führen zum selben Ergebnis: Verhalten wandert zu den Daten. Klassen bekommen dadurch aussagekräftige Methoden wie `abheben`, `motorUeberhitzt` oder `istAbgelaufen` statt nur Getter und Setter.",
+      "hinweis": "Das Prinzip ist ein englisches Wortpaar aus zwei Verben: Was soll man tun, und was nicht?"
+    },
+    {
+      "typ": "erklaeren",
+      "id": "porto-kette-erklaeren",
+      "frage": "In fünf Klassen steht `if (bestellung.kunde().adresse().land() == \"CH\") porto = 9.0;`. Welche zwei Probleme siehst du, und wie würdest du den Code umbauen?",
+      "kernpunkte": [
+        "Die Kette koppelt fünf Klassen an die Struktur von Bestellung, Kunde und Adresse",
+        "Die Porto-Regel steht fünfmal im Code",
+        "Die Regel wandert in eine Methode mit fachlichem Namen, etwa `bestellung.porto()`",
+        "Ändern sich Struktur oder Regel, ist nur noch eine Stelle betroffen"
+      ],
+      "musterantwort": "Erstens kennen fünf Klassen die innere Struktur von Bestellung, Kunde und Adresse, und jede Änderung dort bricht alle. Zweitens steht die Porto-Regel fünfmal im Code und kann auseinanderlaufen. Besser ist eine Methode mit fachlichem Namen, etwa `bestellung.porto()`, die die Regel selbst kennt. Dann sagen die Aufrufer nur noch, was sie wollen, und Struktur oder Regel ändern sich an einer Stelle.",
+      "erklaerung": "Wo die Methode genau hingehört, ist eine Designfrage: in `Bestellung`, wenn das Porto zur Bestellung gehört, oder in einen eigenen `PortoRechner`, wenn die Regel komplexer wird. Entscheidend ist, dass sich nicht jeder Aufrufer durch die Struktur hangelt.",
+      "hinweis": "Was müsstest du alles anpassen, wenn eine Adresse künftig getrennte Länder für Rechnung und Lieferung kennt?"
     }
   ],
   "praxis": "Lange Ketten von Gettern und Klassen, die nur aus Gettern und Settern bestehen, sind im Review ein Hinweis auf verstreute Logik. Die Frage lautet dann: Welche Entscheidung trifft der Aufrufer hier, die eigentlich dem Objekt gehört? Oft entsteht daraus eine neue Methode mit einem fachlichen Namen, und mehrere Stellen im Code werden dadurch einfacher.",

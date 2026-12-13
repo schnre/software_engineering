@@ -299,6 +299,7 @@ body:has(.sitzung) .app-inhalt { padding: 0; max-width: none; }
 .knopf-text:hover { background: var(--akzent-weich); }
 .knopf-gefahr { background: none; color: var(--falsch); box-shadow: inset 0 0 0 2px var(--falsch); margin-top: 14px; }
 .knopf-gross { width: 100%; min-height: 54px; font-size: 1.04rem; }
+.knopf-klein { min-height: 44px; padding: 8px 14px; border-radius: 12px; font-size: 0.9rem; }
 .knopf-icon { display: grid; place-items: center; background: none; border: 0; width: 44px; height: 44px; cursor: pointer; color: var(--text-2); border-radius: 14px; flex-shrink: 0; }
 .knopf-icon:hover { background: var(--flaeche-2); color: var(--text); }
 .knopf-icon .icon { width: 24px; height: 24px; }
@@ -871,3 +872,69 @@ tbody tr:hover { background: color-mix(in srgb, var(--akzent-weich) 40%, transpa
 .spick-lektionen a { display: inline-flex; align-items: center; gap: 4px; font-weight: 650; font-size: 0.9rem; text-decoration: none; }
 .spick-lektionen a:hover { text-decoration: underline; }
 .spick-lektionen .icon { width: 14px; height: 14px; }
+
+/* ----- Modul-Check, Lücken, Theorie jederzeit (ADR 0012) ----- */
+.nur-theorie { margin: -4px 0 16px; text-align: center; }
+.nur-theorie a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; font-weight: 750; text-decoration: none; border-radius: 12px; }
+.nur-theorie a:hover { text-decoration: underline; }
+.nur-theorie .icon { width: 18px; height: 18px; }
+
+.vorab-frage {
+  margin: 0 0 16px; padding: 16px 18px; border-radius: var(--radius); background: var(--warnung-weich);
+  border: 1px solid color-mix(in srgb, var(--warnung) 35%, transparent);
+}
+.vorab-titel { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 0.8rem; font-weight: 850; text-transform: uppercase; letter-spacing: 0.07em; color: var(--warnung); }
+.vorab-titel .icon { width: 18px; height: 18px; }
+.vorab-text { font-weight: 700; font-size: 1.05rem; line-height: 1.45; }
+.vorab-text p:last-child { margin-bottom: 0; }
+.vorab-hinweis { margin: 8px 0 0; }
+
+.feedback-theorie { margin: -4px 0 8px -10px; padding-inline: 10px; }
+.zustand-falsch .feedback-theorie { color: var(--falsch-dunkel); }
+.zustand-falsch .feedback-theorie:hover { background: rgb(255 255 255 / 0.5); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .zustand-falsch .feedback-theorie:hover { background: rgb(0 0 0 / 0.25); } }
+:root[data-theme='dark'] .zustand-falsch .feedback-theorie:hover { background: rgb(0 0 0 / 0.25); }
+
+.knoten-check .knoten-kreis {
+  border-radius: 26px; background: var(--flaeche); color: var(--gold);
+  box-shadow: inset 0 0 0 3px var(--gold), 0 6px 0 color-mix(in srgb, var(--gold) 45%, var(--rand-stark));
+}
+a.knoten-check:active .knoten-kreis { box-shadow: inset 0 0 0 3px var(--gold), 0 1px 0 color-mix(in srgb, var(--gold) 45%, var(--rand-stark)); }
+.knoten-check.gefestigt .knoten-kreis { background: linear-gradient(135deg, #fbbf24, #f59e0b); color: #fff; box-shadow: 0 6px 0 #b45309; }
+a.knoten-check.gefestigt:active .knoten-kreis { box-shadow: 0 1px 0 #b45309; }
+.modul-gefestigt {
+  display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; padding: 1px 8px 1px 6px; border-radius: 999px;
+  font-size: 0.72rem; font-weight: 800; color: #92400e; background: #fef3c7;
+}
+.modul-gefestigt .icon { width: 13px; height: 13px; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .modul-gefestigt { color: #fcd34d; background: #3a2a07; } }
+:root[data-theme='dark'] .modul-gefestigt { color: #fcd34d; background: #3a2a07; }
+
+.banner-gefestigt { justify-content: center; background: #fef3c7; color: #92400e; border-color: transparent; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .banner-gefestigt { color: #fcd34d; background: #3a2a07; } }
+:root[data-theme='dark'] .banner-gefestigt { color: #fcd34d; background: #3a2a07; }
+.ergebnis .banner { text-align: left; }
+
+.check-liste, .luecken-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.check-kopf { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+.check-titel { font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
+.check-wert { font-weight: 800; font-size: 0.88rem; color: var(--text-2); white-space: nowrap; }
+.check-balken > span { background: var(--richtig); }
+.check-zeile.schwach .check-balken > span { background: var(--warnung); }
+.check-zeile.schwach .check-wert { color: var(--warnung); }
+
+.luecke-aktionen { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.luecke-aktionen .icon { width: 16px; height: 16px; }
+.luecken-liste { gap: 0; }
+.luecke { padding: 12px 0; border-top: 1px solid var(--rand); }
+.luecke:first-child { border-top: 0; padding-top: 4px; }
+.luecke-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.luecke-text strong { overflow-wrap: anywhere; }
+@media (min-width: 600px) {
+  .luecke { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+  .luecke .luecke-aktionen { margin-top: 0; flex-shrink: 0; }
+}
+.luecken-mehr { margin-top: 8px; }
+.luecken-mehr summary { cursor: pointer; font-weight: 750; min-height: 44px; display: flex; align-items: center; color: var(--akzent); }
+.luecken-leer { display: flex; gap: 8px; align-items: flex-start; }
+.luecken-leer .icon { width: 20px; height: 20px; color: var(--richtig); flex-shrink: 0; margin-top: 2px; }
