@@ -409,16 +409,24 @@ describe('App', () => {
     $<HTMLButtonElement>('.modulcheck-start .knopf-primaer')!.click();
     expect($('.knopf-theorie')).toBeNull(); // Prüfung: kein Theorie-Dialog
 
-    // Erste Übung falsch, Rest richtig
+    // Die erste Übung, die sich absichtlich falsch beantworten lässt, falsch; alle anderen richtig.
+    // (beantworten() kann nur Auswahl- und Erklären-Übungen falsch beantworten.)
+    const falschMoeglich = new Set(['multiple-choice', 'code-lesen', 'terminal-deuten', 'erklaeren']);
     const gezeigt: string[] = [];
+    let falschBeantwortet: string | undefined;
     while (!$('.ergebnis')) {
       const schluessel = $('.sitzung-buehne')!.dataset.schluessel!;
       gezeigt.push(schluessel);
-      beantworten(uebung(schluessel)!.schritt, gezeigt.length > 1);
+      const schritt = uebung(schluessel)!.schritt;
+      const falsch = !falschBeantwortet && falschMoeglich.has(schritt.typ);
+      if (falsch) falschBeantwortet = schluessel;
+      beantworten(schritt, !falsch);
       hauptKnopf().click();
-      if (gezeigt.length === 1) expect($('.feedback-theorie')).toBeNull();
+      expect($('.feedback')!.classList.contains(falsch ? 'feedback-falsch' : 'feedback-richtig')).toBe(true);
+      if (falsch) expect($('.feedback-theorie')).toBeNull();
       hauptKnopf().click();
     }
+    expect(falschBeantwortet).toBeDefined();
     expect(gezeigt.length).toBeGreaterThanOrEqual(3);
     expect(gezeigt.length).toBeLessThanOrEqual(10);
     expect(new Set(gezeigt.map((s) => s.split('#')[0]))).toEqual(new Set([l1, l2, l3]));
@@ -427,14 +435,19 @@ describe('App', () => {
     expect($('.ergebnis h1')!.textContent).toBe('Modul-Check abgeschlossen!');
     const zeilen = document.querySelectorAll('.check-zeile');
     expect(zeilen).toHaveLength(3);
-    const schwach = document.querySelectorAll('.check-zeile.schwach');
-    expect(schwach).toHaveLength(1);
-    const falscheLektion = gezeigt[0].split('#')[0];
-    expect(schwach[0].querySelector<HTMLAnchorElement>('a[href^="#/ueben/"]')!.getAttribute('href')).toBe(`#/ueben/${falscheLektion}`);
-    expect(schwach[0].querySelector('[role="progressbar"]')).not.toBeNull();
+    // Erwartung aus den tatsächlich gezogenen Übungen: schwach ist eine Lektion unter 80 %.
+    const lektionVon = (k: string) => k.split('#')[0];
+    const falscheLektion = lektionVon(falschBeantwortet!);
+    const n = gezeigt.filter((k) => lektionVon(k) === falscheLektion).length;
+    const schwach = [...document.querySelectorAll('.check-zeile.schwach')];
+    expect(schwach).toHaveLength((n - 1) / n < 0.8 ? 1 : 0);
+    if (schwach.length) {
+      expect(schwach[0].querySelector<HTMLAnchorElement>('a[href^="#/ueben/"]')!.getAttribute('href')).toBe(`#/ueben/${falscheLektion}`);
+      expect(schwach[0].querySelector('[role="progressbar"]')).not.toBeNull();
+    }
     const anteil = (gezeigt.length - 1) / gezeigt.length;
     expect(zustand().modulChecks[modul.id].beste).toBeCloseTo(anteil);
-    expect(zustand().leitner[gezeigt[0]]).toEqual({ box: 1, faellig: heute() });
+    expect(zustand().leitner[falschBeantwortet!]).toEqual({ box: 1, faellig: heute() });
 
     // Gefestigt (ab 80 %): Abzeichen im Lernpfad
     location.hash = '#/?c';
