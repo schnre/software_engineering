@@ -9,22 +9,31 @@
     "Serialisierungsformate wie Protobuf, CBOR und FlatBuffers einordnen"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Schickt man ein `struct` roh über eine Schnittstelle, wird sein Speicherlayout zum Protokoll. Ein Compiler-Update, eine andere CPU oder ein neues Feld genügt, und auf der anderen Seite kommt Unsinn an.",
+    "kern": "Ein Mehrbyte-Wert liegt im Speicher in einer bestimmten **Byte-Reihenfolge** (*endianness*). Bei **Little Endian** steht das niederwertigste Byte an der niedrigsten Adresse, bei **Big Endian** das höchstwertige. Die CPU legt ihre Reihenfolge fest, ein Protokoll legt seine eigene fest.\n\nPortabler Code arbeitet deshalb auf **Werten**, nicht auf Speicherdarstellungen: Schiebe- und Maskenoperationen liefern auf jeder CPU dasselbe Byte. `memcpy` eines `struct` übernimmt dagegen Reihenfolge, Padding und Ausrichtung der jeweiligen Plattform.\n\nEin **Nachrichtenformat** wird darum explizit festgelegt: Feld für Feld mit Reihenfolge und Länge, oder mit einem Schema wie Protocol Buffers. Schema-Formate kennzeichnen jedes Feld mit einer Nummer. So arbeiten Sender und Empfänger verschiedener Versionen zusammen, solange niemand eine Nummer umdeutet.",
+    "merksatz": "Ein Protokoll beschreibt Bytes, nicht C++-Typen.",
+    "spickzettel": [
+      "architekturstile-ipc"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Ein Cortex-M schreibt den Wert `0x12345678` als `uint32_t` mit `memcpy` in einen Puffer. In welcher Reihenfolge liegen die Bytes?",
-      "optionen": ["`78 56 34 12`", "`12 34 56 78`", "Das ist zufällig"],
-      "korrekt": 0,
+      "optionen": ["`12 34 56 78`", "`78 56 34 12`", "`56 78 12 34`"],
+      "korrekt": 1,
       "fest": true,
       "erklaerung": "Cortex-M und x86 sind **Little Endian**: Das niederwertigste Byte liegt an der niedrigsten Adresse. Netzwerkprotokolle (TCP/IP) und viele Feldbusse sind **Big Endian**, auch *network byte order* genannt. CAN-Signale können beides sein, das steht in der DBC-Datei.",
       "begruendungen": [
-        "Richtig.",
-        "Das wäre Big Endian.",
-        "Die Reihenfolge ist durch die Architektur festgelegt."
+        "So läge der Wert bei Big Endian, etwa in der Netzwerk-Byte-Reihenfolge.",
+        "Cortex-M arbeitet Little Endian: Das niederwertigste Byte `78` liegt an der niedrigsten Adresse, das höchstwertige `12` am Ende.",
+        "Diese gemischte Reihenfolge entsteht, wenn man nur die beiden 16-Bit-Hälften vertauscht. Cortex-M speichert durchgehend Little Endian."
       ]
     },
     {
       "typ": "code-lesen",
+      "hinweis": "Hängt das Ergebnis von `w >> 24` davon ab, wie die CPU `w` im Speicher ablegt?",
       "frage": "Warum ist diese Funktion unabhängig von der Byte-Reihenfolge der CPU korrekt?",
       "code": {
         "sprache": "cpp",
@@ -38,20 +47,21 @@
         ]
       },
       "optionen": [
-        "Schiebeoperationen arbeiten auf dem Wert, nicht auf seiner Speicherdarstellung. Das Ergebnis ist auf jeder CPU gleich",
-        "Weil `std::span` die Reihenfolge umdreht",
-        "Sie ist nur auf Little-Endian-CPUs korrekt"
+        "Schiebeoperationen arbeiten auf dem Wert, nicht auf seiner Darstellung im Speicher",
+        "`std::span<uint8_t, 4>` dreht die Byte-Reihenfolge beim Schreiben automatisch um",
+        "Sie ist nur auf Little-Endian-CPUs korrekt, auf Big Endian vertauscht sie die Bytes"
       ],
       "korrekt": 0,
       "erklaerung": "`w >> 24` liefert immer das höchstwertige Byte, egal wie die CPU es speichert. Der Compiler erkennt das Muster und erzeugt auf ARM eine einzige `rev`-Instruktion plus Speicherbefehl. Seit C++23 gibt es zusätzlich `std::byteswap` und mit `std::endian::native` kann man die Reihenfolge abfragen.",
       "begruendungen": [
-        "Richtig.",
-        "`span` ist nur eine Sicht, es ändert nichts.",
-        "Gerade weil sie auf Werten arbeitet, ist sie portabel."
+        "`w >> 24` liefert immer das höchstwertige Byte, egal wie die CPU den Wert ablegt. Darum ist das Ergebnis überall gleich.",
+        "`span` ist nur eine Sicht auf den Puffer und verändert keine Bytes.",
+        "Gerade weil die Funktion nur mit Werten rechnet, liefert sie auf jeder CPU dieselben vier Bytes."
       ]
     },
     {
       "typ": "fehler-finden",
+      "hinweis": "Was genau wird bei `sende(&status, sizeof(Status))` übertragen, und wer legt dieses Layout fest?",
       "frage": "Diese Nachricht wird zwischen einem ARM-Gerät und einem PC-Programm ausgetauscht. Nach einem Compiler-Update auf einer Seite kommt Unsinn an. Welche Zeile ist das Grundproblem?",
       "code": {
         "sprache": "cpp",
@@ -81,6 +91,7 @@
     },
     {
       "typ": "code-lesen",
+      "hinweis": "Wie erkennt der Empfänger in einer Protobuf-Nachricht, welches Feld er gerade liest?",
       "frage": "Ein älteres Gerät kennt Feld 4 noch nicht. Was passiert, wenn es diese neue Nachricht empfängt?",
       "code": {
         "sprache": "text",
@@ -96,25 +107,40 @@
         ]
       },
       "optionen": [
-        "Es überspringt das unbekannte Feld und liest die anderen korrekt",
-        "Es stürzt ab",
-        "Es liest `laufzeit_s` als `temperatur`"
+        "Es überspringt das unbekannte Feld 4 und liest die übrigen Felder korrekt",
+        "Es verwirft die ganze Nachricht, weil das Schema nicht übereinstimmt",
+        "Es liest die Bytes von `laufzeit_s` fälschlich als `temperatur`, weil mehr Daten kommen"
       ],
       "korrekt": 0,
       "erklaerung": "Protobuf kodiert jedes Feld mit seiner Nummer und seinem Typ. Unbekannte Nummern werden übersprungen. Die Regeln für Kompatibilität: Feldnummern nie wiederverwenden oder ändern, gelöschte Felder als `reserved` markieren, Typen nur kompatibel ändern. So können Gerät und Server unabhängig aktualisiert werden.",
       "begruendungen": [
-        "Richtig.",
-        "Das Format ist darauf ausgelegt, unbekannte Felder zu tolerieren.",
-        "Die Feldnummer verhindert Verwechslungen."
+        "Protobuf kodiert jedes Feld mit Nummer und Typ. Unbekannte Nummern kann der Empfänger überspringen, weil der Typ ihm die Länge verrät.",
+        "Das Format ist ausdrücklich darauf ausgelegt, unbekannte Felder zu tolerieren.",
+        "Felder werden über ihre Nummer zugeordnet, nicht über ihre Position. So sind Verwechslungen ausgeschlossen."
       ]
     },
     {
       "typ": "lueckentext",
+      "hinweis": "Denk an die erste Übung dieser Lektion und an die *network byte order*.",
       "frage": "Ergänze.",
       "text": "Cortex-M ist {{?}} Endian, die Netzwerk-Byte-Reihenfolge ist {{?}} Endian.",
       "luecken": [{ "loesungen": ["Little"] }, { "loesungen": ["Big"] }],
       "auswahl": ["Little", "Big", "Middle"],
       "erklaerung": "Manche ARM-Kerne könnten technisch auch Big Endian arbeiten, praktisch laufen fast alle Little Endian."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "protokoll-explizit-erklaeren",
+      "frage": "Ein Gerät sendet seit Jahren `Status` als rohes `struct` per `memcpy`. Jetzt kommen eine PC-Software und eine neue Gerätegeneration mit anderem Prozessor dazu. Was schlägst du vor, und warum?",
+      "kernpunkte": [
+        "Ein rohes `struct` macht Padding, Ausrichtung und Byte-Reihenfolge zum Protokoll",
+        "Format explizit festlegen: Feld für Feld mit Byte-Reihenfolge oder per Schema",
+        "Versionsnummer oder Feldnummern, damit alte und neue Seiten zusammenarbeiten",
+        "Tests mit aufgezeichneten Nachrichten der alten Geräte"
+      ],
+      "musterantwort": "Das rohe `struct` überträgt Padding, Ausrichtung und Byte-Reihenfolge des bisherigen Compilers und Prozessors; ein anderer kann sie anders anlegen. Ich lege das Format explizit fest: Feld für Feld mit fester Byte-Reihenfolge oder mit einem Schema wie Protobuf. Dazu eine Version oder Feldnummern, damit alte und neue Geräte zusammenarbeiten, und Tests mit aufgezeichneten Nachrichten der alten Geräte.",
+      "erklaerung": "Das alte Format muss man dabei oft noch eine Weile lesen können. Darum zuerst das heutige Layout genau dokumentieren und mit echten Aufzeichnungen absichern, bevor man es ablöst.",
+      "hinweis": "Welche Eigenschaften des Speicherlayouts hängen von Compiler und Prozessor ab?"
     }
   ],
   "praxis": "Jede Schnittstelle zwischen Geräten, Prozessen oder Versionen ist ein Vertrag, und das Datenformat ist sein wichtigster Teil. Senior-Entwickler achten darauf: Ist das Format explizit spezifiziert? Gibt es eine Versionierung? Wird jede empfangene Länge geprüft (Modul 12.3)? Gibt es Tests mit echten, aufgezeichneten Nachrichten von älteren Versionen?",
