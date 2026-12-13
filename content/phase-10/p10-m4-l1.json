@@ -54,16 +54,16 @@
       "typ": "multiple-choice",
       "frage": "Ein Gerät merkt sich seinen Zustand in drei Variablen: `bool gestartet`, `bool bereit`, `bool fehler`. Was ist das Problem?",
       "optionen": [
-        "Es gibt acht Kombinationen, aber nur vier sinnvolle Zustände. Unmögliche Kombinationen wie „bereit und fehlerhaft“ lassen sich trotzdem herstellen",
-        "Drei `bool` brauchen zu viel Speicher",
-        "Kein Problem, so ist es am flexibelsten"
+        "Acht Kombinationen sind möglich, auch unsinnige wie „bereit und fehlerhaft“",
+        "Drei `bool` belegen mehr Speicher als ein einziger Zustandswert",
+        "Keins, einzelne Flags sind am flexibelsten und leicht zu erweitern"
       ],
       "korrekt": 0,
       "erklaerung": "Verteilt man einen Zustand auf mehrere Flags, muss jede Stelle im Code darauf achten, sie konsistent zu halten. Irgendwann setzt eine Stelle `bereit = true` und vergisst `fehler = false`. Ein einziger Zustandswert macht unmögliche Zustände unmöglich.",
       "begruendungen": [
-        "Richtig.",
-        "Der Speicher ist nicht das Problem.",
-        "Gerade diese Flexibilität erzeugt Fehler."
+        "Drei Flags ergeben 2³ = 8 Kombinationen, sinnvoll sind nur vier Zustände. Jede Stelle im Code muss die Flags konsistent halten, und irgendwann vergisst es eine.",
+        "Der Speicher ist nicht das Problem, ein paar Bytes spielen kaum eine Rolle.",
+        "Gerade diese Flexibilität erzeugt Fehler: Jede neue Flag verdoppelt die Zahl der Kombinationen."
       ]
     },
     {
@@ -93,20 +93,21 @@
         ]
       },
       "optionen": [
-        "`Bereit`",
-        "`Startet`",
         "`Aus`",
+        "`Startet`",
+        "`Bereit`",
         "`Fehler`"
       ],
-      "korrekt": 0,
+      "korrekt": 2,
       "fest": true,
       "erklaerung": "Im Zustand `Bereit` reagiert die Maschine nur auf `Stoerung`. Alle anderen Ereignisse lassen den Zustand unverändert (`: z`). Ob „ignorieren“ richtig ist oder ein unerwartetes Ereignis als Fehler gelten soll, ist eine fachliche Entscheidung. Eine Zustandsmaschine zwingt dazu, sie bewusst zu treffen.",
       "begruendungen": [
-        "Richtig.",
-        "Der Übergang nach `Startet` gibt es nur aus `Aus`.",
         "Nach `Aus` führt nur `Reset` aus `Fehler`.",
-        "Nach `Fehler` führt nur `Stoerung`."
-      ]
+        "Den Übergang nach `Startet` gibt es nur aus `Aus`.",
+        "Im Zustand `Bereit` reagiert die Maschine nur auf `Stoerung`. Alle anderen Ereignisse lassen den Zustand unverändert.",
+        "Nach `Fehler` führt nur `Stoerung`, nicht `Einschalten`."
+      ],
+      "hinweis": "Such den `case` für `Bereit`: Welches Ereignis ändert dort überhaupt etwas?"
     },
     {
       "typ": "reihenfolge",
@@ -141,7 +142,8 @@
         ]
       },
       "fehlerZeile": 6,
-      "erklaerung": "Mit `-Wall` warnt GCC (`-Wswitch`), wenn ein `switch` über ein `enum` nicht alle Werte behandelt, aber nur ohne `default`. Hier fängt `default` den Fehlerzustand und jeden künftigen Zustand still ab. Neue Zustände bleiben so unbemerkt unbehandelt. Besser: jeden Zustand ausdrücklich aufführen und auf `default` verzichten."
+      "erklaerung": "Mit `-Wall` warnt GCC (`-Wswitch`), wenn ein `switch` über ein `enum` nicht alle Werte behandelt, aber nur ohne `default`. Hier fängt `default` den Fehlerzustand und jeden künftigen Zustand still ab. Neue Zustände bleiben so unbemerkt unbehandelt. Besser: jeden Zustand ausdrücklich aufführen und auf `default` verzichten.",
+      "hinweis": "Wohin geht ein Zustand, für den es keinen eigenen `case` gibt?"
     },
     {
       "typ": "zuordnen",

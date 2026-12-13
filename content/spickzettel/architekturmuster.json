@@ -28,6 +28,11 @@
         "eintrag": "ports-adapters"
       },
       {
+        "wenn": "Logik in einem Adapter nur mit echter Hardware testen kannst",
+        "dann": "Humble Object",
+        "eintrag": "humble-object"
+      },
+      {
         "wenn": "eine Abhängigkeit im Test durch einen Fake ersetzen willst",
         "dann": "Dependency Injection",
         "eintrag": "dependency-injection"
@@ -94,7 +99,7 @@
       "id": "schichten",
       "name": "Schichtenarchitektur",
       "kategorie": "Architektur",
-      "kurz": "Der Code wird in Schichten geteilt, z. B. Anwendung, Dienste, Treiber. Jede Schicht ruft nur die Schicht **darunter** auf.",
+      "kurz": "Der Code wird in Schichten geteilt, z. B. Anwendung, Dienste, HAL, Treiber. Abhängigkeiten zeigen nur nach **unten**: bei strenger Schichtung zur Schicht direkt darunter, bei lockerer zu allen tieferen.",
       "problem": "Ohne Struktur ruft jeder jeden auf. Eine Änderung am UART-Treiber zieht sich dann bis in die Bedienoberfläche.",
       "wann": [
         "Das System hat klar unterscheidbare Abstraktionsebenen (Fachlogik, Dienste, Hardware)",
@@ -109,19 +114,23 @@
         "sprache": "text",
         "datei": "abhaengigkeiten.txt",
         "zeilen": [
-          "app/        -> dienste/",
-          "dienste/    -> treiber/",
-          "treiber/    -> hal/",
-          "// nie umgekehrt, nie über Schichten hinweg nach oben"
+          "app/        -> dienste/, hal/",
+          "dienste/    -> hal/",
+          "treiber/    -> hal/      (implementiert die Schnittstellen)",
+          "// nie umgekehrt: hal/ und treiber/ kennen app/ nicht"
         ],
         "anmerkungen": [
           {
             "zeile": 1,
-            "text": "Ein Pfeil heisst „darf verwenden“: Die Anwendung ruft Dienste auf, nicht direkt Treiber."
+            "text": "Ein Pfeil heisst „darf verwenden“. Bei lockerer Schichtung darf die Anwendung alle tieferen Schichten benutzen, aber nie die Treiber direkt."
+          },
+          {
+            "zeile": 3,
+            "text": "Die Treiber setzen die HAL-Schnittstellen um. Oberhalb der HAL kommen keine Register, Chip-Header oder Pin-Nummern vor."
           },
           {
             "zeile": 4,
-            "text": "Ruft ein Treiber die Anwendung auf, ist die Schichtung gebrochen. Rückmeldungen laufen über Callbacks oder Ereignisse."
+            "text": "Ruft ein Treiber die Anwendung auf, ist die Schichtung gebrochen. Rückmeldungen laufen über Callbacks oder Schnittstellen, die die untere Schicht definiert."
           }
         ]
       },
@@ -318,7 +327,8 @@
       ],
       "lektionen": [
         "p9-m3-l1",
-        "p10-m3-l2"
+        "p10-m3-l2",
+        "p10-m4-l4"
       ]
     },
     {
@@ -561,7 +571,8 @@
       ],
       "lektionen": [
         "p10-m4-l3",
-        "p10-m3-l1"
+        "p10-m3-l1",
+        "p10-m3-l2"
       ]
     },
     {
@@ -1055,6 +1066,53 @@
       ],
       "lektionen": [
         "p10-m4-l4"
+      ]
+    },
+    {
+      "id": "humble-object",
+      "name": "Humble Object",
+      "kategorie": "Architektur",
+      "kurz": "Code, der echte Technik berührt (Bus, Datei, Uhr), bleibt **bescheiden**: nur lesen, übersetzen, weiterreichen. Jede Entscheidung liegt im testbaren Kern.",
+      "problem": "Ein Adapter prüft Plausibilität, rechnet um und behandelt Fehler. Testen lässt sich das nur auf dem Prüfstand.",
+      "wann": [
+        "Adapter und Treiber enthalten Entscheidungen, die man testen möchte",
+        "Tests brauchen echte Hardware oder echte Zeit, obwohl nur Logik geprüft wird",
+        "Zusammen mit Ports & Adapters: Der Kern bekommt die Regeln, der Adapter nur die Technik"
+      ],
+      "nichtWann": [
+        "Der Adapter enthält schon keine Logik mehr: Dann reichen wenige Integrationstests",
+        "Die Aufteilung würde eine Zeile Logik auf zwei Klassen verteilen"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "can_adapter.cpp",
+        "zeilen": [
+          "void CanTemperaturAdapter::beiNachricht(const CanFrame& f) {",
+          "    kern_.rohwertEmpfangen(f.daten[0], f.daten[1]);",
+          "}",
+          "",
+          "// im Kern, mit Unit-Tests in Millisekunden prüfbar:",
+          "Ergebnis Temperatur::rohwertEmpfangen(std::uint8_t hi, std::uint8_t lo);"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 2,
+            "text": "Der Adapter reicht nur die Bytes weiter. Keine Umrechnung, keine Grenzwerte, kein `if`."
+          },
+          {
+            "zeile": 6,
+            "text": "Umrechnung und Plausibilitätsprüfung liegen im Kern. Grenzfälle wie −41 °C prüft ein Unit-Test ohne Bus."
+          }
+        ]
+      },
+      "kosten": "Eine zusätzliche Grenze zwischen Adapter und Kern. Der Adapter braucht trotzdem ein paar Integrationstests gegen die echte Technik.",
+      "verwandt": [
+        "ports-adapters",
+        "adapter",
+        "dependency-injection"
+      ],
+      "lektionen": [
+        "p10-m3-l2"
       ]
     }
   ]

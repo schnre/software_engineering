@@ -9,6 +9,14 @@
     "Die Vereinfachung durch „deducing this“ in C++23 kennen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Manchmal will man gemeinsames Verhalten in einer Basisklasse, aber ohne den indirekten Aufruf virtueller Funktionen, etwa in einer Filterschleife auf einem kleinen Mikrocontroller. Dafür gibt es seit Jahrzehnten ein Template-Muster mit einem merkwürdigen Namen.",
+    "kern": "Beim **CRTP** (Curiously Recurring Template Pattern) erbt eine Klasse von einer Basis, die sie selbst als Template-Parameter bekommt: `class CanSensor : public SensorBasis<CanSensor>`. Die Basis kennt so den abgeleiteten Typ und kann mit `static_cast<D&>(*this)` dessen Funktionen aufrufen. Alles ist beim Kompilieren aufgelöst, ohne vtable.\n\nDer Mechanismus hat eine Folge: Jede Instanziierung der Basis ist eine **eigene Klasse**. Statische Member gibt es pro Instanziierung, und zwei CRTP-Klassen haben keine gemeinsame Basis, über die man sie zusammen speichern könnte.\n\nC++23 vereinfacht das mit **deducing this**: Eine Memberfunktion nimmt `this auto& self` als expliziten Parameter und kennt so den tatsächlichen Typ des Objekts, ganz ohne Template-Parameter an der Basis.\n\nOb der eingesparte indirekte Aufruf zählt, zeigt nur eine Messung.",
+    "merksatz": "CRTP tauscht Flexibilität zur Laufzeit gegen Auflösung beim Kompilieren: kein indirekter Aufruf, aber auch keine gemeinsame Basis.",
+    "spickzettel": [
+      "architekturmuster"
+    ]
+  },
   "schritte": [
     {
       "typ": "code-lesen",
@@ -34,17 +42,18 @@
       },
       "optionen": [
         "`21`",
-        "`33`",
-        "`30`"
+        "`30`",
+        "`33`"
       ],
       "korrekt": 0,
       "fest": true,
       "erklaerung": "`Zaehlbar<A>` und `Zaehlbar<B>` sind zwei verschiedene Klassen mit je einem eigenen statischen Zähler. Weil jede Klasse sich selbst als Template-Argument übergibt, bekommt sie ihren eigenen Basisklassen-Typ. Dieses Muster heisst **CRTP**.",
       "begruendungen": [
-        "Richtig.",
-        "Es gibt zwei getrennte Zähler, nicht einen gemeinsamen.",
-        "Auch `B` zählt seine Objekte."
-      ]
+        "`Zaehlbar<A>` und `Zaehlbar<B>` sind zwei verschiedene Klassen mit je einem eigenen statischen Zähler: zwei `A`, ein `B`.",
+        "Auch `B` zählt seine Objekte, in seinem eigenen Zähler.",
+        "Es gibt zwei getrennte Zähler, nicht einen gemeinsamen."
+      ],
+      "hinweis": "Sind `Zaehlbar<A>` und `Zaehlbar<B>` dieselbe Klasse oder zwei verschiedene?"
     },
     {
       "typ": "erklaerung",
@@ -109,7 +118,8 @@
         "CanSensor",
         "auto"
       ],
-      "erklaerung": "`CanSensor` würde nur für diese eine Klasse funktionieren. Der Sinn der Basis ist aber, für alle abgeleiteten Klassen zu passen. `SensorBasis` hätte keine Funktion `roh()`."
+      "erklaerung": "`CanSensor` würde nur für diese eine Klasse funktionieren. Der Sinn der Basis ist aber, für alle abgeleiteten Klassen zu passen. `SensorBasis` hätte keine Funktion `roh()`.",
+      "hinweis": "Die Basis kennt die abgeleitete Klasse nur unter dem Namen ihres Template-Parameters."
     },
     {
       "typ": "zuordnen",
@@ -138,15 +148,15 @@
       "typ": "multiple-choice",
       "frage": "Was ist ein wesentlicher Nachteil von CRTP gegenüber einer virtuellen Basisklasse?",
       "optionen": [
-        "`SensorBasis<CanSensor>` und `SensorBasis<I2cSensor>` sind verschiedene Typen ohne gemeinsame Basis. Man kann sie nicht zusammen in einem Container über einen Basiszeiger halten",
-        "CRTP ist langsamer als virtuelle Funktionen",
+        "Die Instanziierungen haben keine gemeinsame Basis für einen Container",
+        "CRTP ist langsamer, weil jeder Aufruf über einen `static_cast` läuft",
         "CRTP funktioniert nur mit `struct`, nicht mit `class`"
       ],
       "korrekt": 0,
       "erklaerung": "CRTP ist statische Polymorphie: Es gibt keinen gemeinsamen Laufzeittyp. Dazu kommen Code im Header, mehr Kompilierzeit und für viele schwer lesbarer Code. Darum: CRTP für gezielte Fälle wie Mixins oder heisse Pfade, nicht als Standardwerkzeug.",
       "begruendungen": [
-        "Richtig.",
-        "Im Gegenteil, es fällt der indirekte Aufruf weg.",
+        "`SensorBasis<CanSensor>` und `SensorBasis<I2cSensor>` sind verschiedene Typen. Man kann sie nicht gemeinsam über einen Basiszeiger in einem Container halten.",
+        "Ein `static_cast` auf die abgeleitete Klasse kostet zur Laufzeit nichts, und der indirekte Aufruf fällt weg.",
         "Das spielt keine Rolle."
       ]
     },
@@ -175,17 +185,31 @@
       "typ": "multiple-choice",
       "frage": "Ein Kollege möchte alle virtuellen Schnittstellen im Projekt auf CRTP umstellen, „weil es schneller ist“. Was antwortest du?",
       "optionen": [
-        "Erst messen, ob die virtuellen Aufrufe überhaupt messbar Zeit kosten. Wo nicht, behalten wir die einfachere, austauschbare Lösung",
-        "Gute Idee, virtuelle Funktionen sind immer zu langsam",
-        "Unmöglich, CRTP und virtuelle Funktionen schliessen sich aus"
+        "Erst messen, ob virtuelle Aufrufe hier überhaupt messbar Zeit kosten",
+        "Gute Idee, virtuelle Aufrufe sind in jedem Fall zu langsam",
+        "Unmöglich, CRTP und virtuelle Funktionen schliessen sich gegenseitig aus"
       ],
       "korrekt": 0,
       "erklaerung": "Ein indirekter Aufruf kostet wenige Nanosekunden. An Modulgrenzen, die ein paar tausend Mal pro Sekunde aufgerufen werden, ist das nicht messbar. Dort zählen Austauschbarkeit, Testbarkeit und Kompilierzeit mehr. In einer inneren Schleife mit Millionen Aufrufen kann es anders sein. Das zeigt der Profiler (Modul 5.4).",
       "begruendungen": [
-        "Richtig.",
+        "Meist ist der Unterschied nicht messbar. Wo nicht, bleibt die einfachere Lösung, die sich zur Laufzeit austauschen und gemeinsam in Containern halten lässt.",
         "„Immer“ stimmt nicht. Meist ist der Unterschied nicht messbar.",
         "Man kann beides kombinieren, z. B. CRTP-Basen mit virtuellen Schnittstellen."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "crtp-container-erklaeren",
+      "frage": "Ein Team baut seine Sensorklassen mit CRTP (`SensorBasis<D>`). Jetzt soll eine Diagnosefunktion alle Sensoren eines Geräts in einer Schleife abfragen, egal welchen Typs. Warum klappt das mit CRTP nicht direkt, und welche Wege gibt es?",
+      "kernpunkte": [
+        "Jede CRTP-Instanziierung ist ein eigener Typ ohne gemeinsame Basis",
+        "Ohne gemeinsamen Typ gibt es keinen Container über alle Sensoren",
+        "Weg 1: zusätzlich eine kleine virtuelle Schnittstelle, die alle Sensoren implementieren",
+        "Weg 2: bei fester Typmenge ein `std::variant` der Sensortypen mit `std::visit`"
+      ],
+      "musterantwort": "`SensorBasis<CanSensor>` und `SensorBasis<I2cSensor>` sind verschiedene Typen ohne gemeinsame Basis. Deshalb gibt es keinen Typ, über den man alle Sensoren in einen Container legen könnte. Entweder implementieren alle Sensoren zusätzlich eine kleine virtuelle Schnittstelle wie `IDiagnose`, die nur die Diagnose abdeckt, oder man hält bei einer festen Typmenge einen `std::variant` aller Sensortypen und fragt sie mit `std::visit` ab.",
+      "erklaerung": "Die Kombination ist üblich: CRTP für die schnelle Filterschleife, eine schmale virtuelle Schnittstelle für die seltene Diagnose. So bezahlt man den indirekten Aufruf nur dort, wo er nicht stört.",
+      "hinweis": "Welchen Typ müsste der Container haben, damit `CanSensor` und `I2cSensor` hineinpassen?"
     }
   ],
   "praxis": "CRTP begegnet dir in Bibliotheken (Eigen, Boost, `std::enable_shared_from_this`) und in performancekritischem Embedded-Code. Lesen musst du es können, schreiben eher selten. Im Review fragst du bei neuem CRTP-Code: Gibt es einen gemessenen Grund? Wäre eine virtuelle Schnittstelle oder ein einfaches Template ohne Vererbung klarer? Mit C++23 lohnt sich oft auch ein Blick auf deducing this.",
