@@ -9,6 +9,11 @@
     "Die Ausgabe eines fehlgeschlagenen Tests lesen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Ohne automatische Tests fallen Fehler erst auf, wenn jemand das Programm von Hand ausprobiert, oft Wochen nach der Änderung. Unit-Tests prüfen einzelne Funktionen und Klassen bei jedem Build in Sekunden und zeigen sofort, welche Änderung was kaputt gemacht hat.",
+    "kern": "Ein Test mit **GoogleTest** ist eine Funktion `TEST(Suite, Name)`. Gut lesbar ist er im Muster **Arrange, Act, Assert**: vorbereiten, ausführen, prüfen.\n\nGeprüft wird mit Makros aus zwei Familien:\n\n- `EXPECT_*` meldet einen Fehlschlag, und der Test **läuft weiter**. So sieht man mehrere Abweichungen in einem Lauf.\n- `ASSERT_*` meldet und **beendet** den Test sofort. Das braucht man, wenn die folgenden Zeilen ohne die Bedingung abstürzen würden.\n\n`EXPECT_EQ(a, b)` vergleicht mit `==`, also exakt. Für Gleitkommazahlen gibt es eigene Vergleiche mit Toleranz. Bei einem Fehlschlag zeigt GoogleTest Datei und Zeile, den geprüften Ausdruck, seinen tatsächlichen Wert (*Which is*) und den erwarteten. Ein roter Test sagt nur, dass Code und Erwartung nicht übereinstimmen, nicht, welche Seite falsch ist.",
+    "merksatz": "`ASSERT` bricht ab, `EXPECT` macht weiter, und ein roter Test heisst: Code oder Erwartung ist falsch."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
@@ -86,7 +91,8 @@
         "EXPECT_NE",
         "ASSERT_TRUE"
       ],
-      "erklaerung": "Erst `ASSERT_NE`, weil Zeile 4 ohne gültiges `konfig` abstürzen würde. Dann `EXPECT_EQ` für den eigentlichen Wert. Gibt es mehrere Werte zu prüfen, zeigt `EXPECT_*` alle Abweichungen in einem Durchlauf."
+      "erklaerung": "Erst `ASSERT_NE`, weil Zeile 4 ohne gültiges `konfig` abstürzen würde. Dann `EXPECT_EQ` für den eigentlichen Wert. Gibt es mehrere Werte zu prüfen, zeigt `EXPECT_*` alle Abweichungen in einem Durchlauf.",
+      "hinweis": "Welche Prüfung muss den Test beenden, damit Zeile 4 nicht abstürzt?"
     },
     {
       "typ": "terminal-deuten",
@@ -104,16 +110,16 @@
         ]
       },
       "optionen": [
-        "`teile(7, 2)` lieferte 3, der Test erwartete 4. Zu klären ist, ob der Code oder der Test falsch ist",
-        "Der Test ist abgestürzt",
-        "Zeile 14 von `rechner.cpp` enthält einen Syntaxfehler"
+        "`teile(7, 2)` lieferte 3, erwartet war 4; offen ist, ob Code oder Test falsch ist",
+        "Der Test ist abgestürzt, deshalb steht `FAILED` statt `OK` in der letzten Zeile",
+        "Zeile 14 von `rechner.cpp` enthält einen Syntaxfehler, den der Compiler gefunden hat"
       ],
       "korrekt": 0,
       "erklaerung": "GoogleTest zeigt den Ausdruck, seinen tatsächlichen Wert (*Which is*) und den erwarteten Wert. Ganzzahlige Division von 7 durch 2 ergibt in C++ 3. Ein fehlschlagender Test heisst nicht automatisch, dass der Code falsch ist. Vielleicht ist die Erwartung falsch. Die Entscheidung trifft die Spezifikation.",
       "begruendungen": [
-        "Richtig. Erst prüfen, was gewollt ist, dann korrigieren.",
-        "Ein Absturz sähe anders aus, ohne `Failure` mit Werten.",
-        "Die Zeile gehört zur Testdatei `rechner_test.cpp`, und es ist ein Prüfungsfehler, kein Syntaxfehler."
+        "*Which is: 3* ist der tatsächliche Wert des Ausdrucks, `4` der erwartete. Ob 3 oder 4 richtig ist, entscheidet die Spezifikation.",
+        "Ein Absturz sähe anders aus, ohne `Failure` mit beiden Werten.",
+        "Die Zeile gehört zur Testdatei `rechner_test.cpp`, und es ist eine fehlgeschlagene Prüfung, kein Syntaxfehler."
       ]
     },
     {
@@ -182,18 +188,19 @@
         ]
       },
       "optionen": [
-        "Nein: `0.1 + 0.2` ist als `double` nicht exakt `0.3`",
-        "Ja, die Summe ist 0.3",
+        "Ja, die Summe ist mathematisch genau 0.3",
+        "Nein, als `double` ist `0.1 + 0.2` nicht exakt `0.3`",
         "Compilerfehler: `EXPECT_EQ` geht nicht mit `double`"
       ],
-      "korrekt": 0,
+      "korrekt": 1,
       "fest": true,
       "erklaerung": "0.1 und 0.2 sind im Binärsystem nicht exakt darstellbar. Die Summe ist `0.30000000000000004`. Für Gleitkommazahlen nimmt man `EXPECT_DOUBLE_EQ` (erlaubt wenige Rundungsschritte Abstand) oder `EXPECT_NEAR` mit einer fachlich begründeten Toleranz.",
       "begruendungen": [
-        "Richtig.",
-        "Mathematisch ja, als `double` nicht.",
+        "Mathematisch ja, als `double` aber nicht: 0.1 und 0.2 sind binär nicht exakt darstellbar.",
+        "Die Summe ist als `double` `0.30000000000000004`. `EXPECT_EQ` vergleicht exakt und schlägt deshalb fehl.",
         "`EXPECT_EQ` funktioniert mit `double`, vergleicht aber exakt."
-      ]
+      ],
+      "hinweis": "Lassen sich 0.1 und 0.2 im Binärsystem exakt darstellen?"
     },
     {
       "typ": "multiple-choice",
@@ -211,11 +218,25 @@
       ],
       "erklaerung": "Unit-Tests sollen bei jedem Build laufen. Das klappt nur, wenn sie schnell, unabhängig und eindeutig sind. Ein Name wie `EntnahmeUeberBestandWirftException` sagt beim Fehlschlag schon, was kaputt ist. Externe Systeme gehören in Integrationstests.",
       "begruendungen": [
-        "Richtig. Tausende Tests in wenigen Sekunden.",
-        "Richtig. Sonst sind Fehlschläge nicht reproduzierbar.",
-        "Richtig.",
+        "Nur schnelle Tests laufen bei jedem Build: Tausende in wenigen Sekunden.",
+        "Sonst hängt das Ergebnis von der Reihenfolge ab, und Fehlschläge sind nicht reproduzierbar.",
+        "Ein Name wie `EntnahmeUeberBestandWirftException` sagt beim Fehlschlag schon, was kaputt ist.",
         "Langsam, unzuverlässig und gefährlich. Das ist kein Unit-Test mehr."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "assert-oder-expect",
+      "frage": "Ein Test prüft mit fünf `ASSERT_EQ` hintereinander fünf Felder einer geparsten Konfiguration. Ein Kollege meint, `EXPECT_EQ` wäre hier besser. Hat er recht? Wann wäre `ASSERT` doch nötig?",
+      "kernpunkte": [
+        "`ASSERT` bricht beim ersten Fehlschlag ab, die übrigen Felder bleiben ungeprüft",
+        "Mit `EXPECT` sieht man alle abweichenden Felder in einem Lauf",
+        "Die Felder hängen nicht voneinander ab, Weiterlaufen ist gefahrlos",
+        "`ASSERT` braucht es, wenn folgende Zeilen ohne die Bedingung abstürzen würden"
+      ],
+      "musterantwort": "Ja. Mit `ASSERT_EQ` endet der Test beim ersten falschen Feld, über die anderen vier erfährt man nichts und braucht mehrere Läufe. Mit `EXPECT_EQ` meldet ein Lauf alle Abweichungen. Das ist gefahrlos, weil die Felder nicht voneinander abhängen. `ASSERT` gehört dorthin, wo die nächste Zeile ohne die Bedingung abstürzen würde, etwa `ASSERT_NE(konfig, nullptr)` vor dem ersten Feldzugriff.",
+      "erklaerung": "Faustregel: `ASSERT` für Vorbedingungen der weiteren Prüfungen, `EXPECT` für die eigentlichen Prüfungen.",
+      "hinweis": "Was erfährst du nach einem Fehlschlag im ersten Feld über die anderen vier?"
     }
   ],
   "praxis": "Im Alltag liest du Testausgaben vor allem in der CI. Die wichtigste Zeile ist `Datei:Zeile: Failure` mit den beiden Werten. Mit `--gtest_filter=RechnerTest.*` führst du lokal nur die betroffenen Tests aus. Im Review prüfst du bei neuen Funktionen: Gibt es Tests, auch für Fehlerfälle und Grenzwerte, und beschreiben die Namen das Verhalten?",

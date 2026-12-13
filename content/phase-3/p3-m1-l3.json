@@ -9,6 +9,39 @@
     "Concepts als statische Schnittstellen für Treiber und Komponenten einsetzen"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Ein ungeprüftes Template akzeptiert jeden Typ und scheitert erst tief in der Implementierung, oft mit Seiten voller Fehlermeldungen. Was ein Template von seinen Typen erwartet, stand bis C++20 nur im Kommentar.",
+    "kern": "Ein **Concept** ist ein benanntes Prädikat über Typen, das beim Übersetzen geprüft wird. Ein **`requires`-Ausdruck** listet Anforderungen auf:\n\n- `ausdruck;` verlangt nur, dass der Ausdruck **übersetzbar** ist. Ausgewertet wird er nie.\n- `{ ausdruck } -> Concept;` prüft zusätzlich den Ergebnistyp.\n- `typename T::Name;` verlangt einen verschachtelten Typ.\n- `requires bedingung;` verlangt, dass ein konstanter Ausdruck `true` ergibt.\n\nConcepts prüfen **strukturell**: Jeder Typ mit den passenden Ausdrücken erfüllt sie, eine Basisklasse braucht es nicht. Passt ein Argument nicht, nennt der Compiler die verletzte Anforderung direkt an der Schnittstelle. Passen zwei Überladungen, gewinnt die mit dem spezielleren Concept, sofern es das andere über `&&` einschliesst (Subsumption).",
+    "code": {
+      "sprache": "cpp",
+      "zeilen": [
+        "template <typename T>",
+        "concept Zaehler = requires(T z) {",
+        "    z.erhoehe();",
+        "    { z.wert() } -> std::integral;",
+        "    requires T::kapazitaet > 0;",
+        "};"
+      ],
+      "anmerkungen": [
+        {
+          "zeile": 3,
+          "text": "Einfache Anforderung: Der Aufruf muss übersetzbar sein."
+        },
+        {
+          "zeile": 4,
+          "text": "Zusätzlich muss das Ergebnis `std::integral` erfüllen."
+        },
+        {
+          "zeile": 5,
+          "text": "Verschachtelte Anforderung: Der Ausdruck muss `true` ergeben."
+        }
+      ]
+    },
+    "merksatz": "Ein Concept sagt, was ein Typ können muss. Im `requires`-Block prüft `ausdruck;` nur, ob er übersetzt, `requires bedingung;` dagegen, ob sie wahr ist.",
+    "spickzettel": [
+      "templates-werkzeuge"
+    ]
+  },
   "schritte": [
     {
       "typ": "code-lesen",
@@ -25,17 +58,18 @@
         ]
       },
       "optionen": [
-        "`initialisiere()` muss `bool` liefern, `lese()` muss auf einem konstanten Objekt aufrufbar sein und etwas in `float` Umwandelbares liefern, und `T` muss einen Typ `Einheit` definieren",
-        "`T` muss von einer Klasse `Sensor` erben",
-        "`T` muss die Methoden virtuell definieren"
+        "`initialisiere()` liefert `bool`, `lese()` geht auch auf `const T`, und `T::Einheit` existiert",
+        "`T` muss von einer Basisklasse `Sensor` erben und deren drei Methoden überschreiben",
+        "Beim Übersetzen werden beide Methoden einmal aufgerufen und müssen gültige Werte liefern"
       ],
       "korrekt": 0,
       "erklaerung": "Ein **`requires`-Ausdruck** beschreibt, welche Ausdrücke gültig sein müssen und welche Typen sie haben. Nichts davon wird ausgeführt, nur geprüft. Concepts beschreiben Schnittstellen *strukturell*: Jeder Typ mit den passenden Funktionen erfüllt sie, ohne Vererbung.",
       "begruendungen": [
-        "Richtig.",
-        "Concepts brauchen keine gemeinsame Basisklasse.",
-        "Virtuelle Funktionen sind nicht nötig, alles ist statisch."
-      ]
+        "Jede Zeile im `requires`-Ausdruck ist eine Anforderung: zwei Ausdrücke mit geprüftem Ergebnistyp und ein verschachtelter Typ `Einheit`.",
+        "Concepts prüfen strukturell. Jeder Typ mit den passenden Ausdrücken erfüllt sie, ohne gemeinsame Basisklasse.",
+        "Ein `requires`-Ausdruck wird nie ausgeführt. Geprüft wird nur, ob die Ausdrücke gültig sind und welche Typen sie haben."
+      ],
+      "hinweis": "Lies jede Zeile im `requires`-Block als eigene Anforderung. Was verlangt `-> std::same_as<bool>`?"
     },
     {
       "typ": "zuordnen",
@@ -62,16 +96,16 @@
         ]
       },
       "optionen": [
-        "Eine klare Meldung: Das Concept `Sensor` ist nicht erfüllt, weil `cs.lese()` ungültig ist",
-        "Hunderte Zeilen aus dem Inneren einer Template-Bibliothek",
-        "Einen Linkerfehler"
+        "Das Concept `Sensor` ist für `DummySensor` nicht erfüllt, weil `cs.lese()` ungültig ist",
+        "`regle` wurde gefunden, aber dem Linker fehlt die Definition von `DummySensor::lese`",
+        "In Zeile 4 von `regler.cpp` ist das Concept selbst fehlerhaft und muss korrigiert werden"
       ],
       "korrekt": 0,
       "erklaerung": "Das ist der wichtigste praktische Vorteil von Concepts: Der Fehler wird an der Schnittstelle gemeldet, nicht irgendwo tief in der Implementierung. Der Typ `DummySensor` braucht eine konstante Methode `lese()`.",
       "begruendungen": [
-        "Richtig.",
-        "Das war früher bei ungeprüften Templates üblich.",
-        "Der Fehler entsteht beim Übersetzen."
+        "Die Meldung nennt den Kandidaten, das verletzte Concept und die konkrete Anforderung `cs.lese()`, die für `DummySensor` ungültig ist.",
+        "Es ist ein `error` beim Übersetzen mit `-c`, der Linker läuft gar nicht. Gemeldet wird eine verletzte Anforderung.",
+        "Zeile 4 ist nur der Ort, an dem das Concept steht. Das Problem ist der Typ `DummySensor`, dem `lese()` fehlt."
       ]
     },
     {
@@ -92,23 +126,38 @@
         ]
       },
       "fehlerZeile": 3,
-      "erklaerung": "In einem `requires`-Ausdruck prüft eine einfache Anforderung nur, ob der Ausdruck **übersetzbar** ist, nicht, ob er `true` ergibt. `sizeof(T) <= 8` ist immer übersetzbar. Gemeint ist eine verschachtelte Anforderung: `requires sizeof(T) <= 8;`. Noch einfacher ohne `requires`-Block: `concept Klein = std::is_trivially_copyable_v<T> && (sizeof(T) <= 8);`. Dieser Fehler ist tückisch, weil der Code ohne Warnung übersetzt."
+      "erklaerung": "In einem `requires`-Ausdruck prüft eine einfache Anforderung nur, ob der Ausdruck **übersetzbar** ist, nicht, ob er `true` ergibt. `sizeof(T) <= 8` ist immer übersetzbar. Gemeint ist eine verschachtelte Anforderung: `requires sizeof(T) <= 8;`. Noch einfacher ohne `requires`-Block: `concept Klein = std::is_trivially_copyable_v<T> && (sizeof(T) <= 8);`. Dieser Fehler ist tückisch, weil der Code ohne Warnung übersetzt.",
+      "hinweis": "Was prüft eine einfache Anforderung im `requires`-Block: ob der Ausdruck wahr ist oder ob er übersetzt?"
     },
     {
       "typ": "multiple-choice",
       "frage": "Zwei Überladungen passen: `void f(std::integral auto)` und `void f(std::signed_integral auto)`. Welche wählt der Compiler für `f(-3)`?",
       "optionen": [
-        "Die mit `std::signed_integral`, weil dieses Concept spezieller ist: Es setzt `integral` voraus und fügt eine Bedingung hinzu",
-        "Der Aufruf ist mehrdeutig",
-        "Die zuerst deklarierte"
+        "Die mit `std::signed_integral`, weil dieses Concept `integral` einschliesst",
+        "Keine, der Aufruf ist mehrdeutig, weil `-3` beide Concepts gleich gut erfüllt",
+        "Die zuerst deklarierte, weil der Compiler die Kandidaten der Reihe nach prüft"
       ],
       "korrekt": 0,
       "erklaerung": "Concepts sind geordnet (*subsumption*): `signed_integral` ist als `integral<T> && is_signed_v<T>` definiert und schliesst `integral` damit ein. Der Compiler wählt die speziellere Überladung. Das funktioniert nur, wenn die Concepts aufeinander aufbauen, nicht bei zufällig gleichwertigen Ausdrücken.",
       "begruendungen": [
-        "Richtig.",
-        "Mehrdeutig wäre es nur, wenn keines das andere einschliesst.",
-        "Die Reihenfolge der Deklaration spielt keine Rolle."
+        "`signed_integral<T>` ist als `integral<T> && is_signed_v<T>` definiert. Es schliesst `integral` ein und gilt deshalb als spezieller.",
+        "Mehrdeutig wäre es nur, wenn keines der Concepts das andere einschliesst. Hier baut eines auf dem anderen auf.",
+        "Die Reihenfolge der Deklaration spielt bei der Überladungsauflösung keine Rolle."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "concept-oder-virtuell",
+      "frage": "Gerät A hat genau einen Temperatursensor, sein Typ steht beim Übersetzen fest. Gerät B erkennt erst beim Start, welcher von drei Sensoren bestückt ist. Wo nimmst du einen `Regler<S, A>` mit Concepts, wo ein virtuelles Interface `ISensor`, und warum?",
+      "kernpunkte": [
+        "Gerät A: Concept, weil der Sensortyp beim Übersetzen feststeht",
+        "Mit Concepts gibt es keine vtable, Aufrufe lassen sich einbetten",
+        "Gerät B: virtuelles Interface, weil erst zur Laufzeit gewählt wird",
+        "Ein Template-Argument lässt sich zur Laufzeit nicht wechseln"
+      ],
+      "musterantwort": "Bei Gerät A steht der Sensortyp beim Übersetzen fest. Ein `Regler<Ntc, PwmHeizung>` mit Concepts braucht keine vtable, und der Compiler kann die Aufrufe einbetten. Bei Gerät B wird der Sensor erst beim Start erkannt. Ein Template-Argument lässt sich aber nicht zur Laufzeit wählen. Dort passt ein virtuelles Interface `ISensor`, hinter dem die drei Implementierungen stehen.",
+      "erklaerung": "Beides lässt sich kombinieren: Der Regler bleibt ein Template, und ein kleiner Adapter mit einer Referenz auf `ISensor` erfüllt selbst das Concept `Sensor`. Testbar sind beide Varianten: mit einem Fake-Typ als Template-Argument oder mit einer Mock-Klasse.",
+      "hinweis": "Wann steht in den beiden Fällen fest, welcher Sensortyp verwendet wird?"
     }
   ],
   "praxis": "Concepts lohnen sich überall dort, wo Templates eine Schnittstelle erwarten: generische Algorithmen, Treiber-Templates, Policy-Klassen. Nutze zuerst die Standard-Concepts aus `<concepts>` und `<iterator>` (`std::integral`, `std::invocable`, `std::ranges::range`), bevor du eigene schreibst. Eigene Concepts beschreiben Bedeutung, nicht nur Syntax: Ein guter Name ist wichtiger als ein raffinierter Ausdruck.",

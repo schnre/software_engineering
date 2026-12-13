@@ -9,21 +9,26 @@
     "Einsatzgebiete und Kosten von Koroutinen einschätzen"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Abläufe, die warten müssen (auf einen UART, das Netz, einen Timer), wurden bisher als Zustandsautomat oder als Kette verschachtelter Callbacks geschrieben. Der Zustand, den eine normale Funktion in lokalen Variablen hielte, wandert dabei in Members und Lambdas. Ein eigener Thread pro Ablauf ist dafür meist zu teuer.",
+    "kern": "Eine **Koroutine** (coroutine) ist eine Funktion, die sich unterbrechen und später an derselben Stelle fortsetzen lässt. Eine Funktion wird zur Koroutine, sobald `co_await`, `co_yield` oder `co_return` darin vorkommt.\n\n- Parameter und lokale Variablen liegen in einem **Coroutine Frame**, standardmässig mit `operator new` angelegt. C++-Koroutinen sind stackless: Unterbrechen kann nur die Koroutine selbst, nicht eine Funktion, die sie aufruft.\n- Beim Unterbrechen kehrt die Kontrolle zum Aufrufer zurück. Fortgesetzt wird mit `resume()`, im selben oder in einem anderen Thread. Einen eigenen Thread hat die Koroutine nicht.\n- Wie sie startet, pausiert und ihr Ergebnis liefert, bestimmt der `promise_type` ihres Rückgabetyps. Fertige Typen kommen aus Bibliotheken, etwa `std::generator` (C++23).\n\nIm Frame landet, was übergeben wurde: bei einem Referenzparameter nur die Referenz.",
+    "merksatz": "Eine Koroutine ist eine Funktion mit gespeichertem Zustand. Alles, worauf sie verweist, muss bis zum Fortsetzen leben."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Was unterscheidet eine **Koroutine** von einer normalen Funktion?",
       "optionen": [
-        "Sie kann ihre Ausführung unterbrechen und später an derselben Stelle fortsetzen. Ihre lokalen Variablen bleiben dabei erhalten",
-        "Sie läuft automatisch in einem eigenen Thread",
-        "Sie wird zur Übersetzungszeit ausgeführt"
+        "Sie kann unterbrechen und später an derselben Stelle weitermachen, ihre Lokalen bleiben erhalten",
+        "Sie läuft automatisch in einem eigenen Thread, bis sie ihr Ergebnis geliefert hat",
+        "Sie wird wie `consteval` beim Übersetzen ausgeführt und liefert nur das Ergebnis"
       ],
       "korrekt": 0,
       "erklaerung": "Eine C++20-Koroutine speichert ihren Zustand in einem **Coroutine Frame**, meist auf dem Heap. Bei `co_await` oder `co_yield` gibt sie die Kontrolle an den Aufrufer zurück. Ein späteres `resume()` setzt sie fort. Es gibt keinen Thread und keinen eigenen Stack: C++-Koroutinen sind **stackless**.",
       "begruendungen": [
-        "Richtig.",
+        "Der Zustand liegt im Coroutine Frame. Bei `co_await` oder `co_yield` kehrt sie zum Aufrufer zurück, `resume()` setzt sie fort.",
         "Koroutinen sind kein Thread. Sie laufen dort weiter, wo jemand `resume()` aufruft.",
-        "Das wäre `consteval`."
+        "Das wäre `consteval`. Koroutinen laufen zur Laufzeit und dürfen nicht einmal `constexpr` sein."
       ]
     },
     {
@@ -54,16 +59,17 @@
           "for (int x : fibonacci() | std::views::take(7)) std::cout << x << ' ';"
         ]
       },
-      "optionen": ["`0 1 1 2 3 5 8`", "Eine Endlosschleife", "`1 1 2 3 5 8 13`", "`0 1 2 3 4 5 6`"],
-      "korrekt": 0,
+      "optionen": ["`0 1 2 3 4 5 6`", "`0 1 1 2 3 5 8`", "`1 1 2 3 5 8 13`", "Eine Endlosschleife"],
+      "korrekt": 1,
       "fest": true,
       "erklaerung": "Der Generator berechnet jeden Wert erst, wenn die Schleife ihn anfordert. Die `while (true)`-Schleife ist kein Problem, weil die Koroutine bei jedem `co_yield` pausiert. Nach sieben Werten wird sie zerstört, ohne je wieder fortgesetzt zu werden. Ein Generator passt gut zu Ranges, er ist selbst eine Range.",
       "begruendungen": [
-        "Richtig.",
-        "Die Koroutine pausiert bei jedem `co_yield`, `take(7)` beendet nach sieben Werten.",
-        "Der erste Wert ist `a = 0`.",
-        "Das wäre eine einfache Zählschleife."
-      ]
+        "Das wäre eine einfache Zählschleife. Hier ist jeder Wert die Summe der beiden vorherigen.",
+        "Bei jedem `co_yield` kommt der aktuelle Wert von `a`, beginnend bei 0, und `take(7)` hört nach sieben Werten auf.",
+        "Der erste gelieferte Wert ist `a = 0`, nicht 1.",
+        "Die Koroutine pausiert bei jedem `co_yield`, und `take(7)` beendet die Schleife nach sieben Werten."
+      ],
+      "hinweis": "Welcher Wert kommt beim ersten `co_yield`, und wer beendet die Endlosschleife?"
     },
     {
       "typ": "erklaerung",
@@ -88,23 +94,38 @@
         ]
       },
       "fehlerZeile": 1,
-      "erklaerung": "Der Parameter ist eine Referenz auf ein temporäres Objekt aus Zeile 7. Die Koroutine speichert nur die Referenz im Frame. Nach dem ersten `co_await` kehrt `sende` zurück, das Temporäre wird zerstört, und beim Fortsetzen hängt die Referenz. Regel: Koroutinen nehmen Parameter **nach Wert**, dann werden sie in den Frame kopiert oder verschoben. Das gilt auch für `string_view`, `span` und `this`."
+      "erklaerung": "Der Parameter ist eine Referenz auf ein temporäres Objekt aus Zeile 7. Die Koroutine speichert nur die Referenz im Frame. Nach dem ersten `co_await` kehrt `sende` zurück, das Temporäre wird zerstört, und beim Fortsetzen hängt die Referenz. Regel: Koroutinen nehmen Parameter **nach Wert**, dann werden sie in den Frame kopiert oder verschoben. Das gilt auch für `string_view`, `span` und `this`.",
+      "hinweis": "Was speichert der Coroutine Frame bei einem Referenzparameter, und wie lange lebt das temporäre Objekt aus Zeile 7?"
     },
     {
       "typ": "multiple-choice",
       "frage": "Warum sind Koroutinen auf Mikrocontrollern ohne Heap eine Herausforderung?",
       "optionen": [
-        "Der Coroutine Frame wird standardmässig mit `operator new` angelegt, und seine Grösse ist erst nach dem Übersetzen bekannt",
-        "Weil Mikrocontroller keine Sprünge unterstützen",
-        "Weil Koroutinen Threads benötigen"
+        "Der Frame wird standardmässig mit `operator new` angelegt, seine Grösse kennt nur der Compiler",
+        "Weil eine Koroutine für jede Unterbrechung einen eigenen Stack mit fester Grösse braucht",
+        "Weil jede Koroutine einen eigenen Thread des Betriebssystems belegt, solange sie gerade pausiert ist"
       ],
       "korrekt": 0,
       "erklaerung": "Der `promise_type` kann einen eigenen `operator new` definieren und den Frame zum Beispiel aus einem Pool holen. Unter bestimmten Bedingungen spart der Compiler die Allokation ganz ein (*HALO*), garantiert ist das aber nicht. Darum sind Koroutinen in Embedded-Projekten noch selten, obwohl sie für Protokolle und Abläufe sehr gut passen.",
       "begruendungen": [
-        "Richtig.",
-        "Technisch sind Koroutinen nur Funktionen mit gespeichertem Zustand.",
-        "Sie brauchen keinen Thread."
+        "Ohne Heap braucht es einen eigenen `operator new` im `promise_type`, etwa aus einem Pool. Die Frame-Grösse steht nirgends im Quelltext.",
+        "C++-Koroutinen sind stackless. Sie brauchen nur ihren Frame, keinen eigenen Stack.",
+        "Eine pausierte Koroutine belegt keinen Thread, nur ihren Frame im Speicher."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "koroutine-statt-zustandsautomat",
+      "frage": "Ein Firmware-Update läuft in Schritten: Version lesen, auf Antwort warten, Blöcke senden, neu starten. Heute ist das ein Zustandsautomat mit `switch`. Was gewinnst du mit einer Koroutine, und was musst du auf einem Mikrocontroller beachten?",
+      "kernpunkte": [
+        "Der Ablauf liest sich sequenziell wie eine normale Funktion",
+        "Zwischenwerte liegen in lokalen Variablen statt in Membern",
+        "Der Frame braucht standardmässig Heap, ein eigener Allokator ist nötig",
+        "Parameter nach Wert übergeben, damit beim Fortsetzen nichts hängt"
+      ],
+      "musterantwort": "Mit `co_await` schreibe ich die Schritte untereinander wie eine normale Funktion, statt sie auf `case`-Zweige zu verteilen. Version, Blockzähler und andere Zwischenwerte bleiben lokale Variablen und landen im Coroutine Frame. Auf dem Mikrocontroller muss ich den Speicher für den Frame kontrollieren, etwa mit einem eigenen `operator new` im `promise_type`. Parameter übergebe ich nach Wert, damit nach einer Unterbrechung keine Referenz hängt.",
+      "erklaerung": "Ein Zustandsautomat bleibt sinnvoll, wenn Zustände von aussen sichtbar sein oder geprüft werden müssen, etwa für Diagnose oder Zertifizierung. Koroutinen verstecken den Zustand im Frame.",
+      "hinweis": "Wo steckt der Zustand im Zustandsautomaten, wo in der Koroutine, und woher kommt der Speicher dafür?"
     }
   ],
   "praxis": "In Server- und Netzwerkcode sind Koroutinen mit Asio schon weit verbreitet. In Embedded-Projekten gibt es Pionier-Einsätze mit eigenen Allokatoren. Wenn du sie einsetzt, lege im Team Regeln fest: Parameter nach Wert, klare Besitzverhältnisse der Task-Objekte, Abbruch und Timeouts. Ohne diese Regeln entstehen schwer auffindbare Lebensdauerfehler.",

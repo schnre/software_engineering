@@ -9,21 +9,26 @@
     "Benutzerdefinierte Literale für Einheiten einsetzen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Mit Operatoren lesen sich Rechnungen mit eigenen Typen wie Mathematik: `a + b` statt `a.addiere(b)`. Ein Operator, der anders arbeitet als bei `int`, oder eine stille Umwandlung in eine nackte Zahl macht einen sorgfältig gebauten Typ aber wieder unsicher.",
+    "kern": "Bewährte Regeln:\n\n- **Wie bei `int`** (do as the ints do): `+` verändert seine Operanden nicht, `==` ist eine Äquivalenz. Was überrascht oder Seiteneffekte hat, gehört in eine benannte Methode.\n- **Zusammengesetzte Zuweisung zuerst**: `+=` verändert das Objekt und ist deshalb ein Member. Der binäre Operator ist eine freie Funktion, die darauf aufbaut. So steht die Rechnung nur einmal da, und beide Operanden werden gleich behandelt. Als `friend` im Klassenrumpf (hidden friend) findet ihn nur die argumentabhängige Suche (ADL).\n- **Umwandlungen** öffnen Hintertüren: Ein Konstruktor ohne `explicit` macht aus jeder Zahl ein Objekt, ein Umwandlungsoperator ohne `explicit` aus dem Objekt wieder eine Zahl. Dann greifen die eingebauten Operatoren.\n- **Benutzerdefinierte Literale** wie `3300_mV` machen Einheiten im Code sichtbar.",
+    "merksatz": "Operatoren nur dort, wo sie sich wie bei `int` verhalten, und keine stillen Umwandlungen in nackte Zahlen."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Wann ist das Überladen eines Operators eine gute Idee?",
       "optionen": [
-        "Wenn die Bedeutung offensichtlich ist und der Operator sich verhält wie bei eingebauten Typen, etwa `+` für Vektoren oder Geldbeträge",
-        "Immer, wenn es den Code kürzer macht",
-        "Wenn man eine Methode nicht benennen möchte"
+        "Wenn die Bedeutung offensichtlich ist und er sich wie bei eingebauten Typen verhält",
+        "Immer wenn er Code kürzer macht, etwa `liste << element` statt `liste.fuegeHinzu(element)`",
+        "Wenn eine Operation Seiteneffekte hat, die man im Methodennamen nicht nennen möchte"
       ],
       "korrekt": 0,
       "erklaerung": "Der Grundsatz heisst: *Do as the ints do.* Ein `+` soll kommutativ sein und seine Operanden nicht verändern, `==` soll eine Äquivalenz sein. Ein `<<` zum Hinzufügen von Elementen zu einer Liste oder ein `+` mit Seiteneffekten überrascht und gehört in eine benannte Methode.",
       "begruendungen": [
-        "Richtig.",
-        "Kürze ist kein Selbstzweck, Überraschungen kosten mehr.",
-        "Eine gut benannte Methode ist meistens besser als ein unklarer Operator."
+        "Leser erwarten von `+` oder `==` dasselbe Verhalten wie bei `int`. Nur dann macht der Operator den Code lesbarer statt überraschender.",
+        "Kürze ist kein Selbstzweck. Ein `<<` zum Einfügen überrascht und gehört in eine benannte Methode.",
+        "Gerade Seiteneffekte gehören in einen klaren Methodennamen, ein Operator würde sie verstecken."
       ]
     },
     {
@@ -45,17 +50,18 @@
         ]
       },
       "optionen": [
-        "`+=` verändert das Objekt und gehört zur Klasse. `+` wird auf `+=` zurückgeführt und behandelt als freie Funktion beide Operanden gleich",
-        "Weil freie Funktionen schneller sind",
-        "Das ist reine Geschmackssache ohne Folgen"
+        "`+=` verändert das Objekt und gehört zur Klasse; `+` baut darauf auf und behandelt beide Operanden gleich",
+        "Freie Funktionen werden immer eingebettet, Member-Funktionen dagegen nur, wenn sie `inline` sind",
+        "`+` muss frei sein, weil ein Member-Operator nur eine Referenz und keinen Wert zurückgeben darf"
       ],
       "korrekt": 0,
       "erklaerung": "Das ist das kanonische Muster: Die zusammengesetzte Zuweisung als Member, der binäre Operator darauf aufbauend. Als `friend` im Klassenrumpf (*hidden friend*) wird der Operator nur über die argumentabhängige Suche gefunden. Das hält die Überladungsmenge klein und die Fehlermeldungen kurz.",
       "begruendungen": [
-        "Richtig.",
-        "Die Geschwindigkeit ist gleich, beides wird eingebettet.",
-        "Bei impliziten Umwandlungen und der Namenssuche gibt es echte Unterschiede."
-      ]
+        "Die eigentliche Rechnung steht nur in `+=`. Als freie Funktion nimmt `+` beide Operanden als Parameter, keiner ist als `this` bevorzugt.",
+        "Im Klassenrumpf definierte Member-Funktionen sind implizit `inline`, beides wird gleich gut eingebettet.",
+        "Ein Member-Operator darf beliebige Typen zurückgeben, auch einen Wert. Der Grund liegt anderswo."
+      ],
+      "hinweis": "Welcher der beiden Operatoren verändert sein linkes Argument, und wo steht die eigentliche Rechnung?"
     },
     {
       "typ": "zuordnen",
@@ -86,7 +92,8 @@
         ]
       },
       "fehlerZeile": 4,
-      "erklaerung": "Die implizite Umwandlung nach `int32_t` macht aus dem starken Typ wieder eine nackte Zahl, und `+` für `int` greift. Auch der nicht-`explicit` Konstruktor in Zeile 3 ist gefährlich, er erlaubt `Milliampere m = 5;` aus jeder Zahl. Starke Typen (Modul 10.6) sind nur stark, wenn beide Richtungen `explicit` sind."
+      "erklaerung": "Die implizite Umwandlung nach `int32_t` macht aus dem starken Typ wieder eine nackte Zahl, und `+` für `int` greift. Auch der nicht-`explicit` Konstruktor in Zeile 3 ist gefährlich, er erlaubt `Milliampere m = 5;` aus jeder Zahl. Starke Typen (Modul 10.6) sind nur stark, wenn beide Richtungen `explicit` sind.",
+      "hinweis": "Welche Zeile macht aus einem `Milliampere` stillschweigend wieder eine nackte Zahl?"
     },
     {
       "typ": "code-lesen",
@@ -105,17 +112,18 @@
         ]
       },
       "optionen": [
-        "Ein **benutzerdefiniertes Literal**: `3300_mV` erzeugt zur Übersetzungszeit einen `Millivolt`-Wert",
-        "Eine Umwandlung von Strings in Zahlen zur Laufzeit",
-        "Einen neuen Ganzzahltyp"
+        "Ein benutzerdefiniertes Literal: `3300_mV` wird beim Übersetzen zu einem `Millivolt`-Wert",
+        "Ein Suffix, das zur Laufzeit einen String wie `\"3300_mV\"` parst und in eine Zahl umwandelt",
+        "Einen neuen eingebauten Ganzzahltyp `_mV`, so wie `u` für `unsigned` bei Literalen"
       ],
       "korrekt": 0,
       "erklaerung": "Benutzerdefinierte Literale machen Einheiten im Code sichtbar: `warte(500_ms)` statt `warte(500)`. Die Standardbibliothek nutzt das für `std::chrono` (`10ms`, `2s`) und Strings (`\"text\"s`, `\"text\"sv`). Mit `consteval` ist garantiert, dass keine Laufzeitkosten entstehen.",
       "begruendungen": [
-        "Richtig.",
-        "Hier wird nichts zur Laufzeit geparst.",
-        "Das Ergebnis ist der vorhandene Typ `Millivolt`."
-      ]
+        "Für das Literal `3300_mV` ruft der Compiler `operator\"\"_mV(3300)` auf, und `consteval` erzwingt die Auswertung beim Übersetzen.",
+        "Hier wird nichts zur Laufzeit geparst. Der Compiler übergibt den Zahlenwert 3300 direkt.",
+        "Das Ergebnis ist der vorhandene Typ `Millivolt`, es entsteht kein neuer eingebauter Typ."
+      ],
+      "hinweis": "Wann wird eine `consteval`-Funktion ausgewertet, und welchen Typ liefert sie?"
     },
     {
       "typ": "lueckentext",
@@ -123,7 +131,22 @@
       "text": "Der binäre Operator `+` wird üblicherweise auf {{?}} zurückgeführt. Umwandlungsoperatoren wie `operator bool` macht man {{?}}.",
       "luecken": [{ "loesungen": ["+="] }, { "loesungen": ["explicit"] }],
       "auswahl": ["+=", "explicit", "=", "virtual"],
-      "erklaerung": "So gibt es die eigentliche Logik nur einmal, und unerwünschte Umwandlungen sind ausgeschlossen."
+      "erklaerung": "So gibt es die eigentliche Logik nur einmal, und unerwünschte Umwandlungen sind ausgeschlossen.",
+      "hinweis": "Wo soll die Rechenlogik nur einmal stehen? Und was verhindert, dass `int i = x;` still übersetzt?"
+    },
+    {
+      "typ": "erklaeren",
+      "id": "explicit-konstruktor",
+      "frage": "Ein Kollege entfernt `explicit` vom Konstruktor `Millivolt(int32_t)`, damit man `setzeSchwelle(3300)` statt `setzeSchwelle(Millivolt{3300})` schreiben kann. Was riskiert er?",
+      "kernpunkte": [
+        "Jede Zahl wird still zu `Millivolt`",
+        "Ein Wert in anderer Einheit, etwa `3` für 3 Volt, übersetzt ohne Fehler",
+        "Der Compiler kann Einheitenfehler nicht mehr melden",
+        "Besser: `explicit` behalten und ein Literal wie `3300_mV` anbieten"
+      ],
+      "musterantwort": "Ohne `explicit` wird jede Ganzzahl still in `Millivolt` umgewandelt. Schreibt jemand `setzeSchwelle(3)` und meint 3 Volt, übersetzt das ohne Fehler und setzt 3 mV. Genau solche Einheitenfehler sollte der starke Typ verhindern, jetzt kann der Compiler sie nicht mehr melden. Kürzer und trotzdem sicher wird es mit einem Literal: `setzeSchwelle(3300_mV)`.",
+      "erklaerung": "Ein starker Typ ist nur so stark wie seine schwächste Umwandlung. Deshalb sind Konstruktoren mit einem Argument und Umwandlungsoperatoren in solchen Typen fast immer `explicit` (C++ Core Guidelines C.46 und C.164).",
+      "hinweis": "Welche Aufrufe übersetzen nach der Änderung, die vorher ein Fehler waren?"
     }
   ],
   "praxis": "Einheitenfehler gehören zu den teuersten Softwarefehlern überhaupt: Der Mars Climate Orbiter ging 1999 verloren, weil ein Team in Pfund-Sekunden, das andere in Newton-Sekunden rechnete. Starke Typen mit sauber überladenen Operatoren und Literalen machen solche Fehler zu Übersetzungsfehlern. Bibliotheken wie mp-units gehen noch weiter und prüfen Dimensionen vollständig.",

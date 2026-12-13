@@ -9,6 +9,11 @@
     "Feste und dynamische Ausdehnung bei `std::span` unterscheiden"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Schnittstellen nahmen Daten früher als `const char*` oder als Zeiger und Länge in zwei Parametern. Die Länge ging verloren oder passte nicht zum Zeiger, daraus entstanden unzählige Pufferüberläufe. Wer stattdessen `const std::vector&` verlangt, zwingt Aufrufer mit Arrays zu Kopien.",
+    "kern": "`std::span<T>` und `std::string_view` sind **nicht besitzende Sichten** (non-owning views): intern nur ein Zeiger und eine Länge. Sie lassen sich ohne Kopie aus `std::array`, `std::vector` und C-Arrays bzw. aus `std::string` und String-Literalen erzeugen. Teilsichten wie `subspan(offset, anzahl)` oder `substr` kosten ebenfalls nichts.\n\nDafür gelten zwei Regeln:\n\n- **Lebensdauer**: Eine Sicht verlängert nichts. Sie ist nur gültig, solange die Daten darunter leben. Zeigt sie auf ein temporäres Objekt, hängt sie nach dem Ende des Ausdrucks.\n- **Grenzen**: `operator[]` und `subspan` prüfen nicht. Ein zu grosser Index oder eine zu grosse Länge ist undefiniertes Verhalten. Längen aus empfangenen Daten muss man vorher selbst prüfen.\n\n`std::span<T, N>` hat eine feste Ausdehnung (static extent): Die Grösse gehört zum Typ und wird beim Übersetzen geprüft.",
+    "merksatz": "Eine Sicht ist Zeiger plus Länge: ideal als Parameter, aber sie prüft keine Grenzen und darf nie länger leben als die Daten darunter."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
@@ -21,9 +26,9 @@
       "korrekt": 0,
       "erklaerung": "Ein **`std::span`** ist ein Zeiger plus Länge: eine nicht besitzende Sicht auf zusammenhängenden Speicher. Er lässt sich aus allen genannten Quellen ohne Kopie erzeugen. `const std::vector&` zwingt Aufrufer zu einem Vektor, ein nackter Zeiger verliert die Länge. Das ist die Quelle unzähliger Pufferüberläufe.",
       "begruendungen": [
-        "Richtig.",
-        "Das schliesst Arrays und statische Puffer aus oder erzwingt eine Kopie.",
-        "Ohne Länge kann die Funktion keine Grenzen prüfen."
+        "`std::span` ist Zeiger plus Länge und lässt sich ohne Kopie aus Array, Vektor und C-Array erzeugen.",
+        "Das schliesst Arrays und statische Puffer aus oder erzwingt eine Kopie in einen Vektor.",
+        "Ohne Länge kann die Funktion keine Grenzen prüfen, das ist die klassische Quelle von Pufferüberläufen."
       ]
     },
     {
@@ -38,16 +43,17 @@
           "std::cout << nutzdaten.size() << ' ' << int(nutzdaten.front());"
         ]
       },
-      "optionen": ["`5 1`", "`8 170`", "`6 1`", "`5 5`"],
-      "korrekt": 0,
+      "optionen": ["`5 5`", "`5 1`", "`6 1`", "`8 170`"],
+      "korrekt": 1,
       "fest": true,
       "erklaerung": "`subspan(offset, anzahl)` liefert eine Sicht ab Index 2 mit der Länge aus Byte 1, also 5. Das erste Element ist `1`. Es wird nichts kopiert. Für Protokollparser ist das ideal: Header, Nutzdaten und Prüfsumme als Teilsichten auf denselben Puffer.",
       "begruendungen": [
-        "Richtig.",
-        "Das wäre der ganze Rahmen.",
-        "Die Länge steht in `alles[1]` und ist 5.",
-        "`front()` ist das erste Element der Teilsicht, nicht ihre Länge."
-      ]
+        "`front()` liefert das erste Element der Teilsicht, also 1, nicht ihre Länge.",
+        "`subspan(2, alles[1])` beginnt bei Index 2 und ist 5 Elemente lang, das erste davon ist `1`.",
+        "Die Länge steht in `alles[1]` und ist 5, nicht der ganze Rest ab Index 2.",
+        "Das wären Grösse und erstes Byte des ganzen Rahmens, nicht der Teilsicht."
+      ],
+      "hinweis": "Welcher Wert steht in `alles[1]`, und ab welchem Index beginnt die Teilsicht?"
     },
     {
       "typ": "fehler-finden",
@@ -64,7 +70,8 @@
         ]
       },
       "fehlerZeile": 4,
-      "erklaerung": "Ist das Längenfeld grösser als der Rest des Rahmens, ist `subspan` undefiniertes Verhalten. `std::span` prüft keine Grenzen (ausser mit `.at()` ab C++26 oder einer Debug-Bibliothek). Richtig: zuerst `if (laenge > rahmen.size() - 2) return std::nullopt;`. Längenfelder aus empfangenen Daten sind die klassische Quelle von Sicherheitslücken (Modul 12.3)."
+      "erklaerung": "Ist das Längenfeld grösser als der Rest des Rahmens, ist `subspan` undefiniertes Verhalten. `std::span` prüft keine Grenzen (ausser mit `.at()` ab C++26 oder einer Debug-Bibliothek). Richtig: zuerst `if (laenge > rahmen.size() - 2) return std::nullopt;`. Längenfelder aus empfangenen Daten sind die klassische Quelle von Sicherheitslücken (Modul 12.3).",
+      "hinweis": "Was passiert, wenn das Längenfeld grösser ist als der Rest des Rahmens?"
     },
     {
       "typ": "erklaerung",
@@ -86,23 +93,38 @@
         ]
       },
       "fehlerZeile": 4,
-      "erklaerung": "`geraeteName()` liefert ein temporäres `std::string`, das am Ende der Zeile 4 zerstört wird. `name` zeigt danach auf freigegebenen Speicher. Häufig funktioniert das zufällig, wenn der kurze String im Objekt selbst lag (Small String Optimization), und stürzt bei längeren Namen ab. Abhilfe: `std::string name = ...` oder `const auto& name = ...`, was die Lebensdauer des temporären Objekts verlängert. Clang warnt mit `-Wdangling`."
+      "erklaerung": "`geraeteName()` liefert ein temporäres `std::string`, das am Ende der Zeile 4 zerstört wird. `name` zeigt danach auf freigegebenen Speicher. Häufig funktioniert das zufällig, wenn der kurze String im Objekt selbst lag (Small String Optimization), und stürzt bei längeren Namen ab. Abhilfe: `std::string name = ...` oder `const auto& name = ...`, was die Lebensdauer des temporären Objekts verlängert. Clang warnt mit `-Wdangling`.",
+      "hinweis": "Wie lange lebt das `std::string`, das `geraeteName()` zurückgibt?"
     },
     {
       "typ": "multiple-choice",
       "frage": "Warum ist `std::span<uint8_t, 4>` als Parameter für eine CAN-Nutzlast von genau 4 Byte besser als `std::span<uint8_t>`?",
       "optionen": [
-        "Der Compiler prüft die Grösse beim Aufruf mit einem Array fester Länge, und die Funktion kennt sie zur Übersetzungszeit",
-        "Er ist schneller zu kopieren",
-        "Er besitzt die Daten"
+        "Der Compiler prüft die Grösse beim Aufruf, und die Funktion kennt sie beim Übersetzen",
+        "Die Funktion prüft die Länge zur Laufzeit und wirft bei falscher Grösse eine Exception",
+        "Ein `span` mit fester Grösse kopiert die 4 Byte und ist danach vom Puffer unabhängig"
       ],
       "korrekt": 0,
       "erklaerung": "Wer ein `std::array<uint8_t, 8>` übergeben will, bekommt einen Übersetzungsfehler. Die Grösse gehört zum Typ. Ein `span` mit fester Ausdehnung ist zudem nur ein Zeiger gross. Aus einem dynamischen `span` erhält man einen festen mit `first<4>()` oder `subspan<0, 4>()`.",
       "begruendungen": [
-        "Richtig.",
-        "Er ist tatsächlich etwas kleiner, aber das ist nicht der Hauptgrund.",
-        "Kein `span` besitzt Daten."
+        "Die Grösse gehört zum Typ. Ein `std::array<uint8_t, 8>` lässt sich gar nicht erst übergeben, und die Funktion rechnet mit einer festen Länge.",
+        "Geprüft wird beim Übersetzen, nicht zur Laufzeit. `std::span` wirft keine Exceptions.",
+        "Kein `span` besitzt Daten, auch einer mit fester Grösse ist nur eine Sicht."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "string-view-als-member",
+      "frage": "Eine Klasse `Geraet` speichert ihren Namen als Member `std::string_view name_`, gesetzt im Konstruktor aus einem `const std::string&`. In Tests klappt das, im Feld enthält der Name manchmal Müll. Warum, und was ist die bessere Wahl?",
+      "kernpunkte": [
+        "`string_view` besitzt die Zeichen nicht, er zeigt nur darauf",
+        "Der übergebene String kann vor dem Gerät zerstört werden",
+        "Danach zeigt `name_` auf freigegebenen Speicher",
+        "Als Member besser `std::string`, `string_view` nur als Parameter"
+      ],
+      "musterantwort": "Ein `string_view` ist nur Zeiger plus Länge und besitzt die Zeichen nicht. Übergibt der Aufrufer einen temporären oder lokalen String, wird dieser zerstört, während das Gerät weiterlebt. `name_` zeigt dann auf freigegebenen Speicher, und je nachdem, was dort inzwischen liegt, erscheint Müll. In den Tests lebt der String zufällig lange genug. Als Member gehört hier ein `std::string`, `string_view` passt als Parameter.",
+      "erklaerung": "Ein `string_view` als Member ist nur vertretbar, wenn die Zeichen nachweislich länger leben als das Objekt, etwa bei String-Literalen mit statischer Lebensdauer. Dasselbe gilt für `std::span`.",
+      "hinweis": "Wem gehören die Zeichen, auf die `name_` zeigt, und wie lange leben sie?"
     }
   ],
   "praxis": "In Schnittstellen sind `span` und `string_view` heute Standard für „ich lese diese Daten nur“. In Embedded-Treibern ersetzen sie das Paar `(uint8_t* puffer, size_t laenge)`. Die Gefahr liegt in der Lebensdauer. Darum gilt die Faustregel: Als Parameter immer gern, als Member oder Rückgabewert nur mit dokumentierter Lebensdauer. Die C++ Core Guidelines empfehlen `span` ausdrücklich (I.13, F.24).",
