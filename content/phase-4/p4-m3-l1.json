@@ -9,19 +9,27 @@
     "Bedingte Haltepunkte und Watchpoints einsetzen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Mit `printf` sucht man Fehler, indem man rät, wo Ausgaben hingehören, neu übersetzt und wiederholt. Ein Debugger hält das laufende Programm an beliebiger Stelle an und zeigt Zeile, Variablen und Aufrufstapel, ohne dass man den Code ändert.",
+    "kern": "**gdb** arbeitet mit den Debug-Informationen, die der Compiler mit `-g` ins Binary schreibt. Sie ordnen Maschinenbefehle den Quellzeilen und Variablen zu.\n\n- **Haltepunkte** (breakpoints) halten an einer Zeile an, mit Bedingung nur in bestimmten Fällen.\n- **Schrittweise** geht es weiter: über Funktionsaufrufe hinweg oder in sie hinein.\n- Der **Aufrufstapel** (backtrace) zeigt, wer wen aufgerufen hat. Man kann in jeden Frame wechseln und dort Variablen ansehen.\n- **Watchpoints** halten an, sobald sich ein Speicherinhalt ändert, egal welcher Code schreibt.\n\nBei einem Signal wie `SIGSEGV` hält gdb genau an der auslösenden Stelle. Die Ursache liegt aber oft weiter unten im Stapel, beim Aufrufer, der etwa einen Nullzeiger übergeben hat. Optimierte Builds ordnen Code um: Zeilen springen, und Variablen sind nicht mehr greifbar.",
+    "merksatz": "Mit `-g` bauen, an der Absturzstelle den Aufrufstapel lesen und die Ursache beim Aufrufer suchen.",
+    "spickzettel": [
+      "debug-werkzeuge"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Ein Programm stürzt mit `Segmentation fault` ab. Was ist der schnellste Weg zur Absturzstelle?",
       "optionen": [
-        "Mit `-g` bauen und im Debugger laufen lassen: Er hält an der Absturzstelle an",
-        "Überall `printf` einfügen und schauen, welche Ausgabe zuletzt kommt",
-        "Den Code von oben bis unten durchlesen"
+        "Mit `-g` bauen und im Debugger laufen lassen, er hält an der Absturzstelle an",
+        "Überall `printf` einfügen und nachsehen, welche Ausgabe als letzte erscheint",
+        "Den Code gründlich von oben bis unten durchlesen, bis die Ursache ins Auge fällt"
       ],
       "korrekt": 0,
       "erklaerung": "Der Debugger hält genau dort an, wo das Signal ausgelöst wird, und zeigt Zeile, Variablen und Aufrufstapel. `printf`-Debugging hat seinen Platz, ist hier aber langsamer. Ausgaben bleiben zudem gepuffert, und beim Absturz gehen die letzten oft verloren.",
       "begruendungen": [
-        "Richtig.",
+        "Der Debugger hält genau dort an, wo das Signal ausgelöst wird, und zeigt Zeile, Variablen und Aufrufstapel.",
         "Funktioniert, ist aber langsam. Gepufferte Ausgaben können beim Absturz verloren gehen.",
         "Bei grossen Programmen aussichtslos."
       ]
@@ -125,16 +133,16 @@
         ]
       },
       "optionen": [
-        "`wert()` wurde über einen Nullzeiger aufgerufen: `this=0x0`",
-        "`messwert_` ist nicht initialisiert",
-        "Zeile 12 enthält einen Syntaxfehler"
+        "`wert()` wurde über einen Nullzeiger aufgerufen, `this` ist `0x0`",
+        "`messwert_` ist nicht initialisiert und enthält einen ungültigen Wert",
+        "Zeile 12 enthält einen Fehler, den der Compiler übersehen hat"
       ],
       "korrekt": 0,
       "erklaerung": "`this=0x0` heisst: Das Objekt, auf dem `wert()` aufgerufen wurde, ist ein Nullzeiger. Der Zugriff auf das Member `messwert_` liest dann von einer Adresse nahe 0 und stürzt ab. Der Fehler liegt also beim **Aufrufer**. Mit `bt` und `frame 1` findest du ihn.",
       "begruendungen": [
-        "Richtig.",
+        "`this=0x0` heisst: Das Objekt ist ein Nullzeiger. Das Lesen von `messwert_` greift dann auf eine Adresse nahe 0 zu und löst `SIGSEGV` aus.",
         "Ein nicht initialisierter Wert führt zu falschen Ergebnissen, nicht zu einem Absturz beim Lesen.",
-        "Syntaxfehler findet der Compiler, nicht der Debugger."
+        "Zeile 12 ist korrekt. Sie stürzt nur ab, weil der Aufrufer einen Nullzeiger verwendet hat."
       ]
     },
     {
@@ -166,7 +174,8 @@
         "watch",
         "step"
       ],
-      "erklaerung": "Ein **bedingter Haltepunkt** spart viel Zeit, wenn ein Fehler erst beim tausendsten Durchlauf oder bei einem bestimmten Objekt auftritt. `print` versteht C++-Ausdrücke, z. B. `print v.size()` oder `print *this`."
+      "erklaerung": "Ein **bedingter Haltepunkt** spart viel Zeit, wenn ein Fehler erst beim tausendsten Durchlauf oder bei einem bestimmten Objekt auftritt. `print` versteht C++-Ausdrücke, z. B. `print v.size()` oder `print *this`.",
+      "hinweis": "Ein Befehl setzt einen Haltepunkt, ein anderer zeigt einen Wert an."
     },
     {
       "typ": "erklaerung",
@@ -183,16 +192,16 @@
         ]
       },
       "optionen": [
-        "Das Programm ist optimiert gebaut. Die Variable existiert an dieser Stelle nur in einem Register oder gar nicht mehr",
-        "`summe` ist nicht initialisiert",
-        "gdb kann keine `int`-Variablen anzeigen"
+        "Das Programm ist optimiert, die Variable lebt hier nur in einem Register oder gar nicht mehr",
+        "`summe` ist nicht initialisiert, deshalb kann gdb keinen gültigen Wert anzeigen",
+        "gdb kann lokale `int`-Variablen nur mit dem Befehl `info locals` anzeigen"
       ],
       "korrekt": 0,
       "erklaerung": "Der Optimierer hat entschieden, dass `summe` an dieser Stelle nicht mehr gebraucht wird, oder sie mit einer anderen Berechnung verschmolzen. Mit `-Og` oder `-O0` neu bauen. Oder eine Stelle wählen, an der der Wert noch gebraucht wird.",
       "begruendungen": [
-        "Richtig.",
+        "Mit Optimierung darf der Compiler Variablen in Registern halten oder ganz streichen. Die Debug-Informationen sagen dann, dass der Wert hier nicht verfügbar ist.",
         "Dann würde gdb einen zufälligen Wert zeigen, nicht `<optimized out>`.",
-        "gdb kann alle Typen anzeigen, für die Debug-Informationen vorliegen."
+        "`print` zeigt alle Variablen, für die Debug-Informationen vorliegen. `info locals` hätte hier dasselbe Problem."
       ]
     },
     {
@@ -200,16 +209,30 @@
       "frage": "Eine Member-Variable bekommt irgendwann einen falschen Wert. Du weisst nicht, wo im Code das passiert. Was hilft am meisten?",
       "optionen": [
         "Ein Watchpoint: `watch obj.zustand_` hält an, sobald jemand den Wert ändert",
-        "Haltepunkte in allen Funktionen der Klasse",
-        "Das Programm mehrmals laufen lassen und hoffen"
+        "Haltepunkte in allen Methoden der Klasse setzen, die `zustand_` verändern dürfen",
+        "Einen bedingten Haltepunkt in der Methode, die `zustand_` zuletzt liest"
       ],
       "korrekt": 0,
       "erklaerung": "Ein **Watchpoint** wird von der CPU unterstützt und hält genau bei dem Schreibzugriff an, auch wenn er von ganz woanders kommt, z. B. durch einen Pufferüberlauf in einem Nachbarobjekt. gdb zeigt alten und neuen Wert und mit `bt` den Täter.",
       "begruendungen": [
-        "Richtig.",
+        "Ein Watchpoint hält beim Schreibzugriff selbst an, egal woher er kommt, auch bei einem Pufferüberlauf aus einem Nachbarobjekt.",
         "Ein Schreibzugriff über einen falschen Zeiger kommt oft gar nicht aus der Klasse selbst.",
-        "Hoffen ist keine Strategie."
+        "Beim Lesen ist der falsche Wert schon da. Wer ihn geschrieben hat, sieht man dort nicht mehr."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "nullzeiger-beim-aufrufer",
+      "frage": "gdb meldet einen Absturz in `Sensor::wert (this=0x0)`. Ein Kollege will in `wert()` die Prüfung `if (this == nullptr) return 0;` einbauen. Warum ist das keine Lösung, und wie gehst du stattdessen vor?",
+      "kernpunkte": [
+        "Der Fehler liegt beim Aufrufer, der einen Nullzeiger benutzt",
+        "Eine Methode über einen Nullzeiger aufzurufen, ist schon undefiniertes Verhalten",
+        "Der Compiler darf annehmen, dass `this` nie null ist, und die Prüfung streichen",
+        "Mit `bt` und `frame 1` den Aufrufer finden und dort korrigieren"
+      ],
+      "musterantwort": "`this=0x0` zeigt, dass jemand `wert()` über einen Nullzeiger aufgerufen hat. Das ist bereits undefiniertes Verhalten, bevor `wert()` überhaupt beginnt. Der Compiler darf deshalb annehmen, dass `this` nie null ist, und die Prüfung wegoptimieren. Statt das Symptom zu verstecken, gehe ich mit `bt` und `frame 1` zum Aufrufer und finde heraus, warum er einen Nullzeiger hat.",
+      "erklaerung": "GCC entfernt solche Prüfungen in optimierten Builds tatsächlich (Option `-fdelete-null-pointer-checks`, auf den meisten Zielplattformen standardmässig aktiv). Mit UBSan meldet `-fsanitize=null` den Aufruf über einen Nullzeiger schon an der Aufrufstelle.",
+      "hinweis": "Wo ist der Nullzeiger entstanden, und was darf der Compiler über `this` annehmen?"
     }
   ],
   "praxis": "Ein Debugger gehört zum täglichen Handwerk, auch in der IDE: VS Code, CLion und Visual Studio nutzen im Hintergrund gdb, lldb oder den MSVC-Debugger. Die Befehle hier helfen dir auch dann, wenn du nur per SSH auf einem Embedded-Gerät oder in einem Container arbeitest. Dort gibt es oft nur `gdb` oder `gdbserver`.",

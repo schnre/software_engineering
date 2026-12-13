@@ -51,15 +51,15 @@
       "frage": "Ein `Regler` soll mit verschiedenen Sensoren arbeiten. Variante A: Er bekommt ein `ISensor&` mit virtueller Funktion `lies()`. Variante B: `template <typename Sensor> class Regler`. Was ist der grundlegende Unterschied?",
       "optionen": [
         "In A wird der Sensortyp zur Laufzeit gewählt, in B beim Kompilieren",
-        "A ist korrekt, B ist Undefined Behavior",
-        "B funktioniert nur mit Sensoren aus der Standardbibliothek"
+        "A ist korrekt, B ist undefiniertes Verhalten",
+        "B ist schneller, ansonsten verhalten sich beide Varianten völlig gleich"
       ],
       "korrekt": 0,
       "erklaerung": "**Dynamische Polymorphie** (virtuelle Funktionen) entscheidet über die vtable zur Laufzeit. **Statische Polymorphie** (Templates) erzeugt für jeden Sensortyp eigenen Code, und der Compiler weiss genau, welche Funktion aufgerufen wird. Beide lösen dasselbe Problem mit unterschiedlichen Kosten.",
       "begruendungen": [
-        "Richtig.",
-        "Beide Varianten sind korrekt.",
-        "Jeder Typ mit passender Funktion `lies()` funktioniert."
+        "Ein virtueller Aufruf sucht die Funktion zur Laufzeit über die vtable. Ein Template wird pro Sensortyp beim Kompilieren erzeugt, der Typ steht dann fest.",
+        "Beide Varianten sind korrektes C++.",
+        "Der Geschwindigkeitsunterschied ist meist klein. Grundlegend ist, wann der Typ feststeht: In B lässt er sich zur Laufzeit nicht mehr wechseln."
       ]
     },
     {
@@ -151,17 +151,18 @@
         ]
       },
       "optionen": [
-        "Eine Memberfunktion `lies()`, deren Ergebnis sich zu `double` addieren lässt. Geprüft wird erst beim Instanziieren",
-        "`Sensor` muss von einer Basisklasse `ISensor` erben",
-        "`Sensor` muss ein eingebauter Typ wie `double` sein"
+        "Eine Memberfunktion `lies()`, deren Ergebnis zu `double` passt",
+        "`Sensor` muss öffentlich von einer gemeinsamen Basisklasse `ISensor` erben",
+        "`Sensor` muss ein eingebauter Zahltyp wie `double` sein"
       ],
       "korrekt": 0,
       "erklaerung": "Templates prüfen nach dem Prinzip „passt es, dann geht es“ (*duck typing*). Die Anforderung steht nirgends ausdrücklich. Wer einen falschen Typ übergibt, bekommt einen Fehler tief im Inneren der Funktion. Genau das lösen Concepts.",
       "begruendungen": [
-        "Richtig.",
-        "Eine gemeinsame Basisklasse ist für Templates nicht nötig.",
+        "Templates verlangen keine Basisklasse, nur dass der Ausdruck `s.lies()` im Rumpf gültig ist und sich zu `double` addieren lässt. Geprüft wird erst beim Instanziieren.",
+        "Eine gemeinsame Basisklasse ist für Templates nicht nötig, jeder Typ mit passendem `lies()` funktioniert.",
         "Eingebaute Typen haben keine Memberfunktionen."
-      ]
+      ],
+      "hinweis": "Welche Ausdrücke mit `s` kommen im Rumpf vor, und was verlangt das vom Typ?"
     },
     {
       "typ": "erklaerung",
@@ -220,22 +221,23 @@
         "same_as",
         "concept"
       ],
-      "erklaerung": "`std::same_as<double>` wäre strenger: `lies()` müsste genau `double` liefern, ein `float` würde abgelehnt. Welche Variante richtig ist, hängt davon ab, was die Funktion wirklich braucht."
+      "erklaerung": "`std::same_as<double>` wäre strenger: `lies()` müsste genau `double` liefern, ein `float` würde abgelehnt. Welche Variante richtig ist, hängt davon ab, was die Funktion wirklich braucht.",
+      "hinweis": "Mit welchem Schlüsselwort beginnt ein Block von Anforderungen? Und welches Standard-Concept lässt auch Typen zu, die sich nur umwandeln lassen?"
     },
     {
       "typ": "multiple-choice",
       "frage": "Wann passt `std::variant<CanNachricht, LinNachricht, EthNachricht>` besser als eine Klassenhierarchie?",
       "optionen": [
-        "Wenn die Menge der Typen fest und bekannt ist und man die Nachrichten als Werte ohne Heap-Allokation in Containern halten will",
+        "Wenn die Typen fest sind und als Werte ohne Heap gespeichert werden sollen",
         "Wenn Dritte später eigene Nachrichtentypen hinzufügen sollen",
-        "Nie, `std::variant` ist nur für Zahlen gedacht"
+        "Nie, denn `std::variant` kann nur einfache Zahltypen aufnehmen"
       ],
       "korrekt": 0,
       "erklaerung": "Ein `std::variant` ist so gross wie sein grösster Typ plus eine Kennung und liegt direkt im Vektor, ohne Zeiger, ohne Heap, cache-freundlich. Mit `std::visit` behandelt man alle Typen, und der Compiler meldet, wenn einer fehlt. Der Preis: Ein neuer Typ erfordert eine Änderung an der Liste und an allen Besuchern. Für Plugins und offene Erweiterung sind virtuelle Funktionen besser.",
       "begruendungen": [
-        "Richtig.",
+        "Bei einer festen Typmenge hält `std::variant` jede Nachricht als Wert ohne Heap, und `std::visit` prüft, dass jeder Typ behandelt wird.",
         "Für offene Erweiterung sind virtuelle Funktionen besser.",
-        "Ein `std::variant` kann beliebige Typen enthalten."
+        "Ein `std::variant` kann beliebige Typen enthalten, auch eigene Klassen."
       ]
     },
     {

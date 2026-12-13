@@ -9,20 +9,28 @@
     "Singletons durch Dependency Injection ersetzen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Ein Singleton wirkt praktisch: genau eine Instanz, von überall erreichbar. In grossen Codebasen ist es eine häufige Ursache für Tests, die sich gegenseitig beeinflussen, und für Abhängigkeiten, die niemand sieht.",
+    "kern": "Ein **Singleton** verbindet zwei Dinge: *genau eine Instanz* und *globalen Zugriff*. Das erste ist oft fachlich richtig, es gibt eben nur eine Konfiguration oder einen UART. Das zweite ist das Problem: Jede Klasse kann sich das Objekt holen, ohne dass es in ihrer Schnittstelle steht. Und weil es so lange lebt wie das Programm, trägt es Zustand von einem Test in den nächsten.\n\nDie übliche C++-Form ist das **Meyers-Singleton**: eine Funktion mit einer lokalen `static`-Variable. Seit C++11 garantiert der Standard, dass eine solche Variable genau einmal initialisiert wird, auch bei gleichzeitigen Aufrufen. Das löst die Erzeugung, aber nicht den globalen Zugriff, und es schützt nicht die spätere Benutzung.\n\nDie Alternative: Das eine Objekt entsteht in der Composition Root und wird per Referenz weitergereicht.",
+    "merksatz": "Eine Instanz ist oft richtig, globaler Zugriff fast nie.",
+    "spickzettel": [
+      "architekturmuster"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Was ist das grösste Problem eines Singletons wie `Konfig::instanz()` in einer grossen Codebasis?",
       "optionen": [
-        "Es ist globaler Zustand mit versteckten Abhängigkeiten: Niemand sieht an einer Schnittstelle, wer die Konfiguration benutzt, und Tests beeinflussen sich darüber",
-        "Es braucht zu viel Speicher",
-        "Man kann es nicht thread-sicher initialisieren"
+        "Globaler Zustand: Keine Schnittstelle zeigt, wer die Konfiguration benutzt",
+        "Es belegt Speicher bis zum Programmende, auch wenn es keiner braucht",
+        "Man kann es in C++ nicht thread-sicher initialisieren"
       ],
       "korrekt": 0,
       "erklaerung": "Ein **Singleton** garantiert genau eine Instanz und globalen Zugriff. Der globale Zugriff ist das Problem: Jede Klasse kann sich die Konfiguration holen, ohne dass es in ihrer Schnittstelle steht. Das ist die versteckte Abhängigkeit aus Modul 9.3.",
       "begruendungen": [
-        "Richtig.",
-        "Der Speicher ist nicht das Problem.",
+        "Jede Klasse kann sich die Konfiguration holen, ohne dass es in ihrer Schnittstelle steht. Tests beeinflussen sich dann über den gemeinsamen Zustand.",
+        "Ein Objekt bis zum Programmende ist meist harmlos. Teuer sind die versteckten Abhängigkeiten.",
         "Seit C++11 ist die Initialisierung eines lokalen `static` thread-sicher."
       ]
     },
@@ -70,17 +78,18 @@
         ]
       },
       "optionen": [
-        "Seit C++11 garantiert: `k` wird genau einmal erzeugt, der zweite Thread wartet, bis die Erzeugung fertig ist",
-        "Data Race: `k` kann zweimal erzeugt werden",
-        "Compilerfehler, statische lokale Variablen sind in Memberfunktionen verboten"
+        "`k` wird genau einmal erzeugt, der zweite Thread wartet darauf",
+        "Data Race: `k` kann von beiden Threads gleichzeitig erzeugt werden",
+        "Compilerfehler, lokale `static`-Variablen sind in Memberfunktionen verboten"
       ],
       "korrekt": 0,
       "erklaerung": "Der Standard garantiert die thread-sichere Initialisierung lokaler statischer Variablen (*magic statics*). Der Compiler baut dafür eine kleine Prüfung mit Sperre ein. Danach kostet jeder weitere Aufruf nur noch eine Abfrage. Nach der Erzeugung schützt das natürlich nicht die **Benutzung**: Ändern mehrere Threads die Konfiguration, braucht sie selbst einen Mutex.",
       "begruendungen": [
-        "Richtig.",
-        "Vor C++11 war das ein Problem, heute nicht mehr.",
-        "Statische lokale Variablen sind überall erlaubt."
-      ]
+        "Seit C++11 garantiert der Standard die thread-sichere Initialisierung lokaler statischer Variablen. Der Compiler baut dafür eine Prüfung mit Sperre ein.",
+        "Vor C++11 war das ein echtes Problem, heute nicht mehr.",
+        "Statische lokale Variablen sind auch in Memberfunktionen erlaubt."
+      ],
+      "hinweis": "Wie oft darf ein lokales `static`-Objekt laut Standard initialisiert werden, und was gilt seit C++11 bei gleichzeitigen Aufrufen?"
     },
     {
       "typ": "multiple-choice",
@@ -99,14 +108,14 @@
         ]
       },
       "optionen": [
-        "Das Singleton behält seinen Zustand über Tests hinweg. Was ein Test setzt, sieht der nächste",
-        "GoogleTest führt Tests immer in zufälliger Reihenfolge aus",
-        "`Bericht` hat einen Fehler bei der Standardsprache"
+        "Das Singleton behält seinen Zustand über alle Tests hinweg",
+        "GoogleTest führt Tests standardmässig in zufälliger Reihenfolge aus",
+        "`Bericht` hat einen Fehler beim Ermitteln der Standardsprache"
       ],
       "korrekt": 0,
       "erklaerung": "Das Singleton lebt so lange wie das Testprogramm. Jeder Test, der es verändert, beeinflusst alle folgenden. Mit Dependency Injection bekäme jeder Test seine eigene `Konfig`: `Bericht b(konfig);`, und die Tests wären unabhängig.",
       "begruendungen": [
-        "Richtig.",
+        "Das Singleton lebt so lange wie das Testprogramm. Was `EnglischerBericht` setzt, sieht `Standard` danach noch.",
         "Standardmässig nicht, mit `--gtest_shuffle` schon. Das würde den Fehler nur sichtbarer machen.",
         "`Bericht` funktioniert korrekt. Es liest nur eine veränderte Konfiguration."
       ]
@@ -156,23 +165,37 @@
         "extern",
         "const"
       ],
-      "erklaerung": "Diese Garantie gilt seit C++11 und ist ein bequemer Weg, globale Objekte bei Bedarf und in definierter Reihenfolge zu erzeugen, auch ohne Singleton-Klasse: `Logger& logger() { static Logger l; return l; }`."
+      "erklaerung": "Diese Garantie gilt seit C++11 und ist ein bequemer Weg, globale Objekte bei Bedarf und in definierter Reihenfolge zu erzeugen, auch ohne Singleton-Klasse: `Logger& logger() { static Logger l; return l; }`.",
+      "hinweis": "Mit welchem Schlüsselwort lebt eine lokale Variable über das Ende des Funktionsaufrufs hinaus?"
     },
     {
       "typ": "multiple-choice",
       "frage": "Wann ist es vertretbar, dass es von einer Klasse im ganzen Programm nur ein Objekt gibt?",
       "optionen": [
-        "Oft. Aber besser wird dieses eine Objekt in `main` erzeugt und weitergereicht, statt dass die Klasse es selbst global anbietet",
+        "Oft, wenn `main` das eine Objekt erzeugt und weiterreicht",
         "Nie, jede Klasse muss beliebig oft instanziierbar sein",
-        "Immer, wenn die Klasse eine Konfiguration oder einen Treiber darstellt, dann ist ein Singleton Pflicht"
+        "Bei Konfigurationen und Treibern ist ein Singleton sogar Pflicht"
       ],
       "korrekt": 0,
       "erklaerung": "Ein Hardware-Treiber für den einzigen UART gibt es naturgemäss nur einmal. Daraus folgt aber nicht, dass jede Klasse ihn sich global holen sollte. Die Unterscheidung lautet: *eine* Instanz ist oft gut, *globaler Zugriff* fast nie.",
       "begruendungen": [
-        "Richtig.",
+        "Eine Instanz ist oft gut, globaler Zugriff fast nie. Erzeugt `main` das Objekt und reicht es weiter, bleibt sichtbar, wer es benutzt, und Tests legen eigene Instanzen an.",
         "Viele Dinge gibt es wirklich nur einmal.",
         "Gerade bei Treibern hilft Weiterreichen, sie im Test zu ersetzen."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "logger-singleton-erklaeren",
+      "frage": "Der Logger ist ein Singleton `Logger::instanz()`, das in 300 Dateien benutzt wird. Ein Test soll prüfen, dass eine Klasse bei einem Fehler genau eine Warnung loggt. Warum ist das schwierig, und wie gehst du pragmatisch vor, ohne alle 300 Dateien umzubauen?",
+      "kernpunkte": [
+        "Der Test kann den globalen Logger nicht ersetzen und sieht Meldungen anderer Tests",
+        "Die getestete Klasse bekommt einen Logger per Referenz injiziert, im Test einen Fake",
+        "Schrittweise umstellen: zuerst nur die Klassen, die man testen will"
+      ],
+      "musterantwort": "Der Test kann den globalen Logger nicht durch einen Fake ersetzen, und der Logger behält Meldungen aus früheren Tests. Pragmatisch stelle ich zuerst nur die Klasse um, die ich testen will: Sie bekommt einen `ILogger&` im Konstruktor, im Test einen Fake, der Warnungen zählt. Die übrigen Stellen bleiben vorerst, und `main` übergibt den bisherigen Logger.",
+      "erklaerung": "Logging ist einer der wenigen Fälle, in denen globaler Zugriff oft akzeptiert wird. Dann sollte sich der globale Logger aber für Tests ersetzen lassen, sonst koppelt er alle Tests aneinander.",
+      "hinweis": "Musst du wirklich alle 300 Stellen ändern, um eine einzige Klasse zu testen?"
     }
   ],
   "praxis": "In gewachsenen Projekten sind Singletons häufig, und sie alle auf einmal zu entfernen, ist selten realistisch. Bewährt hat sich ein schrittweises Vorgehen: Neue Klassen bekommen ihre Abhängigkeiten per Konstruktor. Bestehende Klassen erhalten einen zusätzlichen Konstruktor mit Parameter, während der alte vorerst `instanz()` übergibt. So werden die Klassen eine nach der anderen testbar.",

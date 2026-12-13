@@ -9,6 +9,11 @@
     "Typische Fehler beim Fangen von Exceptions erkennen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Fehler wie eine fehlende Datei tief in einer Aufrufkette müssen oft weit oben behandelt werden. Exceptions transportieren sie dorthin, ohne dass jede Ebene dazwischen prüfen muss. Dafür muss der Code auf dem Weg dorthin sauber bleiben: keine Lecks, kein halb geänderter Zustand.",
+    "kern": "`throw` erzeugt ein Exception-Objekt und sucht im Aufrufstapel nach oben das erste passende `catch`. Auf dem Weg werden alle Frames verlassen, und die Destruktoren aller vollständig konstruierten lokalen Objekte laufen. Das ist **Stack Unwinding**, und darauf baut RAII auf. Gefangen wird per `const`-Referenz, sonst wird das Objekt kopiert und abgeschnitten.\n\nWirft während des Unwinding ein Destruktor eine zweite Exception, ruft C++ `std::terminate` auf. Destruktoren sind deshalb implizit `noexcept`.\n\nWas ein Stück Code bei einer Exception verspricht, beschreiben drei **Garantien**:\n\n- **No-throw**: wirft nie.\n- **Stark**: Wirft es, bleibt der Zustand wie vorher.\n- **Basis**: Wirft es, bleibt alles gültig und ohne Lecks, der Zustand kann sich aber geändert haben.\n\nDie starke Garantie erreicht man, indem man alles, was werfen kann, an einer Kopie erledigt und erst am Schluss mit einer nicht werfenden Operation austauscht.",
+    "merksatz": "Beim Werfen räumt C++ jeden Frame auf; deine Aufgabe ist, dass dabei nichts halb fertig zurückbleibt."
+  },
   "schritte": [
     {
       "typ": "code-lesen",
@@ -37,11 +42,12 @@
       "fest": true,
       "erklaerung": "`throw` verlässt `tief` und `mitte` sofort. Auf dem Weg zum passenden `catch` werden alle lokalen Objekte zerstört, deshalb erscheint `~Log` **vor** dem `catch`-Block. Das heisst **Stack Unwinding**, und genau darauf baut RAII auf.",
       "begruendungen": [
-        "Richtig.",
+        "`throw` verlässt `mitte` sofort. Beim Stack Unwinding läuft `~Log` noch vor dem `catch`-Block, danach gibt `what()` den Text aus.",
         "Destruktoren laufen beim Verlassen der Frames, also bevor der `catch`-Block beginnt.",
         "Nach dem `throw` läuft in `mitte` nichts mehr.",
         "Der Destruktor von `l` läuft garantiert."
-      ]
+      ],
+      "hinweis": "Was passiert mit den lokalen Objekten von `mitte`, während die Exception zum `catch` in `main` unterwegs ist?"
     },
     {
       "typ": "erklaerung",
@@ -85,7 +91,8 @@
         ]
       },
       "fehlerZeile": 3,
-      "erklaerung": "`catch (std::exception e)` fängt **als Wert**. Das geworfene `std::runtime_error` wird in ein `std::exception` kopiert und dabei abgeschnitten (Object Slicing). `what()` liefert dann nur noch einen allgemeinen Text. Richtig: `catch (const std::exception& e)`."
+      "erklaerung": "`catch (std::exception e)` fängt **als Wert**. Das geworfene `std::runtime_error` wird in ein `std::exception` kopiert und dabei abgeschnitten (Object Slicing). `what()` liefert dann nur noch einen allgemeinen Text. Richtig: `catch (const std::exception& e)`.",
+      "hinweis": "Wird hier eine Referenz auf das geworfene Objekt gefangen oder eine neue Kopie vom Typ `std::exception`?"
     },
     {
       "typ": "erklaerung",
@@ -119,33 +126,48 @@
         ]
       },
       "optionen": [
-        "`std::terminate`: Während des Stack Unwinding wirft ein Destruktor eine zweite Exception",
-        "Der `catch`-Block fängt `erste`",
-        "Der `catch`-Block fängt `im Destruktor`"
+        "`std::terminate`, weil der Destruktor beim Unwinding wirft",
+        "Der `catch`-Block fängt `erste`, die zweite geht verloren",
+        "Der `catch`-Block fängt `im Destruktor`, die neue ersetzt `erste`"
       ],
       "korrekt": 0,
       "erklaerung": "Zwei gleichzeitig aktive Exceptions kann C++ nicht behandeln. Deshalb gilt: Destruktoren werfen nie. Ohne `noexcept(false)` würde schon der erste `throw` im Destruktor `std::terminate` auslösen, weil Destruktoren implizit `noexcept` sind.",
       "begruendungen": [
-        "Richtig.",
+        "Während des Unwinding für `erste` wirft der Destruktor von `g` eine zweite Exception. Zwei aktive Exceptions kann C++ nicht behandeln, also folgt `std::terminate`.",
         "Der Destruktor von `g` läuft beim Unwinding und wirft, bevor der `catch` erreicht wird.",
         "Auch diese Exception erreicht keinen `catch`."
-      ]
+      ],
+      "hinweis": "Wann läuft der Destruktor von `g`, und was ist in diesem Moment schon unterwegs?"
     },
     {
       "typ": "multiple-choice",
       "frage": "Viele Embedded- und Safety-Projekte kompilieren mit `-fno-exceptions`. Was ist der Hauptgrund?",
       "optionen": [
-        "Das Werfen hat schwer vorhersagbare Laufzeit und Speicherbedarf, und Coding-Standards wie MISRA schränken Exceptions stark ein",
-        "Exceptions machen jeden Funktionsaufruf langsamer",
-        "Exceptions funktionieren auf ARM-Prozessoren nicht"
+        "Werfen hat schwer vorhersagbare Laufzeit, und MISRA schränkt es ein",
+        "Exceptions machen jeden Funktionsaufruf spürbar langsamer",
+        "Exceptions funktionieren auf ARM-Prozessoren nicht zuverlässig"
       ],
       "korrekt": 0,
       "erklaerung": "Bei harten Echtzeitanforderungen muss die maximale Laufzeit bekannt sein. Das Unwinding hängt von der Aufruftiefe ab, braucht Tabellen und teils dynamischen Speicher. Ohne Exceptions nutzt man Fehlercodes oder `std::expected`, das Thema der nächsten Lektion. Achtung: Mit `-fno-exceptions` beenden Standardfunktionen, die sonst werfen würden, das Programm.",
       "begruendungen": [
-        "Richtig.",
+        "Bei harter Echtzeit muss die längste Laufzeit bekannt sein. Unwinding hängt von der Aufruftiefe ab und braucht Tabellen, teils auch dynamischen Speicher.",
         "Solange nichts geworfen wird, kosten Exceptions in modernen Implementierungen praktisch keine Laufzeit.",
         "Exceptions funktionieren auf ARM wie auf x86."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "copy-and-swap-garantie-erklaeren",
+      "frage": "Eine naive Kopierzuweisung gibt zuerst die eigenen Daten frei und kopiert dann Member für Member von `andere`. Die Copy-and-Swap-Variante legt erst eine Kopie an und tauscht dann mit `swap`. Erkläre, warum nur die zweite die starke Garantie bietet.",
+      "kernpunkte": [
+        "Bei Copy-and-Swap passiert alles, was werfen kann, an einem separaten Objekt",
+        "Wirft die Kopie, ist `*this` noch unverändert",
+        "`swap` ist `noexcept` und tauscht nur Zeiger",
+        "Naiv: Wirft das Kopieren mittendrin, sind alte Daten weg und neue unvollständig"
+      ],
+      "musterantwort": "Bei Copy-and-Swap entsteht zuerst eine vollständige Kopie von `andere`. Nur dabei kann etwas werfen, etwa eine Allokation, und dann ist `*this` noch völlig unverändert. Danach tauscht ein `noexcept`-`swap` nur Zeiger, das kann nicht scheitern. Die naive Variante hat die alten Daten schon freigegeben, bevor sie kopiert. Wirft das Kopieren eines späteren Members, ist das Objekt halb alt, halb neu oder leer: höchstens die Basisgarantie.",
+      "erklaerung": "Das Prinzip gilt allgemein: Erst alles vorbereiten, was scheitern kann, und den sichtbaren Zustand erst am Ende mit Operationen ändern, die nicht werfen.",
+      "hinweis": "An welchem Objekt passiert in beiden Varianten die Arbeit, die werfen kann, und in welchem Zustand ist `*this` in diesem Moment?"
     }
   ],
   "praxis": "Im Review achtest du auf: `catch` als Wert, leere `catch (...) {}`-Blöcke, die Fehler verschlucken, Destruktoren, die werfen können, und Move-Konstruktoren ohne `noexcept`. Eine gute Faustregel: Exceptions für Fehler, die der direkte Aufrufer nicht sinnvoll behandeln kann (Datei fehlt beim Start, Speicher voll). Für erwartbare Fehler, die direkt behandelt werden, eignen sich Rückgabewerte besser.",

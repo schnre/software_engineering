@@ -9,6 +9,43 @@
     "An einer Fehlermeldung erkennen, welche Stufe sie erzeugt"
   ],
   "dauerMinuten": 5,
+  "theorie": {
+    "warum": "Ein Build bricht ab, und die Meldung ist eine Wand aus Text. Wer weiss, welche Stufe der Übersetzung sich meldet, weiss auch, wo er suchen muss: im Include-Pfad, im eigenen Code oder bei den gelinkten Bibliotheken.",
+    "kern": "`g++` übersetzt nicht selbst. Er ist ein **Treiber** (compiler driver), der nacheinander vier Werkzeuge aufruft und jedes Zwischenergebnis an das nächste weiterreicht:\n\n1. Der **Präprozessor** arbeitet nur mit Text: `#include`, Makros, `#if`.\n2. Der **Compiler** versteht C++, prüft Syntax und Typen und erzeugt Assembler-Code.\n3. Der **Assembler** macht daraus Maschinencode, das **Object-File** (`.o`). Aufrufe von Funktionen aus anderen Dateien bleiben darin offen.\n4. Der **Linker** verbindet alle Object-Files und Bibliotheken und schliesst die offenen Verweise.\n\nJede `.cpp`-Datei durchläuft die ersten drei Stufen **für sich allein**. Erst der Linker sieht das ganze Programm. Mit Schaltern kannst du `g++` nach einer Stufe anhalten und das Zwischenergebnis ansehen.",
+    "tabelle": {
+      "kopf": [
+        "Stufe",
+        "Ergebnis",
+        "Typische Meldung, wenn sie scheitert"
+      ],
+      "zeilen": [
+        [
+          "Präprozessor",
+          "`main.ii` (Text)",
+          "`fatal error: x.h: No such file or directory`"
+        ],
+        [
+          "Compiler",
+          "`main.s` (Assembler)",
+          "`main.cpp:12:5: error: ...` mit Zeile und Spalte"
+        ],
+        [
+          "Assembler",
+          "`main.o` (Object-File)",
+          "selten, meist bei Inline-Assembler"
+        ],
+        [
+          "Linker",
+          "`app` (ausführbar)",
+          "`undefined reference to ...`, `ld returned 1 exit status`"
+        ]
+      ]
+    },
+    "merksatz": "Erst die Stufe bestimmen, dann suchen: Präprozessor heisst Include-Pfad, Compiler heisst Code, Linker heisst fehlende Definition oder Bibliothek.",
+    "spickzettel": [
+      "build-fehler"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
@@ -22,7 +59,7 @@
       "erklaerung": "`g++` ist ein **Treiber** (compiler driver): Er ruft mehrere Werkzeuge nacheinander auf und reicht die Zwischenergebnisse weiter. Weil das unsichtbar passiert, wirkt es wie ein einziger Schritt.",
       "begruendungen": [
         "Es sieht so aus, weil die Zwischendateien sofort wieder gelöscht werden. Intern laufen aber mehrere Stufen.",
-        "Richtig. Mit `g++ -v` siehst du jedes aufgerufene Werkzeug.",
+        "`g++` selbst übersetzt nichts. Er startet nacheinander `cc1plus` (Präprozessor und Compiler), den Assembler `as` und den Linker. Mit `g++ -v` siehst du jeden dieser Aufrufe.",
         "C++ wird vorab in Maschinencode übersetzt. Interpretiert werden etwa Python- oder Shell-Skripte."
       ]
     },
@@ -135,7 +172,8 @@
         "-S",
         "-o"
       ],
-      "erklaerung": "`-c` steht für *compile only*: kompilieren und assemblieren, aber nicht linken. So baut jedes Build-System Projekte mit vielen Dateien: erst jede `.cpp` einzeln zu `.o`, am Schluss ein Link-Schritt. `-E` und `-S` halten früher an, `-o` legt nur den Namen der Ausgabedatei fest."
+      "erklaerung": "`-c` steht für *compile only*: kompilieren und assemblieren, aber nicht linken. So baut jedes Build-System Projekte mit vielen Dateien: erst jede `.cpp` einzeln zu `.o`, am Schluss ein Link-Schritt. `-E` und `-S` halten früher an, `-o` legt nur den Namen der Ausgabedatei fest.",
+      "hinweis": "Du willst nach dem Assembler anhalten, also vor dem Linker. Welcher der drei Halte-Schalter hält am spätesten an?"
     },
     {
       "typ": "terminal-deuten",
@@ -158,7 +196,7 @@
       "korrekt": 0,
       "erklaerung": "`#include` wird vom Präprozessor verarbeitet. Findet er die Datei nicht, bricht alles ab, bevor der Compiler eine einzige Zeile C++ gesehen hat. Die Lösung liegt meist im Include-Pfad (`-I`), nicht im Code.",
       "begruendungen": [
-        "Richtig: `#include` ist eine Präprozessor-Direktive.",
+        "`#include` ist eine Präprozessor-Direktive. Findet der Präprozessor die Datei in keinem Include-Pfad, bricht er ab, bevor eine Zeile C++ analysiert wird.",
         "Die Meldung kommt zwar vom Programm `cc1plus`, das auch kompiliert, aber die C++-Analyse hat noch gar nicht begonnen.",
         "Der Assembler sieht nie Header-Dateien, er bekommt fertigen Assembler-Code.",
         "Mit `-c` läuft der Linker gar nicht. Ausserdem kennt der Linker keine Header."
@@ -168,17 +206,31 @@
       "typ": "multiple-choice",
       "frage": "Warum übersetzen Build-Systeme jede `.cpp`-Datei einzeln zu einem Object-File, statt alles auf einmal?",
       "optionen": [
-        "Damit nach einer Änderung nur die betroffene Datei neu kompiliert und dann gelinkt werden muss",
+        "Damit nach einer Änderung nur die betroffene Datei neu übersetzt wird",
         "Weil der Compiler nur eine Datei pro Aufruf öffnen kann",
         "Weil Object-Files kleiner sind als ausführbare Dateien und so Speicher gespart wird"
       ],
       "korrekt": 0,
       "erklaerung": "Getrennte Übersetzung ermöglicht **inkrementelle Builds**: Ändert sich eine von 2000 Dateien, wird nur sie neu kompiliert. Ausserdem lassen sich die Dateien parallel übersetzen (`make -j`, Ninja).",
       "begruendungen": [
-        "Richtig: Das spart in grossen Projekten Minuten bis Stunden pro Build.",
+        "Ändert sich eine Datei, wird nur ihr Object-File neu erzeugt und danach neu gelinkt. Alle anderen `.o` bleiben gültig, das spart in grossen Projekten Minuten bis Stunden.",
         "`g++ a.cpp b.cpp` funktioniert. Der Treiber übersetzt dann aber trotzdem jede Datei einzeln.",
         "Object-Files zusammen sind oft sogar grösser, weil sie zusätzliche Informationen für den Linker enthalten."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "header-aenderung-erklaeren",
+      "frage": "Ein Projekt hat 300 `.cpp`-Dateien. Du änderst einen Kommentar in `sensor.cpp`: Der Build dauert 5 Sekunden. Dann änderst du einen Kommentar in `sensor.h`, das fast alle Dateien einbinden: Der Build dauert 10 Minuten. Erkläre den Unterschied.",
+      "kernpunkte": [
+        "Jede `.cpp`-Datei wird für sich zu einem Object-File übersetzt",
+        "`#include` kopiert den Header in jede Übersetzungseinheit, die ihn einbindet",
+        "Ändert sich der Header, muss jede einbindende `.cpp`-Datei neu übersetzt werden",
+        "Bei einer Änderung in `sensor.cpp` wird nur diese Datei übersetzt und neu gelinkt"
+      ],
+      "musterantwort": "Jede `.cpp`-Datei wird getrennt zu einem Object-File übersetzt, der Linker setzt am Schluss alles zusammen. Ändert sich `sensor.cpp`, baut das Build-System nur `sensor.o` neu und linkt erneut. `#include` kopiert `sensor.h` aber in fast jede Übersetzungseinheit. Ändert sich der Header, hat sich der Text all dieser Einheiten geändert, und fast alle 300 Dateien werden neu kompiliert, auch wenn nur ein Kommentar betroffen ist.",
+      "erklaerung": "Make und Ninja vergleichen Zeitstempel von Dateien, nicht den Sinn einer Änderung. Deshalb lohnt es sich, Header schlank zu halten und mit Vorwärtsdeklarationen Includes zu sparen.",
+      "hinweis": "Was macht `#include` mit dem Inhalt von `sensor.h`, und in wie vielen Übersetzungseinheiten steht danach der geänderte Text?"
     }
   ],
   "praxis": "Wenn ein Build fehlschlägt, finde zuerst heraus, welche Stufe sich meldet. `fatal error: ... No such file` beim `#include` kommt vom Präprozessor (Include-Pfad prüfen). `error:` mit Datei:Zeile:Spalte kommt vom Compiler (Code prüfen). `undefined reference` und `ld returned 1 exit status` kommen vom Linker (Bibliotheken und Definitionen prüfen). So weisst du, wo du suchen musst.",

@@ -1,5 +1,5 @@
 // Lektionsansicht: Einstieg (Lernziele), Durchführung, Praxis-Karte, Labor und Ergebnis.
-import { eintrag, schrittSchluessel } from '../engine/content';
+import { eintrag, schrittSchluessel, type LektionsEintrag } from '../engine/content';
 import { naechsteLektion } from '../engine/freischaltung';
 import { terminalAnzeige } from '../exercises/bausteine';
 import { neueAbzeichen } from '../progress/abzeichen';
@@ -13,24 +13,31 @@ import { ergebnisAnsicht } from './ergebnis';
 import { icon } from './icons';
 import { inline, md } from './markdown';
 import { sitzungAnsicht } from './sitzung';
-import { theorieDialogOeffnen, theorieSeite } from './theorie';
+import { theorieDialogOeffnen, theorieInhalt, theorieSeite, vorabFrage } from './theorie';
 
-export function lektionAnsicht(id: string, ziel: HTMLElement): void {
+/** Lektion suchen und prüfen, ob sie offen ist. Zeigt sonst eine Meldung und liefert undefined. */
+function offeneLektion(id: string, ziel: HTMLElement): LektionsEintrag | undefined {
   const e = eintrag(id);
   if (!e) {
     ziel.append(h('div', { class: 'ansicht' }, h('h1', {}, 'Lektion nicht gefunden'), h('a', { class: 'knopf knopf-primaer', href: '#/' }, 'Zum Lernpfad')));
-    return;
+    return undefined;
   }
-  const status = aktuelleStatus().get(id);
-  if (status === 'gesperrt') {
+  if (aktuelleStatus().get(id) === 'gesperrt') {
     ziel.append(h('div', { class: 'ansicht' },
       h('a', { class: 'zurueck', href: '#/' }, icon('pfeilLinks'), 'Lernpfad'),
       h('section', { class: 'karte' },
         h('div', { class: 'karten-kopf' }, h('span', { class: 'karten-symbol' }, icon('schloss')), h('h1', { style: 'margin:0' }, 'Noch gesperrt')),
         h('p', {}, 'Schliesse zuerst die vorherigen Lektionen ab. Im Profil kannst du den Erkundungsmodus aktivieren, um alle Lektionen freizuschalten.'),
         h('a', { class: 'knopf knopf-primaer', href: '#/' }, 'Zum Lernpfad'))));
-    return;
+    return undefined;
   }
+  return e;
+}
+
+export function lektionAnsicht(id: string, ziel: HTMLElement): void {
+  const e = offeneLektion(id, ziel);
+  if (!e) return;
+  const status = aktuelleStatus().get(id);
   const l = e.lektion;
   const anzahlUebungen = l.schritte.filter(istInteraktiv).length;
   const stil = `--hue:${e.phase.farbe ?? 245}`;
@@ -51,55 +58,87 @@ export function lektionAnsicht(id: string, ziel: HTMLElement): void {
     h('section', { class: 'karte' },
       h('div', { class: 'karten-kopf' }, h('span', { class: 'karten-symbol' }, icon('ziel')), h('h2', {}, 'Das kannst du danach')),
       h('ul', { class: 'lernziele' }, l.lernziele.map((z) => h('li', {}, h('span', { html: inline(z) }))))),
+    l.theorie
+      ? h('p', { class: 'nur-theorie' }, h('a', { href: `#/lektion/${l.id}/theorie` }, icon('buch'), 'Nur Theorie lesen'))
+      : null,
     h('div', { class: 'start-leiste' }, start),
   ));
   start.focus();
 
-  // Erst die Theorie (falls vorhanden), danach die Sitzung.
+  // Erst die Theorie (falls vorhanden) mit Vorab-Frage, danach die Sitzung.
   function starten() {
     leeren(ziel);
     if (!l.theorie) {
-      sitzungStarten();
+      sitzungStarten(e!, ziel);
       return;
     }
     ziel.append(theorieSeite(l.theorie, l.titel, e!.phase.farbe, () => {
       leeren(ziel);
       window.scrollTo({ top: 0 });
-      sitzungStarten();
-    }));
+      sitzungStarten(e!, ziel);
+    }, vorabFrage(l)));
     window.scrollTo({ top: 0 });
   }
+}
 
-  function sitzungStarten() {
-    const theorie = l.theorie;
-    const elemente = l.schritte.map((schritt, i) => ({ schritt, schluessel: schrittSchluessel(l.id, schritt, i) }));
-    ziel.append(sitzungAnsicht({
-      titel: l.titel,
-      elemente,
-      maxWiederholungen: 1,
-      farbe: e!.phase.farbe,
-      abbrechen: () => { location.hash = '#/'; },
-      theorie: theorie ? () => theorieDialogOeffnen(theorie, l.titel, e!.phase.farbe) : undefined,
-      abschluss: (antworten, buehne) => {
-        const vorher = aktuelleAbzeichen();
-        let ergebnis!: ReturnType<typeof lektionAbschliessen>;
-        aendern((f) => { ergebnis = lektionAbschliessen(f, l.id, antworten, heute()); });
-        const neu = neueAbzeichen(vorher, aktuelleAbzeichen());
-        abschlussKarten(l, buehne, () => {
-          leeren(buehne);
-          const st = aktuelleStatus();
-          const naechste = naechsteLektion(lernpfadIds, lernpfadIds.map((x) => st.get(x)!), l.id);
-          buehne.append(ergebnisAnsicht('Lektion abgeschlossen!', ergebnis,
-            [
-              naechste ? { text: 'Nächste Lektion', href: `#/lektion/${naechste}`, primaer: true } : null,
-              { text: 'Zum Lernpfad', href: '#/', primaer: !naechste },
-            ].filter((a): a is NonNullable<typeof a> => a !== null),
-            [begriffeKarte(l), weiterlesenKarte(l)], neu));
-          (buehne.querySelector('.knopf-primaer') as HTMLElement | null)?.focus();
-        });
-      },
-    }));
+/** Theorie jederzeit lesen (#/lektion/<id>/theorie): ganze Seite, Zurück zur Lektion und „Lektion starten“. */
+export function lektionTheorieAnsicht(id: string, ziel: HTMLElement): void {
+  const e = offeneLektion(id, ziel);
+  if (!e) return;
+  const l = e.lektion;
+  const zurueck = h('a', { class: 'zurueck', href: `#/lektion/${l.id}` }, icon('pfeilLinks'), 'Zur Lektion');
+  if (!l.theorie) {
+    ziel.append(h('div', { class: 'ansicht' }, zurueck,
+      h('section', { class: 'karte' }, h('h1', {}, l.titel), h('p', {}, 'Diese Lektion hat noch keinen Theorieteil.'))));
+    return;
   }
+  const start = h('button', { type: 'button', class: 'knopf knopf-primaer knopf-gross', onClick: () => {
+    leeren(ziel);
+    window.scrollTo({ top: 0 });
+    sitzungStarten(e, ziel);
+  } }, 'Lektion starten', icon('pfeilRechts'));
+  ziel.append(h('div', { class: 'ansicht theorie-seite', style: `--hue:${e.phase.farbe ?? 245}` },
+    zurueck,
+    h('section', { class: 'karte theorie-karte' },
+      h('p', { class: 'ueberzeile' }, `Theorie · ${e.modul.id} ${e.modul.titel}`),
+      h('div', { class: 'karten-kopf' }, h('span', { class: 'karten-symbol' }, icon('buch')), h('h1', {}, l.titel)),
+      theorieInhalt(l.theorie)),
+    h('div', { class: 'start-leiste' }, start)));
+  const titel = ziel.querySelector<HTMLElement>('.theorie-karte h1');
+  titel?.setAttribute('tabindex', '-1');
+  titel?.focus({ preventScroll: true });
+}
+
+function sitzungStarten(e: LektionsEintrag, ziel: HTMLElement): void {
+  const l = e.lektion;
+  const theorie = l.theorie;
+  const elemente = l.schritte.map((schritt, i) => ({ schritt, schluessel: schrittSchluessel(l.id, schritt, i) }));
+  ziel.append(sitzungAnsicht({
+    titel: l.titel,
+    elemente,
+    maxWiederholungen: 1,
+    farbe: e.phase.farbe,
+    abbrechen: () => { location.hash = '#/'; },
+    theorie: theorie ? () => theorieDialogOeffnen(theorie, l.titel, e.phase.farbe) : undefined,
+    abschluss: (antworten, buehne) => {
+      const vorher = aktuelleAbzeichen();
+      let ergebnis!: ReturnType<typeof lektionAbschliessen>;
+      aendern((f) => { ergebnis = lektionAbschliessen(f, l.id, antworten, heute()); });
+      const neu = neueAbzeichen(vorher, aktuelleAbzeichen());
+      abschlussKarten(l, buehne, () => {
+        leeren(buehne);
+        const st = aktuelleStatus();
+        const naechste = naechsteLektion(lernpfadIds, lernpfadIds.map((x) => st.get(x)!), l.id);
+        buehne.append(ergebnisAnsicht('Lektion abgeschlossen!', ergebnis,
+          [
+            naechste ? { text: 'Nächste Lektion', href: `#/lektion/${naechste}`, primaer: true } : null,
+            { text: 'Zum Lernpfad', href: '#/', primaer: !naechste },
+          ].filter((a): a is NonNullable<typeof a> => a !== null),
+          [begriffeKarte(l), weiterlesenKarte(l)], neu));
+        (buehne.querySelector('.knopf-primaer') as HTMLElement | null)?.focus();
+      });
+    },
+  }));
 }
 
 /** Praxis-Karte und optional Labor-Karte, bevor das Ergebnis erscheint. */

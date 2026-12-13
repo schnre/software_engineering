@@ -9,19 +9,27 @@
     "Beide Werkzeuge im Team verbindlich machen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Reviews verlieren Zeit mit Diskussionen über Einrückung und Klammern, und typische Fehlermuster wie die Verwendung einer verschobenen Variable übersieht auch ein aufmerksamer Reviewer leicht.",
+    "kern": "Zwei Werkzeuge aus dem LLVM-Projekt mit klar getrennten Aufgaben:\n\n- **clang-format** ändert nur das **Aussehen**: Einrückung, Umbrüche, Leerzeichen. Die Bedeutung bleibt gleich. Der Stil steht in `.clang-format`, und die CI prüft, dass alles danach formatiert ist.\n- **clang-tidy** ist **statische Analyse** (static analysis): Es versteht den Code wie ein Compiler und sucht mit Hunderten Prüfungen (checks) nach Fehlermustern, veraltetem Stil und unnötigen Kopien. Dafür braucht es dieselben Compiler-Optionen wie der Build, aus `compile_commands.json`. Konfiguriert wird es in `.clang-tidy`.\n\nStatische Analyse kennt Fehlalarme (false positives). Man unterdrückt sie gezielt an der Stelle, mit dem Namen des Checks und einer Begründung. Wer einen echten Fund unterdrückt, versteckt einen Fehler.",
+    "merksatz": "clang-format entscheidet das Aussehen, clang-tidy sucht Fehlermuster. Ausnahmen nur gezielt und begründet.",
+    "spickzettel": [
+      "debug-werkzeuge"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Was macht `clang-format`?",
       "optionen": [
-        "Es formatiert Code einheitlich (Einrückung, Umbrüche, Leerzeichen), ohne seine Bedeutung zu ändern",
-        "Es findet Fehler wie Speicherlecks",
-        "Es übersetzt Code in einen neueren C++-Standard"
+        "Es formatiert Code einheitlich, ohne seine Bedeutung zu ändern",
+        "Es findet Fehler wie Speicherlecks, indem es den Code analysiert",
+        "Es übersetzt alten Code automatisch in einen neueren C++-Standard"
       ],
       "korrekt": 0,
       "erklaerung": "`clang-format` kümmert sich nur ums Aussehen. Fehler sucht `clang-tidy`: ein Werkzeug für statische Analyse, das den Code wie ein Compiler versteht und hunderte Prüfungen kennt. Einige davon können Code auch modernisieren.",
       "begruendungen": [
-        "Richtig.",
+        "clang-format kümmert sich nur um Einrückung, Umbrüche und Leerzeichen. Fehler sucht clang-tidy.",
         "Das ist Aufgabe von statischer Analyse oder Sanitizern.",
         "Modernisieren kann `clang-tidy` mit den `modernize-*`-Checks."
       ]
@@ -69,15 +77,15 @@
         ]
       },
       "optionen": [
-        "Die Reihenfolge tauschen (erst loggen, dann verschieben) oder `nutzer_` statt `name` loggen",
-        "Die Meldung mit `// NOLINT` abschalten",
-        "`std::move` durch `std::forward` ersetzen"
+        "Erst loggen, dann verschieben, oder `nutzer_` statt `name` loggen",
+        "Die Meldung mit `// NOLINT` abschalten, weil `name` nach `std::move` gültig bleibt",
+        "`std::move` durch `std::forward` ersetzen, dann wird `name` nicht verschoben"
       ],
       "korrekt": 0,
       "erklaerung": "Nach dem Verschieben ist `name` gültig, aber in unbestimmtem Zustand, wahrscheinlich leer. Das Log würde dann einen leeren Namen zeigen. Kein Absturz, aber ein echter Fehler. `NOLINT` gehört nur an Stellen, an denen der Fund nachweislich falsch ist, und mit Begründung.",
       "begruendungen": [
-        "Richtig.",
-        "Das versteckt einen echten Fehler.",
+        "Nach dem Verschieben ist `name` in einem gültigen, aber unbestimmten Zustand, wahrscheinlich leer. Wer vorher loggt oder `nutzer_` loggt, bekommt den richtigen Namen.",
+        "`name` bleibt gültig, aber sein Inhalt ist unbestimmt. Das Log zeigt dann einen falschen Namen, `NOLINT` versteckt diesen Fehler.",
         "`std::forward` ist für Templates gedacht und würde hier genauso verschieben."
       ]
     },
@@ -110,7 +118,8 @@
         "*",
         "readability-*"
       ],
-      "erklaerung": "`-*` schaltet zuerst alles ab, dann werden Gruppen gezielt eingeschaltet. So bleibt die Auswahl nachvollziehbar. `WarningsAsErrors` legt fest, welche Funde als Fehler zählen. `HeaderFilterRegex` sorgt dafür, dass nur eigene Header geprüft werden."
+      "erklaerung": "`-*` schaltet zuerst alles ab, dann werden Gruppen gezielt eingeschaltet. So bleibt die Auswahl nachvollziehbar. `WarningsAsErrors` legt fest, welche Funde als Fehler zählen. `HeaderFilterRegex` sorgt dafür, dass nur eigene Header geprüft werden.",
+      "hinweis": "Welche Gruppe enthält die Checks für wahrscheinliche Fehler?"
     },
     {
       "typ": "erklaerung",
@@ -121,14 +130,14 @@
       "typ": "multiple-choice",
       "frage": "Warum gehört die Formatprüfung in die CI und nicht in die Code-Reviews?",
       "optionen": [
-        "Reviews sollen sich auf Logik und Design konzentrieren. Format prüft eine Maschine schneller, vollständiger und ohne Diskussion",
-        "Weil Reviewer Formatfehler nicht erkennen können",
-        "Weil Formatierung keine Rolle spielt"
+        "Reviews sollen Logik und Design prüfen, Format prüft eine Maschine schneller und ohne Streit",
+        "Weil Reviewer Formatfehler zwischen den inhaltlichen Änderungen gar nicht erkennen können",
+        "Weil einheitliche Formatierung für die Lesbarkeit von Code keine Rolle spielt"
       ],
       "korrekt": 0,
       "erklaerung": "Kommentare zu Leerzeichen kosten Zeit und Nerven und lenken vom Wesentlichen ab. Einheitliches Format ist trotzdem wichtig: Es macht Code leichter lesbar und Diffs kleiner.",
       "begruendungen": [
-        "Richtig.",
+        "Eine Maschine prüft das Format vollständig und ohne Diskussion. Reviewer können sich auf Logik und Design konzentrieren.",
         "Können sie schon, es ist nur Verschwendung ihrer Zeit.",
         "Einheitliches Format hilft beim Lesen sehr, genau deshalb automatisiert man es."
       ]
@@ -137,17 +146,31 @@
       "typ": "multiple-choice",
       "frage": "clang-tidy meldet an einer Stelle einen Fund, der nach gründlicher Prüfung falsch ist (false positive). Wie gehst du vor?",
       "optionen": [
-        "Gezielt mit `// NOLINT(check-name)` und einem kurzen Kommentar zur Begründung unterdrücken",
-        "Den ganzen Check projektweit abschalten",
+        "Gezielt mit `// NOLINT(check-name)` und einem Kommentar zur Begründung unterdrücken",
+        "Den ganzen Check projektweit in der `.clang-tidy` abschalten, damit Ruhe herrscht",
         "Den Code so lange umschreiben, bis die Meldung verschwindet, egal wie"
       ],
       "korrekt": 0,
       "erklaerung": "Gezieltes Unterdrücken mit Namen des Checks und Begründung hält die Ausnahme sichtbar und überprüfbar. Ein ganzer Check gehört nur dann abgeschaltet, wenn er im Projekt überwiegend Fehlalarme erzeugt, und auch das sollte begründet in der `.clang-tidy` stehen.",
       "begruendungen": [
-        "Richtig.",
+        "So bleibt die Ausnahme sichtbar und überprüfbar, und der Check wirkt überall sonst weiter.",
         "Dann verliert man den Check auch dort, wo er echte Fehler findet.",
         "Lesbarkeit sollte nicht einem Werkzeug geopfert werden."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "warnungen-und-clang-tidy",
+      "frage": "Ein Kollege fragt, warum das Projekt in der CI sowohl `-Wall -Wextra -Werror` als auch clang-tidy laufen lässt. Reicht nicht eines davon? Begründe mit einem Beispiel.",
+      "kernpunkte": [
+        "Der Compiler warnt nur vor Mustern, die er selbst prüft",
+        "Eine verschobene Variable weiter zu benutzen, ist gültiges C++ ohne Compiler-Warnung",
+        "clang-tidy meldet das mit `bugprone-use-after-move`",
+        "clang-tidy ist langsamer, Warnungen kommen dagegen mit jedem Build"
+      ],
+      "musterantwort": "Beide sehen verschiedene Fehler. Der Compiler warnt nur vor Mustern, die er selbst prüft, etwa verdeckte Variablen. Eine Variable nach `std::move` weiter zu benutzen, ist dagegen gültiges C++, und der Compiler schweigt. clang-tidy meldet genau das mit `bugprone-use-after-move`. Dafür ist clang-tidy deutlich langsamer, während Warnungen mit jedem Build kostenlos mitkommen. Deshalb laufen beide.",
+      "erklaerung": "Sanitizer ergänzen beide zur Laufzeit: Sie finden Fehler, die man im Quelltext nicht sieht, aber nur in Code, den die Tests ausführen. Der Spickzettel zu den Debug-Werkzeugen ordnet alle nach Zeitpunkt und Fehlerart.",
+      "hinweis": "Denk an den Fund aus dieser Lektion: Würde der Compiler ihn auch melden?"
     }
   ],
   "praxis": "Ein typischer Senior-Beitrag in einem neuen Team: `.clang-format` und `.clang-tidy` einführen, mit einer einmaligen Formatierung aller Dateien in einem eigenen Commit (den man in `.git-blame-ignore-revs` einträgt, damit `git blame` nützlich bleibt) und einer CI-Prüfung, die neue Funde verhindert. So verbessert sich die Codebasis jeden Tag ein wenig, ohne grosse Umbaumassnahmen.",

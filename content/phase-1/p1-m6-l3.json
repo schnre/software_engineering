@@ -9,19 +9,24 @@
     "Abschätzen, wann sich Bazel lohnt"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "In grossen Projekten dauert schon die Frage „Ist etwas zu tun?“ mit Make spürbar lange, und von Hand gepflegte Abhängigkeiten stimmen selten vollständig. Ninja und Bazel lösen diese beiden Probleme auf sehr verschiedene Weise.",
+    "kern": "**Ninja** ist ein bewusst dummes Build-System: keine Bedingungen, keine Funktionen, nur Regeln und Kanten eines Graphen. Man schreibt `build.ninja` nicht von Hand, ein Generator wie CMake erzeugt sie. Weil Ninja kaum Logik hat, prüft es auch zehntausende Dateien in Sekundenbruchteilen und baut standardmässig mit allen CPU-Kernen.\n\n**Bazel** ist ein vollständiges Build-System für grosse, mehrsprachige Monorepos. Ziele stehen in `BUILD`-Dateien (Sprache Starlark) und werden mit Labels wie `//app:rechner` angesprochen. Jede Aktion läuft **hermetisch** in einer Sandbox, die nur die deklarierten Eingaben sieht. Fehlt eine Abhängigkeit in `deps`, scheitert der Build. Dafür stimmt der Graph immer, und Ergebnisse lassen sich sicher in einem gemeinsamen Remote-Cache wiederverwenden. Der Preis ist mehr Aufwand bei Einrichtung und externen Bibliotheken.",
+    "merksatz": "Ninja ist schnell, weil es nichts entscheidet; Bazel ist verlässlich, weil es nichts Undeklariertes zulässt."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Warum lässt man CMake meist Ninja-Dateien statt Makefiles erzeugen?",
       "optionen": [
-        "Ninja ist darauf ausgelegt, generiert zu werden, und startet und prüft sehr schnell, auch bei zehntausenden Dateien",
-        "Ninja kann als einziges Build-System parallel bauen",
-        "Ninja kompiliert C++ schneller als GCC"
+        "Ninja ist fürs Generieren gemacht und prüft auch riesige Graphen sehr schnell",
+        "Ninja kann als einziges Build-System mehrere Dateien parallel bauen",
+        "Ninja bringt einen eigenen, schnelleren C++-Compiler als GCC mit"
       ],
       "korrekt": 0,
       "erklaerung": "Ninja kennt fast keine Logik: keine Bedingungen, keine Funktionen, nur Regeln und Kanten. Die Intelligenz steckt im Generator (CMake, GN, Meson). Dafür ist Ninja extrem schnell beim Prüfen, ob etwas zu tun ist (*no-op build*), und baut standardmässig mit allen CPU-Kernen.",
       "begruendungen": [
-        "Richtig. Der Vorteil zeigt sich vor allem in grossen Projekten.",
+        "Ninja hat kaum eigene Logik, die Entscheidungen trifft der Generator. Dadurch startet es schnell und erkennt auch bei zehntausenden Dateien in Sekundenbruchteilen, ob etwas zu tun ist.",
         "Make kann mit `-j` ebenfalls parallel bauen. Ninja macht es nur standardmässig.",
         "Kompiliert wird weiterhin von `g++` oder `clang++`, Ninja ruft sie nur auf."
       ]
@@ -75,7 +80,7 @@
       "korrekt": 0,
       "erklaerung": "Ninja zählt die Kanten im Graphen, die gebaut werden müssen. Bei einem inkrementellen Build ist die zweite Zahl entsprechend klein. Mit `ninja -v` siehst du statt der Kurzbeschreibung den vollständigen Befehl.",
       "begruendungen": [
-        "Richtig.",
+        "Ninja zählt die Build-Schritte (Kanten im Graphen), die in diesem Lauf nötig sind. Gerade läuft der 37. von 120.",
         "Fehler zeigt Ninja mit `FAILED:` an.",
         "Die Zählung ist nach Schritten, nicht nach Zeit. Grosse Dateien dauern länger."
       ]
@@ -144,15 +149,15 @@
       "typ": "multiple-choice",
       "frage": "`app.cpp` bindet einen Header aus `//netz` ein, aber `//netz` steht nicht in `deps`. Unter Bazel schlägt der Build fehl. Warum ist das ein Vorteil?",
       "optionen": [
-        "Undeklarierte Abhängigkeiten fallen sofort auf, statt zufällig über andere Pfade zu funktionieren",
-        "Fehlgeschlagene Builds sind schneller als erfolgreiche",
-        "Es ist kein Vorteil, sondern eine bekannte Schwäche von Bazel"
+        "Fehlende Abhängigkeiten fallen sofort auf statt zufällig zu klappen",
+        "Bazel trägt `//netz` danach selbst in die `deps` der Bibliothek ein",
+        "Es ist kein Vorteil, sondern eine bekannte Schwäche der Bazel-Sandbox"
       ],
       "korrekt": 0,
       "erklaerung": "In vielen Make- und CMake-Projekten funktioniert so etwas „zufällig“, weil ein globaler Include-Pfad den Header findet. Dann ist der Abhängigkeitsgraph falsch, und inkrementelle Builds, Caches und Refactorings werden unzuverlässig. Die Sandbox macht solche Fehler sichtbar.",
       "begruendungen": [
-        "Richtig. Der Graph stimmt immer mit der Wirklichkeit überein.",
-        "Das ist nicht der Punkt.",
+        "Die Sandbox sieht nur deklarierte Eingaben. So stimmt der Abhängigkeitsgraph immer mit dem Code überein, und Caching und inkrementelle Builds bleiben zuverlässig.",
+        "Bazel ergänzt nichts selbst. Jemand muss die Abhängigkeit bewusst eintragen, und `visibility` muss sie erlauben.",
         "Es ist ein bewusstes Merkmal. Ohne korrekte Abhängigkeiten wäre Caching unsicher."
       ]
     },
@@ -160,14 +165,14 @@
       "typ": "multiple-choice",
       "frage": "Wann lohnt sich Bazel am ehesten?",
       "optionen": [
-        "Grosses Monorepo mit mehreren Sprachen, vielen Teams und Bedarf an verteiltem Caching",
-        "Eine kleine Bibliothek mit fünf Dateien",
+        "Grosses Monorepo mit vielen Sprachen, Teams und Remote-Cache",
+        "Eine kleine Bibliothek mit fünf Dateien und einem Entwickler",
         "Immer, weil Bazel in jedem Fall schneller ist als CMake"
       ],
       "korrekt": 0,
       "erklaerung": "Bazel spielt seine Stärken bei Grösse aus: Hermetik, Remote-Cache und Remote-Ausführung. Dafür sind Einrichtung und Integration externer Bibliotheken aufwendiger als bei CMake. Für die meisten C++-Projekte ist CMake mit Ninja der Industriestandard.",
       "begruendungen": [
-        "Richtig.",
+        "Hermetik, Remote-Cache und Remote-Ausführung zahlen sich erst bei vielen Teams und grossen Codebasen aus. Dort wiegen sie den Einrichtungsaufwand auf.",
         "Der Aufwand für die Einrichtung übersteigt hier den Nutzen.",
         "Bei kleinen Projekten ist Bazel oft langsamer, allein schon wegen des eigenen Server-Prozesses."
       ]
@@ -182,6 +187,20 @@
         "`ctest --test-dir build` (Tests ausführen)"
       ],
       "erklaerung": "Konfigurieren muss man nur einmal und erneut, wenn sich `CMakeLists.txt` ändert. Das erkennt CMake meist selbst. Der Bau-Schritt ist inkrementell."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "bazel-umstieg-erklaeren",
+      "frage": "Ein Team mit einem CMake-Projekt (nur C++, 40 Dateien, drei Entwickler) will auf Bazel umsteigen, „weil Google es auch nutzt“. Was rätst du, und warum?",
+      "kernpunkte": [
+        "Bazels Stärken sind Hermetik, Remote-Cache und mehrsprachige Monorepos",
+        "Diese Stärken wirken erst bei grossen Codebasen und vielen Teams",
+        "Einrichtung und externe Bibliotheken sind mit Bazel aufwendiger als mit CMake",
+        "Für 40 Dateien genügt CMake mit Ninja; umsteigen erst bei konkretem Problem"
+      ],
+      "musterantwort": "Ich rate ab. Bazel lohnt sich durch Hermetik, Remote-Cache und Remote-Ausführung, und das zahlt sich bei grossen, mehrsprachigen Monorepos mit vielen Teams aus. Ein Projekt mit 40 Dateien baut mit CMake und Ninja ohnehin in Sekunden. Dafür kostet Bazel Einrichtung, Einarbeitung und Aufwand bei jeder externen Bibliothek. Sinnvoll wäre ein Umstieg erst, wenn konkrete Probleme auftreten, etwa sehr lange Builds oder unzuverlässige Abhängigkeiten über Teams hinweg.",
+      "erklaerung": "Werkzeuge nach dem Problem wählen, nicht nach dem Ruf: Was bei Google mit Milliarden Zeilen Code nötig ist, kostet ein kleines Team vor allem Zeit.",
+      "hinweis": "Bei welcher Projektgrösse zahlen sich Hermetik und Remote-Cache aus, und was kostet Bazel ein kleines Team?"
     }
   ],
   "praxis": "Im Alltag liest du Ninja-Ausgaben, wenn ein CI-Build fehlschlägt: Hinter `FAILED:` steht der genaue Befehl, den du lokal nachstellen kannst. Bazel triffst du in grösseren Firmen und bei Open-Source-Projekten wie TensorFlow. Dort musst du `BUILD`-Dateien lesen und ergänzen können, wenn du eine Abhängigkeit hinzufügst.",

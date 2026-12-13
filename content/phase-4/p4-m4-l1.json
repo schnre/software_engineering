@@ -9,19 +9,27 @@
     "Sanitizer sinnvoll in Build und CI einbinden"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Speicherfehler wie ein Überlauf um ein Element oder ein Zugriff nach `delete` stürzen oft nicht dort ab, wo sie passieren, sondern viel später oder gar nicht. Ohne Hilfsmittel sucht man dann tagelang an der falschen Stelle.",
+    "kern": "Sanitizer sind Prüfungen, die der **Compiler** ins Programm einbaut und die zur **Laufzeit** anschlagen.\n\n**AddressSanitizer** (ASan) setzt vor jeden Lese- und Schreibzugriff eine Prüfung. Seine Laufzeitbibliothek führt einen **Schattenspeicher** (shadow memory), der für jedes Byte festhält, ob es gültig ist. Um Heap-Blöcke, lokale Arrays und globale Variablen legt sie **Schutzzonen** (redzones), freigegebener Speicher kommt in eine Quarantäne. Ein ungültiger Zugriff beendet das Programm sofort mit einem Bericht: Art des Fehlers, Ort des Zugriffs und bei Heap-Fehlern auch, wo der Speicher angelegt und freigegeben wurde.\n\n**UBSan** prüft auf undefiniertes Verhalten, etwa den Überlauf vorzeichenbehafteter Zahlen, und ist deutlich günstiger. Beide lassen sich kombinieren. Die Option muss beim Übersetzen **und** beim Linken stehen.\n\nGefunden wird nur, was beim Lauf tatsächlich passiert.",
+    "merksatz": "Sanitizer finden nur, was die Tests ausführen, dafür aber genau dort, wo es passiert.",
+    "spickzettel": [
+      "debug-werkzeuge"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Was macht `-fsanitize=address`?",
       "optionen": [
-        "Der Compiler baut vor jedem Speicherzugriff eine Prüfung ein und meldet ungültige Zugriffe zur Laufzeit",
-        "Der Compiler analysiert den Quelltext und meldet mögliche Fehler schon beim Kompilieren",
-        "Das Programm wird so gebaut, dass Speicherfehler nicht mehr abstürzen"
+        "Der Compiler baut vor jedem Speicherzugriff eine Prüfung ein, die zur Laufzeit anschlägt",
+        "Der Compiler analysiert den Quelltext und meldet mögliche Fehler schon beim Übersetzen",
+        "Das Programm wird so gebaut, dass Speicherfehler abgefangen werden und es weiterläuft"
       ],
       "korrekt": 0,
       "erklaerung": "**AddressSanitizer** (ASan) instrumentiert jeden Lese- und Schreibzugriff. Eine Laufzeitbibliothek merkt sich in einem **Schattenspeicher** (shadow memory), welche Bytes gültig sind. Ein ungültiger Zugriff beendet das Programm sofort mit einem genauen Bericht. Gefunden wird nur, was zur Laufzeit tatsächlich passiert. Deshalb braucht ASan gute Tests.",
       "begruendungen": [
-        "Richtig.",
+        "ASan instrumentiert jeden Zugriff und prüft ihn gegen den Schattenspeicher. Ein ungültiger Zugriff beendet das Programm mit einem genauen Bericht.",
         "Das wäre statische Analyse. ASan prüft zur Laufzeit.",
         "Im Gegenteil: ASan beendet das Programm beim ersten Fehler gezielt."
       ]
@@ -51,13 +59,13 @@
       },
       "optionen": [
         "`abmelden()` gibt den Nutzer frei, danach liest `nutzerId()` noch aus diesem Speicher",
-        "`anmelden()` reserviert zu wenig Speicher",
-        "In `main.cpp` Zeile 15 fehlt ein `delete`"
+        "`anmelden()` reserviert zu wenig Speicher, `nutzerId()` liest über das Ende hinaus",
+        "In `main.cpp` Zeile 15 fehlt ein `delete`, deshalb meldet ASan ein Speicherleck"
       ],
       "korrekt": 0,
       "erklaerung": "Ein ASan-Bericht hat drei Teile: **wo** der fehlerhafte Zugriff passiert (`nutzerId`, Zeile 27), **wo** der Speicher freigegeben wurde (`abmelden`, Zeile 40) und **wo** er angelegt wurde (`anmelden`, Zeile 33). Damit ist die Geschichte vollständig: Nach dem Abmelden hält jemand noch einen Zeiger auf den alten Nutzer.",
       "begruendungen": [
-        "Richtig.",
+        "Der Bericht zeigt Zugriff (`nutzerId`, Zeile 27), Freigabe (`abmelden`, Zeile 40) und Anlage (`anmelden`, Zeile 33): Gelesen wurde nach dem Freigeben.",
         "Dann hiesse der Fehler `heap-buffer-overflow`.",
         "Ein fehlendes `delete` wäre ein Leck. Hier wurde im Gegenteil zu früh freigegeben."
       ]
@@ -101,7 +109,8 @@
       "luecken": [
         {
           "loesungen": [
-            "address,undefined"
+            "address,undefined",
+            "undefined,address"
           ]
         }
       ],
@@ -110,20 +119,21 @@
         "thread",
         "memory"
       ],
-      "erklaerung": "Die Option muss auch beim **Linken** stehen, damit die Laufzeitbibliothek der Sanitizer eingebunden wird. Fehlt sie dort, kommen Linkerfehler wie `undefined reference to __asan_report_load4`. Hier sind globale Optionen ausnahmsweise passend, weil der ganze Build instrumentiert werden soll."
+      "erklaerung": "Die Option muss auch beim **Linken** stehen, damit die Laufzeitbibliothek der Sanitizer eingebunden wird. Fehlt sie dort, kommen Linkerfehler wie `undefined reference to __asan_report_load4`. Hier sind globale Optionen ausnahmsweise passend, weil der ganze Build instrumentiert werden soll.",
+      "hinweis": "Welche Sanitizer stehen in Zeile 3, und was muss beim Linken dazukommen?"
     },
     {
       "typ": "multiple-choice",
       "frage": "Warum liefert man keine ASan-Builds an Kunden aus?",
       "optionen": [
-        "Sie sind deutlich langsamer, brauchen mehr Speicher, und die Laufzeitbibliothek ist nicht für den Einsatz in sicherheitskritischen Umgebungen gehärtet",
-        "ASan-Builds funktionieren nur auf dem Rechner, auf dem sie gebaut wurden",
-        "ASan ist nur für Open-Source-Projekte lizenziert"
+        "Sie sind deutlich langsamer, brauchen mehr Speicher und sind nicht als Härtung gedacht",
+        "ASan-Builds laufen nur auf genau dem Rechner, auf dem sie gebaut und instrumentiert wurden",
+        "Die ASan-Laufzeitbibliothek darf nur in Open-Source-Projekten verwendet werden"
       ],
       "korrekt": 0,
       "erklaerung": "ASan ist ein Werkzeug für Tests und Fuzzing. In der CI sollte ein Job alle Tests mit ASan und UBSan ausführen. Für Härtung in Produktion gibt es andere Mittel, z. B. `-D_GLIBCXX_ASSERTIONS`, `-fstack-protector-strong` oder `-D_FORTIFY_SOURCE=3`.",
       "begruendungen": [
-        "Richtig.",
+        "ASan ist für Tests und Fuzzing gemacht. Seine Laufzeitbibliothek ist nicht gegen Angreifer gehärtet, für Produktion gibt es eigene Härtungsoptionen.",
         "ASan-Builds laufen überall, wo die Laufzeitbibliothek vorhanden ist.",
         "ASan ist Teil von GCC und Clang und frei nutzbar."
       ]
@@ -149,10 +159,25 @@
       "korrekt": 0,
       "erklaerung": "`werte` ist ein lokales Array, liegt also auf dem Stack. ASan legt auch um lokale Arrays Schutzzonen, deshalb fällt der Zugriff auf `werte[4]` auf. Ohne ASan würde das Programm meist einfach einen zufälligen Wert zurückgeben.",
       "begruendungen": [
-        "Richtig.",
+        "`werte` ist ein lokales Array auf dem Stack. ASan legt auch um lokale Arrays Schutzzonen, deshalb fällt `werte[4]` auf.",
         "Das Array liegt nicht auf dem Heap.",
         "ASan prüft Stack, Heap und globale Variablen."
-      ]
+      ],
+      "hinweis": "Wo liegt `werte`, und welchen Index hat das letzte gültige Element?"
+    },
+    {
+      "typ": "erklaeren",
+      "id": "asan-gruen-heisst-nicht-fehlerfrei",
+      "frage": "In der CI laufen alle Tests mit ASan grün. Ein Kollege folgert, das Programm habe keine Speicherfehler. Was stimmt daran nicht, und wie erhöhst du die Aussagekraft?",
+      "kernpunkte": [
+        "ASan prüft nur Zugriffe, die beim Testlauf tatsächlich passieren",
+        "Ungetestete Pfade wie Fehlerbehandlung bleiben ungeprüft",
+        "Mehr Tests für Randfälle und Fehlerpfade erhöhen die Abdeckung",
+        "Fuzzing mit ASan erzeugt automatisch viele ungewöhnliche Eingaben"
+      ],
+      "musterantwort": "ASan prüft Zugriffe zur Laufzeit, also nur in Code, den die Tests wirklich ausführen. Ein Überlauf in einer Fehlerbehandlung, die kein Test auslöst, bleibt unentdeckt. Grün heisst deshalb nur: In den getesteten Pfaden gab es keinen Speicherfehler. Aussagekräftiger wird es mit Tests für Randfälle und Fehlerpfade und mit Fuzzing unter ASan, das automatisch viele ungewöhnliche Eingaben erzeugt.",
+      "erklaerung": "Coverage-Berichte aus demselben Testlauf zeigen, welche Pfade ASan nie gesehen hat. Fuzzer wie libFuzzer oder AFL++ werden fast immer zusammen mit ASan betrieben.",
+      "hinweis": "Wann genau prüft ASan einen Speicherzugriff?"
     }
   ],
   "praxis": "Viele Teams entdecken beim ersten ASan-Lauf über die bestehenden Tests sofort mehrere echte Fehler, die seit Jahren unbemerkt waren. Ein ASan/UBSan-Job in der CI ist eine der wirksamsten Massnahmen für die Codequalität. Wenn du in ein Projekt kommst, das das nicht hat, ist das ein guter Vorschlag für deine ersten Wochen.",

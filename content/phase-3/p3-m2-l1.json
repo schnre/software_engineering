@@ -9,6 +9,11 @@
     "Dangling-Captures und versteckte Kopien erkennen"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Callbacks, Vergleichsfunktionen und kleine Hilfsfunktionen brauchten früher eine eigene Klasse mit `operator()` oder einen Funktionszeiger ohne Zustand. Lambdas schreiben das an Ort und Stelle. Sie verbergen aber, was sie kopieren und worauf sie nur verweisen, und daher kommen viele Abstürze in Callbacks.",
+    "kern": "Aus jedem Lambda macht der Compiler eine unbenannte Klasse (closure type) und erzeugt sofort ein Objekt davon:\n\n- Jede **Capture** wird ein Member. `[x]` kopiert `x` beim Erzeugen, `[&x]` speichert nur eine Referenz, `[y = ausdruck]` legt einen neuen Member an, etwa durch Verschieben.\n- Der Rumpf wird zum Aufrufoperator. Er ist `const`, solange das Lambda nicht `mutable` ist. Kopien lassen sich sonst nicht ändern.\n- Jedes Lambda hat einen eigenen Typ. Man hält es in `auto`, gibt es als Template-Parameter weiter oder verpackt es in `std::function`, das dafür Heap brauchen kann.\n\nEine Referenz-Capture verlängert keine Lebensdauer. Läuft das Lambda später, etwa als Timer-Callback oder in einem Thread, muss alles, worauf es verweist, dann noch leben. Das gilt auch für `[this]`: Eingefangen wird nur ein Zeiger.",
+    "merksatz": "Ein Lambda ist ein Objekt, seine Captures sind Members. Referenzen darin müssen leben, solange das Lambda aufgerufen werden kann."
+  },
   "schritte": [
     {
       "typ": "code-lesen",
@@ -22,16 +27,17 @@
       },
       "optionen": [
         "Eine unbenannte Klasse mit einem Member `grenze` und einem `operator()(int) const`",
-        "Einen Funktionszeiger auf eine globale Funktion",
-        "Ein `std::function`-Objekt mit Heap-Speicher"
+        "Eine freie Funktion, die bei jedem Aufruf direkt auf die lokale Variable `grenze` zugreift",
+        "Ein `std::function`-Objekt, das `grenze` und den Rumpf auf dem Heap ablegt"
       ],
       "korrekt": 0,
       "erklaerung": "Ein Lambda ist syntaktischer Zucker für ein **Funktionsobjekt** (*closure*). Jede Capture wird ein Member, der Rumpf wird `operator()`. Darum kann der Compiler Lambdas so gut einbetten. Jedes Lambda hat einen eigenen, unbenannten Typ, darum `auto`.",
       "begruendungen": [
-        "Richtig.",
-        "In einen Funktionszeiger umwandeln lassen sich nur Lambdas ohne Captures.",
-        "`std::function` ist ein eigener Typ, in den man ein Lambda verpacken kann, aber nicht muss."
-      ]
+        "Jede Capture wird ein Member des Closure-Objekts, und der Rumpf wird zum Aufrufoperator, der ohne `mutable` `const` ist.",
+        "Eine freie Funktion könnte die lokale Variable später nicht mehr erreichen. Deshalb kopiert das Lambda den Wert in sich hinein.",
+        "`std::function` ist ein eigener Typ, in den man ein Lambda verpacken kann. Das Lambda selbst braucht keinen Heap."
+      ],
+      "hinweis": "Wo muss der Wert von `grenze` gespeichert sein, damit das Lambda ihn bei einem späteren Aufruf noch kennt?"
     },
     {
       "typ": "zuordnen",
@@ -59,7 +65,8 @@
         ]
       },
       "fehlerZeile": 3,
-      "erklaerung": "`name` lebt nur bis zum Ende von `starteMessung`. Der Callback läuft 100 ms später und greift über eine **hängende Referenz** auf zerstörten Speicher zu. Für Callbacks, die später ausgeführt werden, immer nach Wert oder mit Verschieben einfangen: `[name = std::move(name)]`. Dasselbe gilt für `[this]`, wenn das Objekt vor dem Callback zerstört werden kann."
+      "erklaerung": "`name` lebt nur bis zum Ende von `starteMessung`. Der Callback läuft 100 ms später und greift über eine **hängende Referenz** auf zerstörten Speicher zu. Für Callbacks, die später ausgeführt werden, immer nach Wert oder mit Verschieben einfangen: `[name = std::move(name)]`. Dasselbe gilt für `[this]`, wenn das Objekt vor dem Callback zerstört werden kann.",
+      "hinweis": "Wann läuft der Callback, und lebt `name` zu diesem Zeitpunkt noch?"
     },
     {
       "typ": "code-lesen",
@@ -74,16 +81,17 @@
           "std::cout << erhoehe() << ' ' << zaehler;"
         ]
       },
-      "optionen": ["`3 0`", "`3 3`", "`1 0`", "Einen Übersetzungsfehler"],
-      "korrekt": 0,
+      "optionen": ["`1 0`", "`3 0`", "`3 3`", "Einen Übersetzungsfehler"],
+      "korrekt": 1,
       "fest": true,
       "erklaerung": "Das Lambda hat eine eigene Kopie von `zaehler`, die über die Aufrufe hinweg erhalten bleibt. Ohne `mutable` ist `operator()` `const`, und `++zaehler` übersetzt nicht. Das äussere `zaehler` bleibt unverändert.",
       "begruendungen": [
-        "Richtig.",
-        "Die Kopie im Lambda ist unabhängig vom Original.",
-        "Die Kopie lebt im Lambda-Objekt und zählt über die Aufrufe weiter.",
-        "Mit `mutable` darf die Kopie verändert werden."
-      ]
+        "Die Kopie lebt im Lambda-Objekt und zählt über die Aufrufe weiter, beim dritten Aufruf steht sie auf 3.",
+        "Das Lambda zählt dreimal seine eigene Kopie hoch, das äussere `zaehler` bleibt dabei 0.",
+        "Die Kopie im Lambda ist unabhängig vom Original, das äussere `zaehler` bleibt 0.",
+        "Mit `mutable` ist der Aufrufoperator nicht `const`, die Kopie darf verändert werden."
+      ],
+      "hinweis": "Wer wird hochgezählt: das äussere `zaehler` oder eine Kopie im Lambda-Objekt?"
     },
     {
       "typ": "erklaerung",
@@ -94,16 +102,16 @@
       "typ": "multiple-choice",
       "frage": "Ein Callback-Typ soll Lambdas mit Captures aufnehmen und auf einem Mikrocontroller ohne Heap funktionieren. Was nimmst du?",
       "optionen": [
-        "Ein Template-Parameter für den Lambda-Typ, oder ein Typ mit festem internem Speicher wie `etl::delegate` bzw. eine `inplace_function`",
-        "`std::function<void()>`",
-        "Einen Funktionszeiger `void(*)()`"
+        "Den Lambda-Typ als Template-Parameter oder einen Typ mit festem Puffer wie `inplace_function`",
+        "`std::function<void()>`, weil es jedes aufrufbare Objekt ohne Heap speichert",
+        "Einen Funktionszeiger `void(*)()`, in den sich jedes Lambda umwandeln lässt"
       ],
       "korrekt": 0,
       "erklaerung": "`std::function` kann jedes aufrufbare Objekt speichern und legt grosse Objekte auf dem Heap an. Ein Funktionszeiger nimmt keine Lambdas mit Captures auf. Als Template-Parameter bleibt alles statisch und einbettbar. Wenn der Typ gespeichert werden muss, braucht es einen Typ mit festem Puffer. C++26 bringt mit `std::function_ref` zudem einen nicht besitzenden Typ ohne Allokation.",
       "begruendungen": [
-        "Richtig.",
-        "Das kann den Heap benutzen.",
-        "Lambdas mit Captures passen nicht in einen Funktionszeiger."
+        "Als Template-Parameter bleibt alles statisch und einbettbar. Muss der Callback gespeichert werden, hält ein Typ mit festem Puffer das Lambda ohne Heap.",
+        "`std::function` darf für grössere Lambdas Heap anfordern. Ob und ab welcher Grösse, legt die Implementierung fest.",
+        "Nur Lambdas ohne Captures lassen sich in einen Funktionszeiger umwandeln."
       ]
     },
     {
@@ -112,7 +120,22 @@
       "text": "Damit ein Lambda seine Kopien verändern darf, braucht es {{?}}. Für einen Callback, der später läuft, fängt man Objekte nach {{?}} ein.",
       "luecken": [{ "loesungen": ["mutable"] }, { "loesungen": ["Wert"] }],
       "auswahl": ["mutable", "Wert", "const", "Referenz"],
-      "erklaerung": "Die Faustregel: Referenz-Captures nur, wenn das Lambda sofort und lokal verwendet wird, zum Beispiel in `std::ranges::sort`."
+      "erklaerung": "Die Faustregel: Referenz-Captures nur, wenn das Lambda sofort und lokal verwendet wird, zum Beispiel in `std::ranges::sort`.",
+      "hinweis": "Ohne welches Schlüsselwort ist der Aufrufoperator `const`? Und welche Capture überlebt sicher das Ende der Funktion?"
+    },
+    {
+      "typ": "erklaeren",
+      "id": "this-capture-timer",
+      "frage": "Eine Klasse `Regler` meldet im Konstruktor `timer.alleMs(100, [this] { regle(); });` an. In einem Test wird der Regler nach wenigen Millisekunden zerstört, danach stürzt das Programm sporadisch ab. Warum, und was hilft?",
+      "kernpunkte": [
+        "`[this]` fängt nur einen Zeiger auf den Regler ein",
+        "Der Timer ruft das Lambda auch nach der Zerstörung des Reglers auf",
+        "Der Zugriff über den hängenden Zeiger ist undefiniertes Verhalten",
+        "Abhilfe: Timer im Destruktor abmelden, bevor der Regler zerstört ist"
+      ],
+      "musterantwort": "`[this]` kopiert nicht den Regler, sondern nur einen Zeiger auf ihn. Der Timer lebt länger als der Regler und ruft das Lambda weiter auf. Dann greift `regle()` über einen hängenden Zeiger auf zerstörten Speicher zu. Das ist undefiniertes Verhalten und stürzt deshalb nur manchmal ab. Abhilfe: Der Regler meldet den Timer in seinem Destruktor ab, etwa über ein RAII-Objekt als Member.",
+      "erklaerung": "Dieselbe Falle gibt es mit `[&]` und mit Threads. Ein Lambda, das später oder anderswo läuft, darf nur auf Dinge verweisen, deren Lebensdauer mindestens so lang ist wie seine eigene. C++ Core Guidelines F.53 sagt dasselbe.",
+      "hinweis": "Was genau steckt nach `[this]` im Closure-Objekt, und wer lebt länger: Regler oder Timer?"
     }
   ],
   "praxis": "Lambdas sind in modernem C++ überall: Algorithmen, Callbacks, Initialisierung, Threads. Die häufigsten Fehler im Review sind Referenz-Captures in asynchronen Callbacks und `[this]` in Objekten, die vor dem Callback sterben können. Bei Objekten, die über `shared_ptr` verwaltet werden, hilft `[self = shared_from_this()]` oder ein `weak_ptr`, der vor der Verwendung geprüft wird.",

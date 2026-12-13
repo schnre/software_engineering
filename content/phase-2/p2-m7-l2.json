@@ -9,20 +9,25 @@
     "Mit `[[nodiscard]]` verhindern, dass Fehler ignoriert werden"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Nicht jeder Fehler ist eine Ausnahme: Eine Suche findet nichts, eine Eingabe ist ungültig. Wer solche Fälle mit magischen Rückgabewerten wie `-1` meldet, bekommt Fehler, die niemand prüft oder die mit gültigen Ergebnissen verwechselt werden.",
+    "kern": "Moderne Alternativen trennen Ergebnis und Fehler **im Typ**, sodass der Aufrufer nicht an den Wert kommt, ohne an den Fehler zu denken:\n\n- `std::optional<T>`: vielleicht ein Wert, ohne Grund. Leer ist `std::nullopt`.\n- `std::expected<T, E>` (C++23): entweder ein Wert oder ein Fehler `E` mit Grund, erzeugt mit `std::unexpected(...)`.\n- **Exceptions**: für seltene Fehler, die nur weit oben sinnvoll behandelt werden können.\n- **Fehlercodes**: an C-Schnittstellen und ohne Exceptions.\n\n`if (r)` prüft, ob ein Wert vorliegt. `*r` greift ohne Prüfung zu, `r.value()` prüft und wirft. `[[nodiscard]]` lässt den Compiler warnen, wenn ein Rückgabewert ignoriert wird.\n\nDie Wahl hängt davon ab, wie **erwartbar** der Fehler ist und **wer** ihn behandeln kann. Wichtiger als die einzelne Wahl ist eine einheitliche Linie im Projekt.",
+    "merksatz": "Erwartbare Fehler gehören in den Rückgabetyp, seltene in eine Exception; magische Werte nirgends."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "`int parseZahl(const std::string& s)` gibt bei einem Fehler `-1` zurück. Was ist das Problem?",
       "optionen": [
-        "`-1` kann auch ein gültiges Ergebnis sein, und der Aufrufer kann die Prüfung einfach vergessen",
-        "`int` kann keine negativen Zahlen darstellen",
-        "Rückgabewerte sind in C++ langsamer als Exceptions"
+        "`-1` ist auch ein gültiges Ergebnis, und Prüfen ist freiwillig",
+        "Fehlerwerte im Rückgabetyp sind in C++ nicht erlaubt, nur Exceptions",
+        "Rückgabewerte sind in C++ langsamer als Exceptions, auch ohne Fehler"
       ],
       "korrekt": 0,
       "erklaerung": "„Magische“ Fehlerwerte vermischen Ergebnis und Fehler im selben Typ. Bei `parseZahl(\"-1\")` ist nicht zu unterscheiden, ob es geklappt hat. Und nichts zwingt den Aufrufer, überhaupt nachzusehen. Moderne Alternativen trennen Wert und Fehler im Typ.",
       "begruendungen": [
-        "Richtig. Beides sind klassische Fehlerquellen.",
-        "`int` ist vorzeichenbehaftet.",
+        "Bei `parseZahl(\"-1\")` ist nicht zu unterscheiden, ob es geklappt hat. Und nichts zwingt den Aufrufer, den Rückgabewert überhaupt zu prüfen.",
+        "Fehlercodes sind erlaubt und an C-Schnittstellen üblich. Das Problem ist, dass `-1` hier auch ein gültiges Ergebnis ist.",
         "Rückgabewerte sind schnell. Das Problem ist die Bedeutung, nicht die Laufzeit."
       ]
     },
@@ -91,7 +96,8 @@
         "expected",
         "nullptr"
       ],
-      "erklaerung": "`std::optional<std::size_t>` heisst: vielleicht ein Index. `std::nullopt` ist der leere Zustand. Für „nicht gefunden“ braucht es keinen Grund, deshalb reicht `optional`. `nullptr` ist für Zeiger gedacht."
+      "erklaerung": "`std::optional<std::size_t>` heisst: vielleicht ein Index. `std::nullopt` ist der leere Zustand. Für „nicht gefunden“ braucht es keinen Grund, deshalb reicht `optional`. `nullptr` ist für Zeiger gedacht.",
+      "hinweis": "Gesucht ist ein Typ für „vielleicht ein Wert“, ohne Fehlergrund, und sein leerer Zustand. `nullptr` gehört zu Zeigern."
     },
     {
       "typ": "code-lesen",
@@ -114,18 +120,19 @@
         ]
       },
       "optionen": [
-        "`Division durch null`",
         "`0`",
+        "`Division durch null`",
         "Eine Exception beendet das Programm"
       ],
-      "korrekt": 0,
+      "korrekt": 1,
       "fest": true,
       "erklaerung": "`std::expected` enthält entweder einen Wert (`*r`, `r.value()`) oder einen Fehler (`r.error()`). `if (r)` prüft, was davon vorliegt. Mit `and_then` und `transform` lassen sich mehrere Schritte verketten, ohne nach jedem `if` zu schreiben.",
       "begruendungen": [
-        "Richtig.",
         "Es wird gar nicht dividiert.",
+        "`teile(10, 0)` gibt `std::unexpected` zurück. `if (r)` ist falsch, also läuft der `else`-Zweig und gibt mit `r.error()` den gespeicherten Text aus.",
         "`std::unexpected` ist ein Rückgabewert, keine Exception."
-      ]
+      ],
+      "hinweis": "Was enthält `r` nach `teile(10, 0)`, einen Wert oder einen Fehler, und welcher Zweig läuft deshalb?"
     },
     {
       "typ": "zuordnen",
@@ -165,23 +172,38 @@
         ]
       },
       "fehlerZeile": 4,
-      "erklaerung": "`[[nodiscard]]` sagt: Der Rückgabewert darf nicht ignoriert werden. Hier wird `false` still übergangen, und das Log behauptet trotzdem, alles sei gespeichert. Mit `-Werror` wird die Warnung zum Fehler. Auch Funktionen, die `std::optional` oder `std::expected` zurückgeben, sollte man mit `[[nodiscard]]` markieren."
+      "erklaerung": "`[[nodiscard]]` sagt: Der Rückgabewert darf nicht ignoriert werden. Hier wird `false` still übergangen, und das Log behauptet trotzdem, alles sei gespeichert. Mit `-Werror` wird die Warnung zum Fehler. Auch Funktionen, die `std::optional` oder `std::expected` zurückgeben, sollte man mit `[[nodiscard]]` markieren.",
+      "hinweis": "Was verlangt `[[nodiscard]]` vom Aufrufer, und was passiert in Zeile 4 mit dem Rückgabewert?"
     },
     {
       "typ": "multiple-choice",
       "frage": "Was passiert bei `*opt`, wenn `opt` ein leeres `std::optional<int>` ist?",
       "optionen": [
-        "Undefined Behavior. Sicher ist nur `opt.value()` (wirft eine Exception) oder vorher prüfen",
-        "Es liefert 0",
+        "Undefined Behavior, `operator*` prüft nicht",
+        "Es liefert `0`, den Standardwert eines `int`",
         "Es wirft immer `std::bad_optional_access`"
       ],
       "korrekt": 0,
       "erklaerung": "`operator*` prüft aus Leistungsgründen nicht. `value()` prüft und wirft `std::bad_optional_access`. `value_or(standard)` liefert einen Ersatzwert. In der Regel prüft man mit `if (opt)` und benutzt dann `*opt`.",
       "begruendungen": [
-        "Richtig.",
+        "`operator*` prüft aus Leistungsgründen nicht, ob ein Wert vorhanden ist. Sicher sind `value()`, das wirft, oder vorher `if (opt)`.",
         "Es gibt keinen Standardwert.",
         "Das macht nur `value()`."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "lade-bild-fehlerweg-erklaeren",
+      "frage": "Für die Bibliotheksfunktion `ladeBild(pfad)` sollst du den Fehlerweg wählen: Exception, `std::optional<Bild>` oder `std::expected<Bild, LadeFehler>`. Die Aufrufer sind meist Bildbetrachter, die bei einem Fehler eine Meldung mit Grund anzeigen und weiterarbeiten. Was wählst du, und warum?",
+      "kernpunkte": [
+        "Fehlende oder kaputte Dateien sind erwartbar und werden direkt beim Aufrufer behandelt",
+        "Deshalb ein Rückgabetyp statt einer Exception",
+        "Für die Meldung braucht der Aufrufer den Grund, also `expected` statt `optional`",
+        "`[[nodiscard]]`, damit das Ergebnis nicht ignoriert wird"
+      ],
+      "musterantwort": "Ich wähle `std::expected<Bild, LadeFehler>`. Eine fehlende oder beschädigte Datei ist bei einem Bildbetrachter ein erwartbarer Fall, und der direkte Aufrufer behandelt ihn, indem er eine Meldung zeigt und weitermacht. Dafür passt ein Rückgabetyp besser als eine Exception. `std::optional` reicht nicht, weil die Meldung den Grund nennen soll. Die Funktion bekommt `[[nodiscard]]`, damit niemand das Ergebnis ignoriert.",
+      "erklaerung": "Eine Exception wäre angebracht, wenn der Fehler selten ist und nur weit oben sinnvoll behandelt werden kann, etwa eine fehlende Konfiguration beim Start eines Dienstes.",
+      "hinweis": "Wie erwartbar ist der Fehler, wer behandelt ihn, und braucht dieser den Grund?"
     }
   ],
   "praxis": "In gewachsenen Codebasen findest du alles gemischt: `bool`-Rückgaben mit Ausgabeparametern, Fehlercodes, Exceptions, `optional`. Als Senior entscheidest du für neue Schnittstellen eine Linie und dokumentierst sie, z. B. in einem ADR „Fehlerbehandlung“. Im Review markierst du ignorierte Rückgabewerte und Fehlerwerte, die mit gültigen Ergebnissen verwechselt werden können.",

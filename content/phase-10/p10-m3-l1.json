@@ -9,19 +9,27 @@
     "Einen Ablauf durch Adapter, Kern und Ports nachvollziehen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "In vielen Systemen ist die Fachlogik mit Datenbank, Netzwerkcode und Oberfläche verwoben. Dann zieht jeder Technikwechsel Änderungen an der Logik nach sich, und testen lässt sie sich nur mit der ganzen Technik.",
+    "kern": "Die **hexagonale Architektur** (Ports & Adapters, Alistair Cockburn) stellt den fachlichen **Kern** in die Mitte. Statt oben und unten gibt es innen und aussen.\n\n- Ein **Port** ist eine Schnittstelle, die der Kern **selbst** definiert, in seiner eigenen Sprache: „Ich muss Messwerte speichern können.“\n- Ein **Adapter** setzt einen Port mit einer konkreten Technik um, etwa SQLite, CAN oder REST, im Test mit einem Fake.\n\n**Treibende** Adapter rufen den Kern auf (Netzwerk-Handler, Kommandozeile, Tests). **Getriebene** Adapter werden vom Kern über Ports aufgerufen (Datenbank, Hardware).\n\nEntscheidend ist die Richtung: Aufrufe gehen von aussen nach innen und wieder hinaus, **Abhängigkeiten zeigen immer nach innen**. Der Kern bindet keine Technik-Bibliothek ein, nur die Standardbibliothek und seine eigenen Header.",
+    "merksatz": "Der Kern definiert seine Ports, die Technik passt sich mit Adaptern an, nie umgekehrt.",
+    "spickzettel": [
+      "architekturmuster"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Wovon sollte der fachliche Kern einer Anwendung abhängen?",
       "optionen": [
-        "Von nichts Technischem. Datenbank, Netzwerk, Oberfläche und Hardware hängen vom Kern ab, nicht umgekehrt",
-        "Von der Datenbank, weil dort die Daten liegen",
-        "Von der Oberfläche, weil sie den Ablauf steuert"
+        "Von nichts Technischem, die Technik hängt vom Kern ab",
+        "Von der Datenbank, weil dort am Ende alle Daten liegen",
+        "Von der Oberfläche, weil sie den ganzen Ablauf steuert"
       ],
       "korrekt": 0,
       "erklaerung": "Die Fachlogik ist der wertvollste und langlebigste Teil eines Systems. Datenbanken, Protokolle und Oberflächen wechseln öfter. Hängt der Kern von ihnen ab, zieht jeder Technikwechsel Änderungen an der Fachlogik nach sich.",
       "begruendungen": [
-        "Richtig.",
+        "Die Fachlogik ist der langlebigste Teil. Hängen Datenbank, Netz und Oberfläche vom Kern ab und nicht umgekehrt, zieht ein Technikwechsel keine Änderung der Fachlogik nach sich.",
         "Dann ist die Fachlogik an eine Datenbank gekoppelt und ohne sie nicht testbar.",
         "Auch die Oberfläche ist austauschbar und sollte den Kern nur benutzen."
       ]
@@ -69,7 +77,7 @@
       "korrekt": 0,
       "erklaerung": "SQLite ist eine konkrete Technik und gehört in einen Adapter. Die Standardbibliothek ist dagegen Teil der Sprache und überall erlaubt. Ein Header des Kerns selbst sowieso.",
       "begruendungen": [
-        "Richtig.",
+        "SQLite ist eine konkrete Technik und gehört in einen Adapter. Der Kern beschreibt nur über einen Port, dass er speichern muss.",
         "Die Standardbibliothek darf der Kern benutzen.",
         "Das ist ein Teil des Kerns selbst."
       ]
@@ -120,17 +128,30 @@
       "typ": "multiple-choice",
       "frage": "Was ist der grösste Gewinn dieser Architektur für Tests?",
       "optionen": [
-        "Der gesamte Kern lässt sich mit einfachen Fakes für die Ports schnell und deterministisch testen. Adapter testet man separat mit wenigen Integrationstests",
-        "Man braucht keine Tests mehr, weil die Architektur Fehler verhindert",
-        "Tests können direkt gegen die Produktionsdatenbank laufen"
+        "Der Kern lässt sich mit einfachen Fakes schnell und deterministisch testen",
+        "Man braucht weniger Tests, weil die Architektur viele Fehler verhindert",
+        "Tests können ohne Aufwand direkt gegen die Produktionsdatenbank laufen"
       ],
       "korrekt": 0,
       "erklaerung": "Die Fachlogik, wo die meisten und wichtigsten Fehler entstehen, ist vollständig ohne Datenbank, Netzwerk oder Hardware testbar, in Millisekunden. Die Adapter sind dünn und brauchen nur wenige, langsamere Integrationstests. Das ist genau die Testpyramide aus Modul 4.2.",
       "begruendungen": [
-        "Richtig.",
-        "Architektur ersetzt keine Tests, sie macht sie möglich.",
-        "Genau das wird damit überflüssig."
+        "Die Fachlogik, in der die meisten Fehler entstehen, läuft ohne Datenbank, Netz oder Hardware in Millisekunden. Die dünnen Adapter brauchen nur wenige Integrationstests.",
+        "Architektur ersetzt keine Tests, sie macht sie erst einfach möglich.",
+        "Genau das wird überflüssig: Der Kern braucht keine echte Datenbank, nur einen Fake für den Port."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "mqtt-adapter-erklaeren",
+      "frage": "Euer Kern speichert Messwerte heute über einen Port in SQLite. Nun sollen die Werte zusätzlich per MQTT an eine Cloud gehen. Was ergänzt du, und was bleibt unverändert?",
+      "kernpunkte": [
+        "Ein neuer Adapter, etwa `MqttMesswertSpeicher`, setzt den bestehenden Port um",
+        "Der Kern bleibt unverändert und bindet keine MQTT-Bibliothek ein",
+        "`main` verdrahtet den neuen Adapter, etwa über einen Adapter, der an beide Ziele weitergibt"
+      ],
+      "musterantwort": "Ich schreibe einen neuen getriebenen Adapter, etwa `MqttMesswertSpeicher`, der den bestehenden Port `IMesswertSpeicher` umsetzt und die MQTT-Bibliothek benutzt. Damit beide Ziele bedient werden, verdrahtet `main` einen kleinen Adapter, der jeden Wert an SQLite und an MQTT weitergibt. Der Kern bleibt unverändert und kennt MQTT nicht, er sieht weiterhin nur seinen Port.",
+      "erklaerung": "Hier zahlt sich die Architektur aus: Neue Technik heisst neuer Adapter, nicht Umbau der Fachlogik. Passt der Port nicht mehr, etwa weil die Cloud Werte gebündelt will, ändert man ihn aus Sicht des Kerns, nicht aus Sicht von MQTT.",
+      "hinweis": "Wo im System darf ein Include der MQTT-Bibliothek stehen, und wo auf keinen Fall?"
     }
   ],
   "praxis": "Ports & Adapters lohnt sich besonders für Systeme mit langlebiger Fachlogik und wechselnder Technik: Steuerungen, Medizingeräte, Fahrzeugfunktionen, Server-Backends. Für ein kleines Werkzeug ist es oft zu viel. Im Review prüfst du die Includes im Kern: Taucht dort eine Datenbank-, Netzwerk- oder Hardware-Bibliothek auf, ist die Grenze verletzt.",

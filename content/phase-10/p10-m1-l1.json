@@ -23,11 +23,11 @@
           "Single Responsibility"
         ],
         [
-          "Ein neuer Typ heisst: neuer `case` in vielen `switch`-Anweisungen",
+          "Für ein neues Dateiformat muss man drei bestehende Funktionen anpassen",
           "Open/Closed"
         ],
         [
-          "Eine Unterklasse ändert Verhalten, auf das sich Aufrufer verlassen (z. B. `Quadrat::setzeBreite` setzt auch die Höhe)",
+          "Eine Unterklasse verlangt mehr als die Basis, etwa nur noch positive Werte, wo die Basis alle Werte annimmt",
           "Liskov Substitution"
         ],
         [
@@ -58,7 +58,7 @@
       "korrekt": 0,
       "erklaerung": "Gemeint ist keine Zählregel, sondern eine Frage der Verantwortung: Für wen oder wofür ändert sich diese Klasse? Gibt es mehrere unabhängige Antworten, z. B. „wenn sich das Datenformat ändert“ und „wenn sich die Anzeige ändert“, sollte sie aufgeteilt werden. Das ist die Kohäsion aus Modul 9.1.",
       "begruendungen": [
-        "Richtig.",
+        "Gemeint ist ein Grund zur Änderung, also eine Verantwortung: Wer oder was könnte verlangen, dass sich diese Klasse ändert?",
         "Viele Memberfunktionen sind in Ordnung, solange sie einer Aufgabe dienen.",
         "Mit Personen hat das Prinzip nichts zu tun."
       ]
@@ -117,7 +117,7 @@
       "korrekt": 0,
       "erklaerung": "Jede Erweiterung erzwingt Änderungen an bestehendem Code an vielen Stellen, und eine vergessene Stelle ist ein Fehler. Mit einer Schnittstelle `ISensor` und einer Klasse pro Typ wäre ein neuer Sensor eine neue Klasse, ohne bestehenden Code anzufassen. Ein `switch` an **einer** Stelle, etwa in einer Fabrikfunktion, ist dagegen völlig in Ordnung.",
       "begruendungen": [
-        "Richtig.",
+        "Jeder neue Sensortyp erzwingt Änderungen an sieben bestehenden Stellen. Offen für Erweiterung hiesse: neuer Typ als neue Klasse, ohne Bestehendes anzufassen.",
         "Es gibt hier keine Vererbung, die Liskov verletzen könnte.",
         "Es geht nicht um zu grosse Schnittstellen."
       ]
@@ -136,17 +136,18 @@
         ]
       },
       "optionen": [
-        "Das `assert` schlägt fehl: Die Fläche vervierfacht sich, weil auch die Höhe verdoppelt wird",
-        "Alles funktioniert, ein Quadrat ist ja ein Rechteck",
-        "Compilerfehler"
+        "Das `assert` schlägt fehl, weil sich die Fläche vervierfacht",
+        "Alles funktioniert, ein Quadrat ist ja auch ein Rechteck",
+        "Compilerfehler, weil `Quadrat` `setzeBreite` überschreibt"
       ],
       "korrekt": 0,
       "erklaerung": "Mathematisch ist ein Quadrat ein Rechteck, im Code aber nicht: Ein `Rechteck` verspricht, dass Breite und Höhe unabhängig sind. `Quadrat` bricht dieses Versprechen. Das ist eine Verletzung des **Liskov-Prinzips**: Unterklassen müssen die Zusagen der Basisklasse einhalten, nicht nur ihre Signaturen.",
       "begruendungen": [
-        "Richtig.",
+        "`setzeBreite` setzt beim Quadrat auch die Höhe. Die Fläche wächst daher um den Faktor 4 statt 2, und das Versprechen der Basisklasse ist gebrochen.",
         "„Ist ein“ im Alltag heisst nicht „verhält sich wie“ im Code.",
-        "Der Code kompiliert, das Problem zeigt sich erst zur Laufzeit."
-      ]
+        "Überschreiben ist erlaubt, der Code kompiliert. Das Problem zeigt sich erst zur Laufzeit."
+      ],
+      "hinweis": "Was passiert mit der Höhe, wenn ein Quadrat seine Breite verdoppelt?"
     },
     {
       "typ": "erklaerung",
@@ -176,20 +177,21 @@
         ]
       },
       "fehlerZeile": 12,
-      "erklaerung": "Ein Fühler kann nicht schreiben, muss es aber anbieten, also wirft er. Das verletzt Interface Segregation (die Schnittstelle ist zu breit) und Liskov (ein `IGeraet` kann man nicht überall gleich benutzen). Mit getrennten Schnittstellen `ILesbar` und `ISchreibbar` implementiert der Fühler nur, was er kann."
+      "erklaerung": "Ein Fühler kann nicht schreiben, muss es aber anbieten, also wirft er. Das verletzt Interface Segregation (die Schnittstelle ist zu breit) und Liskov (ein `IGeraet` kann man nicht überall gleich benutzen). Mit getrennten Schnittstellen `ILesbar` und `ISchreibbar` implementiert der Fühler nur, was er kann.",
+      "hinweis": "Welche Methode muss `Temperaturfuehler` anbieten, obwohl er sie gar nicht sinnvoll umsetzen kann?"
     },
     {
       "typ": "multiple-choice",
       "frage": "Wie geht man mit SOLID am besten um?",
       "optionen": [
-        "Als Denkwerkzeug: Wenn Code schwer zu ändern oder zu testen ist, helfen die Prinzipien, die Ursache zu finden",
-        "Als Pflicht: Jede Klasse bekommt von Anfang an Schnittstellen für alle denkbaren Erweiterungen",
-        "Gar nicht, die Prinzipien sind veraltet"
+        "Als Denkwerkzeug, wenn Code schwer zu ändern oder zu testen ist",
+        "Als Pflicht: jede Klasse von Anfang an mit Schnittstellen für alles",
+        "Gar nicht mehr, die Prinzipien gelten heute als veraltet"
       ],
       "korrekt": 0,
       "erklaerung": "Zu viel Abstraktion ist ebenfalls ein Problem: Schnittstellen mit nur einer Implementierung, die es nie geben wird, machen Code schwerer lesbar. Das Prinzip **YAGNI** (*you aren't gonna need it*) ist das Gegengewicht. Eine gute Faustregel: Abstraktion einführen, wenn eine zweite Variante oder ein Test sie wirklich braucht.",
       "begruendungen": [
-        "Richtig.",
+        "Die Prinzipien helfen, die Ursache von Änderungsschmerz zu benennen. Ohne diesen Schmerz führen sie leicht zu Abstraktion auf Vorrat.",
         "Das führt zu Überabstraktion und unnötiger Komplexität.",
         "Die Ideen sind zeitlos, nur nicht als starre Regeln gedacht."
       ]

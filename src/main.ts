@@ -10,7 +10,8 @@ import { beobachten, themaAnwenden, zustand } from './ui/app';
 import { h, leeren } from './ui/dom';
 import { glossarAnsicht } from './ui/glossar';
 import { icon, type IconName } from './ui/icons';
-import { lektionAnsicht } from './ui/lektion';
+import { lektionAnsicht, lektionTheorieAnsicht } from './ui/lektion';
+import { gezieltUebenAnsicht, modulCheckAnsicht } from './ui/modulcheck';
 import { pfadAnsicht } from './ui/pfad';
 import { profilAnsicht } from './ui/profil';
 import { spickzettelAnsicht, spickzettelUebersicht } from './ui/spickzettel';
@@ -90,8 +91,21 @@ function route() {
   window.scrollTo({ top: 0 });
   switch (teil) {
     case 'lektion':
-      lektionAnsicht(decodeURIComponent(param ?? ''), inhalt);
-      document.title = 'Lektion · Engineering Academy';
+      if (param2 === 'theorie') {
+        lektionTheorieAnsicht(decodeURIComponent(param ?? ''), inhalt);
+        document.title = 'Theorie · Engineering Academy';
+      } else {
+        lektionAnsicht(decodeURIComponent(param ?? ''), inhalt);
+        document.title = 'Lektion · Engineering Academy';
+      }
+      break;
+    case 'modulcheck':
+      modulCheckAnsicht(decodeURIComponent(param ?? ''), inhalt);
+      document.title = 'Modul-Check · Engineering Academy';
+      break;
+    case 'ueben':
+      gezieltUebenAnsicht(decodeURIComponent(param ?? ''), inhalt);
+      document.title = 'Gezielt üben · Engineering Academy';
       break;
     case 'wiederholen':
       wiederholenAnsicht(inhalt);
@@ -117,7 +131,8 @@ function route() {
       inhalt.append(pfadAnsicht());
       document.title = 'Engineering Academy';
   }
-  if (teil !== 'lektion' && document.activeElement && document.activeElement !== document.body) inhalt.focus({ preventScroll: true });
+  const eigenerFokus = teil === 'lektion' || teil === 'modulcheck' || teil === 'ueben';
+  if (!eigenerFokus && document.activeElement && document.activeElement !== document.body) inhalt.focus({ preventScroll: true });
 }
 
 themaAnwenden();
