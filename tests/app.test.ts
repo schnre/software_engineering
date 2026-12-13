@@ -2,7 +2,7 @@
 // End-to-End im simulierten DOM: App starten, erste Lektion vollständig durcharbeiten
 // (die erste Übung absichtlich falsch), Ergebnis und gespeicherten Fortschritt prüfen.
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { lernpfad } from '../src/engine/content';
+import { lernpfad, schrittSchluessel } from '../src/engine/content';
 import { korrekteIndizes } from '../src/exercises/auswahl';
 import { heute, plusTage } from '../src/progress/datum';
 import type { Schritt } from '../src/types';
@@ -87,6 +87,12 @@ describe('App', () => {
     await warten();
     expect($('.lektion-start h1')!.textContent).toBe(lektion.titel);
     $<HTMLButtonElement>('.lektion-start .knopf-primaer')!.click();
+    // Hat die Lektion Theorie, kommt sie vor der ersten Übung.
+    if (lektion.theorie) {
+      expect($('.theorie-seite')).not.toBeNull();
+      $<HTMLButtonElement>('.theorie-seite .knopf-primaer')!.click();
+    }
+    const schluessel = (i: number) => schrittSchluessel(lektion.id, lektion.schritte[i], i);
 
     // Schritte in Sitzungsreihenfolge: Die erste Übung wird absichtlich falsch beantwortet
     // und muss am Ende erneut erscheinen. Die zweite ist richtig, aber „eher geraten“.
@@ -129,10 +135,10 @@ describe('App', () => {
     expect(gespeichert.lektionen[lektion.id].durchgaenge).toBe(1);
     // Jede Übung ist eingeplant: falsch → Box 1 heute, geraten → Box 1 morgen, sicher → Box 2 in 3 Tagen.
     const tag = heute();
-    expect(Object.keys(gespeichert.leitner).sort()).toEqual(uebungen.map((i) => `${lektion.id}#${i}`).sort());
-    expect(gespeichert.leitner[`${lektion.id}#${ersteUebung}`]).toEqual({ box: 1, faellig: tag });
-    expect(gespeichert.leitner[`${lektion.id}#${zweiteUebung}`]).toEqual({ box: 1, faellig: plusTage(tag, 1) });
-    for (const i of uebungen.slice(2)) expect(gespeichert.leitner[`${lektion.id}#${i}`]).toEqual({ box: 2, faellig: plusTage(tag, 3) });
+    expect(Object.keys(gespeichert.leitner).sort()).toEqual(uebungen.map(schluessel).sort());
+    expect(gespeichert.leitner[schluessel(ersteUebung)]).toEqual({ box: 1, faellig: tag });
+    expect(gespeichert.leitner[schluessel(zweiteUebung)]).toEqual({ box: 1, faellig: plusTage(tag, 1) });
+    for (const i of uebungen.slice(2)) expect(gespeichert.leitner[schluessel(i)]).toEqual({ box: 2, faellig: plusTage(tag, 3) });
     expect(gespeichert.streak.aktuell).toBe(1);
   });
 
@@ -157,7 +163,7 @@ describe('App', () => {
     hauptKnopf().click();
     expect($('.ergebnis h1')!.textContent).toBe('Wiederholung abgeschlossen!');
     const gespeichert = JSON.parse(localStorage.getItem('engineering-academy:fortschritt:v1')!);
-    expect(gespeichert.leitner[`${lektion.id}#${ersteUebung}`].box).toBe(2);
+    expect(gespeichert.leitner[schrittSchluessel(lektion.id, lektion.schritte[ersteUebung], ersteUebung)].box).toBe(2);
   });
 
   it('fragt Lückentexte ab Box 3 ohne Bausteine ab', async () => {

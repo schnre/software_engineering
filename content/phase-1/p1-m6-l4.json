@@ -9,6 +9,11 @@
     "Massnahmen für reproduzierbare Builds benennen"
   ],
   "dauerMinuten": 5,
+  "theorie": {
+    "warum": "Ein Jahr nach der Auslieferung meldet ein Kunde einen Fehler. Kannst du genau das ausgelieferte Binary aus dem Quellcode nochmals bauen? Wenn nicht, weisst du nie sicher, ob Analyse und Fix den richtigen Stand treffen. In Medizintechnik oder Luftfahrt muss man das sogar belegen.",
+    "kern": "Ein Build ist **reproduzierbar** (reproducible), wenn derselbe Quellcode mit derselben Toolchain immer ein **bitidentisches** Ergebnis liefert, egal wer, wann und wo baut.\n\nAlles, was vom Zeitpunkt, vom Ort oder von der Umgebung abhängt, kann im Binary landen:\n\n- **Zeit**: `__DATE__`, `__TIME__`, Zeitstempel in Archiven\n- **Ort**: absolute Pfade über `__FILE__` (z. B. in `assert`) und in Debug-Informationen\n- **Umgebung**: andere Compiler-Version, andere Optionen\n- **Gleitende Abhängigkeiten**: Branch statt Tag, `latest` statt fester Version\n\nReproduzierbarkeit hilft auch der Geschwindigkeit: Caches wie ccache oder ein Remote-Cache treffen nur, wenn gleiche Eingaben wirklich gleich aussehen.",
+    "merksatz": "Was vom Wann, Wo oder Womit des Builds abhängt, gehört nicht ins Binary."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
@@ -26,9 +31,9 @@
       ],
       "erklaerung": "Alles, was vom Zeitpunkt, vom Ort oder von der Umgebung des Builds abhängt, landet potenziell im Binary. Die RAM-Grösse beeinflusst höchstens die Build-Dauer, nicht das Ergebnis.",
       "begruendungen": [
-        "Richtig. Zeitstempel ändern sich bei jedem Build.",
-        "Richtig. Jeder Rechner hat andere Pfade.",
-        "Richtig. Schon kleine Versionsunterschiede ändern die Code-Erzeugung.",
+        "`__DATE__` und `__TIME__` setzen beim Übersetzen das aktuelle Datum und die Uhrzeit als Text ins Binary, bei jedem Build einen anderen Wert.",
+        "Jeder Rechner hat andere Pfade, und `__FILE__` sowie Debug-Informationen schreiben den absoluten Pfad als Text ins Binary.",
+        "Schon kleine Versionsunterschiede ändern Optimierungen und Code-Erzeugung, auch bei identischem Quelltext.",
         "Der verfügbare Speicher hat keinen Einfluss auf den erzeugten Code."
       ]
     },
@@ -76,7 +81,8 @@
         ]
       },
       "fehlerZeile": 5,
-      "erklaerung": "`develop` ist ein Branch und zeigt morgen auf einen anderen Commit als heute. Derselbe Commit deines Projekts kann so mit unterschiedlichen Versionen der Bibliothek gebaut werden. Ein Tag wie `v3.11.3` ist besser. Am sichersten ist ein vollständiger Commit-Hash, weil sich Tags theoretisch verschieben lassen."
+      "erklaerung": "`develop` ist ein Branch und zeigt morgen auf einen anderen Commit als heute. Derselbe Commit deines Projekts kann so mit unterschiedlichen Versionen der Bibliothek gebaut werden. Ein Tag wie `v3.11.3` ist besser. Am sichersten ist ein vollständiger Commit-Hash, weil sich Tags theoretisch verschieben lassen.",
+      "hinweis": "Welche Angabe zeigt heute auf einen anderen Stand als in drei Monaten?"
     },
     {
       "typ": "terminal-deuten",
@@ -89,14 +95,14 @@
         ]
       },
       "optionen": [
-        "Absolute Quellpfade sind im Binary eingebettet, etwa durch `__FILE__` in `assert` oder durch Debug-Infos",
-        "Ben hat eine andere Version von `main.cpp`",
-        "`strings` liefert zufällige Ergebnisse"
+        "Absolute Quellpfade stecken im Binary, z. B. über `__FILE__`",
+        "Ben hat eine andere, neuere Version von `main.cpp` gebaut",
+        "`strings` liest bei jedem Aufruf andere Teile der Datei"
       ],
       "korrekt": 0,
       "erklaerung": "`assert` speichert `__FILE__` für die Fehlermeldung, und mit `-g` stehen die Pfade in den Debug-Infos. Mit `-ffile-prefix-map=/home/anna/projekt=.` (bzw. für Ben entsprechend) wird daraus bei beiden `./src/main.cpp`. CMake-Projekte setzen das meist zentral mit `${CMAKE_SOURCE_DIR}`.",
       "begruendungen": [
-        "Richtig.",
+        "`assert` speichert `__FILE__` für die Fehlermeldung, und mit `-g` stehen die Pfade auch in den Debug-Informationen. Bei Anna und Ben sind sie verschieden.",
         "Der Inhalt kann identisch sein. Unterschiedlich ist nur der Pfad.",
         "`strings` ist deterministisch und zeigt lesbare Zeichenketten in der Datei."
       ]
@@ -110,17 +116,31 @@
       "typ": "multiple-choice",
       "frage": "Warum fordern Branchen wie Medizintechnik, Automobil oder Luftfahrt oft reproduzierbare Builds?",
       "optionen": [
-        "Man muss belegen können, dass das ausgelieferte Binary genau aus dem geprüften und getesteten Quellcode stammt",
-        "Weil reproduzierbare Binaries schneller laufen",
+        "Man muss belegen, dass das Binary aus dem geprüften Code stammt",
+        "Weil reproduzierbare Binaries schneller und sparsamer laufen",
         "Weil Zertifizierungsstellen nur ein bestimmtes Build-System akzeptieren"
       ],
       "korrekt": 0,
       "erklaerung": "Sicherheitsnormen verlangen **Rückverfolgbarkeit**: Von der Anforderung über Code, Review und Test bis zum ausgelieferten Artefakt. Kann man das Binary nicht reproduzieren, lässt sich diese Kette am Ende nicht schliessen.",
       "begruendungen": [
-        "Richtig. Rückverfolgbarkeit ist der Kern.",
+        "Sicherheitsnormen verlangen Rückverfolgbarkeit von der Anforderung bis zum Artefakt. Nur wenn sich das Binary aus dem geprüften Code bitgenau nachbauen lässt, schliesst sich diese Kette.",
         "Die Laufzeit ist identisch. Es geht um Nachweisbarkeit.",
         "Die Normen schreiben kein Werkzeug vor, nur nachweisbare Eigenschaften."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "firmware-nachbauen-erklaeren",
+      "frage": "Ein Kunde meldet einen Fehler in Firmware 2.3.1 von vor einem Jahr. Du checkst den Tag aus und baust, aber dein Binary weicht vom ausgelieferten ab. Warum ist das ein Problem, und welche Massnahmen hätten es verhindert?",
+      "kernpunkte": [
+        "Ohne identisches Binary ist unsicher, ob Analyse und Fix den ausgelieferten Stand treffen",
+        "Toolchain fest vorgeben, z. B. in einem Docker-Image",
+        "Abhängigkeiten auf Tag oder Commit-Hash festschreiben",
+        "Zeit und Pfade neutralisieren (`SOURCE_DATE_EPOCH`, `-ffile-prefix-map`)"
+      ],
+      "musterantwort": "Weicht das Binary ab, weiss ich nicht, ob ich wirklich den ausgelieferten Stand untersuche. Der Fehler könnte im Kundenbinary anders aussehen, und ein Fix ist nicht sicher übertragbar. Verhindert hätten das: eine fest vorgegebene Toolchain, etwa in einem versionierten Docker-Image, Abhängigkeiten mit festem Tag oder Commit-Hash statt Branch, und neutralisierte Zeit- und Pfadangaben mit `SOURCE_DATE_EPOCH` und `-ffile-prefix-map`.",
+      "erklaerung": "Prüfen lässt sich Reproduzierbarkeit einfach: denselben Commit zweimal an verschiedenen Orten bauen und die Prüfsummen vergleichen. Viele Pipelines machen das automatisch.",
+      "hinweis": "Was alles ausser dem Quellcode fliesst in einen Build ein, und was davon hat sich in einem Jahr verändert?"
     }
   ],
   "praxis": "In der CI siehst du die Wirkung sofort: Mit hermetischem Build in einem festen Docker-Image und ccache oder Remote-Cache schrumpfen Build-Zeiten oft auf einen Bruchteil. Im Code-Review achtest du auf Abhängigkeiten ohne feste Version (`GIT_TAG main`, `latest`-Images) und auf `__DATE__`/`__TIME__`. Eine Versionsnummer gehört aus Git (`git describe`) ins Binary, nicht aus der Uhrzeit.",

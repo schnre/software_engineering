@@ -9,6 +9,11 @@
     "Den Unterschied zwischen `static` und `inline` bei Variablen in Headern erklären"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "In grossen Projekten verwenden viele Dateien kleine Hilfsfunktionen mit naheliegenden Namen wie `pruefe` oder `zaehler`. Ohne Kontrolle darüber, wer einen Namen sehen darf, kollidieren sie beim Linken oder teilen sich unbemerkt Zustand.",
+    "kern": "**Linkage** legt fest, ob ein Name die eigene Übersetzungseinheit verlässt.\n\n- **Externe Linkage** (external linkage): Der Name steht als globales Symbol im Object-File. Der Linker sieht ihn programmweit. Das ist der Standard für Funktionen und Variablen auf Namespace-Ebene.\n- **Interne Linkage** (internal linkage): Der Name bleibt in seiner Übersetzungseinheit. `nm` zeigt ihn mit kleinem Buchstaben (`t`, `b`, `d`) als lokales Symbol. Zwei Dateien können denselben Namen ohne Konflikt verwenden, haben dann aber **zwei verschiedene** Objekte.\n\nInterne Linkage bekommt ein Name durch `static`, einen **anonymen Namespace** oder, bei Variablen, durch `const`/`constexpr` auf Namespace-Ebene. `inline` macht etwas anderes: Der Name bleibt extern, darf aber in mehreren Übersetzungseinheiten definiert sein, und alle teilen sich **ein** Objekt.",
+    "merksatz": "`static` und anonymer Namespace heissen: eine eigene Kopie pro Datei. `inline` heisst: eine gemeinsame für alle."
+  },
   "schritte": [
     {
       "typ": "code-lesen",
@@ -33,9 +38,10 @@
       "erklaerung": "Globale Variablen und Funktionen haben standardmässig **externe Linkage**: Der Linker sieht sie programmweit. Zwei Definitionen desselben Namens verletzen die ODR.",
       "begruendungen": [
         "Das wäre so, wenn beide Variablen interne Linkage hätten, z. B. mit `static`.",
-        "Richtig. Beide Definitionen landen beim Linker im selben Namensraum.",
+        "Ohne `static` oder anonymen Namespace haben beide `zaehler` externe Linkage. Der Linker sieht zwei Definitionen desselben Namens und bricht ab.",
         "Das wäre bei `inline int zaehler = 0;` (C++17) der Fall, nicht hier."
-      ]
+      ],
+      "hinweis": "Welche Linkage haben globale Variablen ohne weiteres Schlüsselwort, und wie viele Definitionen von `zaehler` sieht der Linker dann?"
     },
     {
       "typ": "erklaerung",
@@ -80,7 +86,7 @@
       "korrekt": 0,
       "erklaerung": "Interne Linkage macht klar, dass die Funktion ein Implementierungsdetail ist. Eine andere Datei mit einer eigenen `istZiffer` kann damit nicht kollidieren. Ausserdem darf der Compiler die Funktion vollständig inlinen und den eigenständigen Code weglassen, weil sie von aussen niemand aufrufen kann.",
       "begruendungen": [
-        "Richtig. Die Funktion bleibt privat, und es gibt keine Namenskollisionen.",
+        "Interne Linkage hält das Implementierungsdetail privat: Niemand ausserhalb kann sich darauf verlassen, und eine gleichnamige Funktion in einer anderen Datei kollidiert nicht.",
         "Damit machst du ein Implementierungsdetail zur öffentlichen Schnittstelle. Andere könnten sich darauf verlassen.",
         "Das funktioniert technisch, aber jede Datei, die `parser.h` einbindet, sieht die Funktion. Das widerspricht dem Ziel."
       ]
@@ -143,10 +149,11 @@
       "fest": true,
       "erklaerung": "Wegen `static` hat `a.cpp` ein eigenes `aufrufe` und `main.cpp` ebenfalls. `zaehle()` erhöht die Kopie in `a.cpp`, ausgegeben wird die unveränderte Kopie in `main.cpp`. Mit `inline int aufrufe = 0;` wäre die Ausgabe `2`.",
       "begruendungen": [
-        "Richtig. Zwei Übersetzungseinheiten, zwei unabhängige Variablen.",
+        "Wegen `static` hat jede Übersetzungseinheit ihr eigenes `aufrufe`. `zaehle()` erhöht die Kopie in `a.cpp`, `main` gibt die unveränderte Kopie aus `main.cpp` aus.",
         "Das wäre das Ergebnis mit einer gemeinsamen Variable (`inline` oder `extern` mit einer Definition).",
         "Interne Linkage verhindert gerade den Konflikt beim Linken."
-      ]
+      ],
+      "hinweis": "`static` gibt `aufrufe` interne Linkage. Wie viele Variablen namens `aufrufe` gibt es also, und welche davon erhöht `zaehle()`?"
     },
     {
       "typ": "lueckentext",
@@ -155,12 +162,16 @@
       "luecken": [
         {
           "loesungen": [
-            "interner"
+            "interner",
+            "interne",
+            "internal"
           ]
         },
         {
           "loesungen": [
-            "externer"
+            "externer",
+            "externe",
+            "external"
           ]
         }
       ],
@@ -170,7 +181,22 @@
         "dynamischer",
         "virtueller"
       ],
-      "erklaerung": "„Dynamisch“ gehört zu Bibliotheken (dynamisches Linken), „virtuell“ zu Polymorphie. Mit Linkage haben beide nichts zu tun."
+      "erklaerung": "„Dynamisch“ gehört zu Bibliotheken (dynamisches Linken), „virtuell“ zu Polymorphie. Mit Linkage haben beide nichts zu tun.",
+      "hinweis": "Die Begriffe beschreiben, ob ein Name seine Übersetzungseinheit verlassen darf: drinnen bleiben oder nach draussen sichtbar sein."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "static-cache-erklaeren",
+      "frage": "In `cache.h` steht `static std::vector<int> cache;`. `a.cpp` füllt den Cache, `b.cpp` liest ihn und findet ihn immer leer. Es gibt weder Compiler- noch Linkerfehler. Erkläre, was passiert, und wie man es behebt.",
+      "kernpunkte": [
+        "`static` auf Namespace-Ebene gibt `cache` interne Linkage",
+        "Jede Übersetzungseinheit, die den Header einbindet, bekommt ihre eigene Kopie",
+        "`a.cpp` und `b.cpp` arbeiten mit zwei verschiedenen Vektoren",
+        "Abhilfe: `inline` (C++17) statt `static`, dann gibt es ein gemeinsames Objekt"
+      ],
+      "musterantwort": "`static` gibt `cache` interne Linkage. Weil `#include` die Zeile in jede einbindende Datei kopiert, hat jede Übersetzungseinheit ihren eigenen Vektor. `a.cpp` füllt seinen, `b.cpp` liest seinen eigenen, der leer bleibt. Der Linker sieht keine Kollision, weil die Namen lokal sind. Mit `inline std::vector<int> cache;` gibt es im ganzen Programm genau ein Objekt.",
+      "erklaerung": "Gerade weil es keinen Fehler gibt, ist dieser Fehler so tückisch. Globale, veränderliche Variablen in Headern sind im Review ein Warnsignal; oft ist ein Objekt mit klarer Zuständigkeit die bessere Lösung.",
+      "hinweis": "Was bewirkt `static` bei einer Variable auf Namespace-Ebene, und was passiert mit dieser Zeile in jeder `.cpp`-Datei, die den Header einbindet?"
     }
   ],
   "praxis": "Im Code-Review sind freie Hilfsfunktionen in `.cpp`-Dateien ohne anonymen Namespace oder `static` ein typischer Befund. Sie funktionieren, bis eine andere Datei zufällig denselben Namen verwendet. Dann kommt `multiple definition`, oder, schlimmer, bei schwachen Symbolen gewinnt still eine der beiden Definitionen. GCC und Clang warnen mit `-Wmissing-declarations` vor solchen Funktionen.",

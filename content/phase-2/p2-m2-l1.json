@@ -9,6 +9,14 @@
     "Aus einer Funktionssignatur ablesen, wem ein Objekt gehört"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Die meisten Speicherfehler in C++ sind keine Rechenfehler, sondern Lebenszeitfehler: Ein Zeiger oder eine Referenz zeigt auf ein Objekt, das schon zerstört ist. Der Compiler meldet das oft nicht, und das Programm scheint lange zu funktionieren.",
+    "kern": "Jedes Objekt hat eine **Lebenszeit** (lifetime): von der fertigen Konstruktion bis zum Beginn des Destruktors. Zeiger und Referenzen verlängern sie nicht. Lebt der Verweis länger als das Objekt, **hängt** er (dangling), und jeder Zugriff ist Undefined Behavior.\n\n- Eine **Referenz** ist ein zweiter Name für ein Objekt: muss gebunden werden, ist nie null, bleibt immer an dasselbe Objekt gebunden.\n- Ein **Zeiger** ist eine eigene Variable mit einer Adresse: darf `nullptr` sein und neu zeigen.\n- `std::string_view` und `std::span` sind Klassen, die wie Zeiger nur **verweisen**.\n\nFaustregel der C++ Core Guidelines: Rohe Zeiger, Referenzen und Views **besitzen nichts**. Besitz drückt man mit Werten, Containern oder Smart Pointern aus. Bei jedem Verweis lautet die Frage: Wer garantiert, dass das Objekt länger lebt?",
+    "merksatz": "Ein Verweis lebt nie länger als das, worauf er zeigt, sonst hängt er.",
+    "spickzettel": [
+      "ressourcen-und-besitz"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
@@ -27,7 +35,7 @@
       "begruendungen": [
         "Richtig. `int& r;` ohne Initialisierung ist ein Compilerfehler.",
         "`r = y;` weist dem gebundenen Objekt den Wert von `y` zu. Die Bindung bleibt.",
-        "Richtig.",
+        "Ein Zeiger ist eine eigene Variable mit einer Adresse. `nullptr` heisst: Er zeigt gerade auf nichts.",
         "Nur in einem Sonderfall: wenn eine `const T&` direkt an ein Temporärobjekt gebunden wird. Sonst nie."
       ]
     },
@@ -49,18 +57,19 @@
         ]
       },
       "optionen": [
-        "`1`",
-        "Undefined Behavior: `push_back` kann den Speicher neu anlegen, `erstes` zeigt dann ins Leere",
-        "`4`"
+        "`1`, denn `erstes` bleibt an `v[0]` gebunden",
+        "Undefined Behavior: `erstes` kann ins Leere zeigen",
+        "Compilerfehler, weil `v` nach Zeile 2 nicht mehr verändert werden darf"
       ],
       "korrekt": 1,
       "fest": true,
       "erklaerung": "Ist die Kapazität erschöpft, legt `push_back` einen grösseren Speicherblock an, verschiebt die Elemente und gibt den alten frei. Alle Referenzen, Zeiger und Iteratoren auf Elemente werden dadurch ungültig. Ob das passiert, hängt von der Kapazität ab, deshalb fällt der Fehler oft erst spät auf.",
       "begruendungen": [
         "Das kommt manchmal heraus, garantiert ist es nicht.",
-        "Richtig. Ein Klassiker im Code-Review.",
-        "`erstes` war an das erste Element gebunden, nicht an das letzte."
-      ]
+        "Reicht die Kapazität nicht, legt `push_back` neuen Speicher an und gibt den alten frei. `erstes` zeigt dann auf freigegebenen Speicher.",
+        "C++ prüft Referenzen auf Elemente nicht. Der Code kompiliert, die Gefahr zeigt sich erst zur Laufzeit."
+      ],
+      "hinweis": "Was macht `push_back`, wenn die Kapazität des Vektors erschöpft ist, und wohin zeigt `erstes` danach?"
     },
     {
       "typ": "fehler-finden",
@@ -75,7 +84,8 @@
         ]
       },
       "fehlerZeile": 1,
-      "erklaerung": "Der Rückgabetyp `const std::string&` verspricht eine Referenz auf ein Objekt, das den Aufruf überlebt. `n` ist aber lokal und stirbt beim Return. Richtig ist die Rückgabe als Wert: `std::string name()`. Das ist billig, weil der Compiler die Kopie meist ganz weglässt (Return Value Optimization) oder sonst verschiebt."
+      "erklaerung": "Der Rückgabetyp `const std::string&` verspricht eine Referenz auf ein Objekt, das den Aufruf überlebt. `n` ist aber lokal und stirbt beim Return. Richtig ist die Rückgabe als Wert: `std::string name()`. Das ist billig, weil der Compiler die Kopie meist ganz weglässt (Return Value Optimization) oder sonst verschiebt.",
+      "hinweis": "Wie lange lebt `n`, und wie lange muss das Objekt leben, auf das die Rückgabe verweist?"
     },
     {
       "typ": "zuordnen",
@@ -115,17 +125,18 @@
         ]
       },
       "optionen": [
-        "Undefined Behavior: Das temporäre `std::string` ist nach Zeile 1 schon zerstört",
+        "Undefined Behavior: Das temporäre `std::string` ist schon zerstört",
         "Es gibt `temporär` aus, `string_view` verlängert die Lebenszeit",
-        "Compilerfehler"
+        "Compilerfehler: `string_view` lässt sich nicht aus einem Temporärobjekt bauen"
       ],
       "korrekt": 0,
       "erklaerung": "`std::string_view` ist ein nicht besitzender Verweis auf Zeichen, intern ein Zeiger und eine Länge. Das Temporärobjekt stirbt am Ende des vollständigen Ausdrucks in Zeile 1, `sv` zeigt danach auf freigegebenen Speicher. Die Sonderregel zur Lebenszeitverlängerung gilt nur für Referenzen, nicht für Klassen wie `string_view` oder `span`.",
       "begruendungen": [
-        "Richtig.",
+        "`string_view` ist nur Zeiger plus Länge. Das temporäre `std::string` stirbt am Ende von Zeile 1, `sv` zeigt danach auf freigegebenen Speicher.",
         "Das gilt nur für `const std::string&`, nicht für `string_view`.",
         "Der Code kompiliert. Neuere Compiler warnen zum Teil (`-Wdangling`)."
-      ]
+      ],
+      "hinweis": "Wem gehören die Zeichen, auf die `sv` zeigt, und wann wird dieser Besitzer zerstört?"
     },
     {
       "typ": "lueckentext",
@@ -149,7 +160,22 @@
         "Referenz",
         "Kopie"
       ],
-      "erklaerung": "Wer einen rohen Zeiger bekommt, darf ihn nie `delete`n. Besitz wird mit `std::unique_ptr` oder `std::shared_ptr` übergeben."
+      "erklaerung": "Wer einen rohen Zeiger bekommt, darf ihn nie `delete`n. Besitz wird mit `std::unique_ptr` oder `std::shared_ptr` übergeben.",
+      "hinweis": "Besitzen heisst: verantwortlich fürs Freigeben. Trägt ein roher Zeiger diese Verantwortung?"
+    },
+    {
+      "typ": "erklaeren",
+      "id": "string-view-member-erklaeren",
+      "frage": "Die Klasse `Bericht` speichert `std::string_view titel_;` und übernimmt den Titel im Konstruktor. Ein Aufrufer schreibt `Bericht b(holeTitel());`, wobei `holeTitel()` einen `std::string` zurückgibt. Später liefert `b.titel()` Unsinn. Erkläre die Ursache und eine Abhilfe.",
+      "kernpunkte": [
+        "`holeTitel()` liefert ein temporäres `std::string`",
+        "`string_view` besitzt die Zeichen nicht, es verweist nur darauf",
+        "Das Temporärobjekt stirbt am Ende des Ausdrucks, `titel_` hängt",
+        "Abhilfe: den Titel als `std::string` speichern, also besitzen"
+      ],
+      "musterantwort": "`holeTitel()` gibt ein temporäres `std::string` zurück. Der Konstruktor speichert davon nur ein `string_view`, also Zeiger und Länge, ohne die Zeichen zu besitzen. Am Ende des Ausdrucks `Bericht b(holeTitel());` wird das Temporärobjekt zerstört, und `titel_` zeigt auf freigegebenen Speicher. Jeder spätere Zugriff ist Undefined Behavior. Abhilfe: Der Member wird ein `std::string`, dann besitzt `Bericht` seinen Titel.",
+      "erklaerung": "`string_view` und `span` eignen sich gut als Funktionsparameter, die nur während des Aufrufs lesen. Als Member sind sie gefährlich, weil das Objekt meist länger lebt als der Aufruf.",
+      "hinweis": "Wem gehören die Zeichen, auf die `titel_` zeigt, und wie lange lebt dieser Besitzer?"
     }
   ],
   "praxis": "Im Code-Review lohnt es sich, bei jeder Referenz und jedem `string_view` oder `span` als Klassen-Member zu fragen: Wer garantiert, dass das Objekt länger lebt? Besonders gefährlich: Lambdas mit `[&]`, die gespeichert oder an Threads übergeben werden, und Referenzen auf Container-Elemente, während der Container wächst.",
