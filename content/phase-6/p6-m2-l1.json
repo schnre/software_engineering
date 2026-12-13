@@ -9,6 +9,11 @@
     "Undefined Behavior bei Shifts vermeiden"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Ein Register bündelt viele Einstellungen in einem 32-Bit-Wort: ein Bit schaltet den Takt ein, vier Bits wählen einen Modus. Wer ein Bit falsch setzt oder das ganze Wort überschreibt, verstellt nebenbei andere Funktionen, ohne Fehlermeldung.",
+    "kern": "Jedes Bit hat eine Nummer *n* und den Wert 2ⁿ. `1u << n` ist eine **Maske**, die nur dieses Bit enthält. Daraus folgen die Grundoperationen:\n\n- **ODER** mit der Maske setzt das Bit, alle anderen bleiben.\n- **UND** mit der invertierten Maske (`~`) löscht es.\n- **XOR** kippt es.\n- **UND** mit der Maske prüft es.\n\nEin **Feld** aus mehreren Bits liest man, indem man es nach rechts an Position 0 schiebt und mit einer Maske der passenden Breite (*k* Bits: 2ᵏ − 1) den Rest abschneidet.\n\nZwei Regeln verhindern die meisten Fehler:\n\n- **Vorzeichenlose Typen** wie `std::uint32_t` verwenden. Dort füllt `>>` mit Nullen auf, und kein Ergebnis wird negativ.\n- Die **Schiebeweite** muss kleiner als die Breite des Typs sein, sonst ist das Verhalten undefiniert. Ein `1` ohne Suffix ist ein `int` mit meist 32 Bit.",
+    "merksatz": "Setzen mit `|=`, löschen mit `&= ~`, immer mit vorzeichenlosen Masken, deren Typ breit genug für die Schiebeweite ist."
+  },
   "schritte": [
     {
       "typ": "code-lesen",
@@ -21,16 +26,17 @@
           "reg &= ~(1u << 3);"
         ]
       },
-      "optionen": ["3", "11", "10", "2"],
-      "korrekt": 0,
+      "optionen": ["11", "10", "3", "2"],
+      "korrekt": 2,
       "fest": true,
       "erklaerung": "`0b1010 | 0b0001 = 0b1011` (11). Dann wird Bit 3 gelöscht: `0b1011 & ~0b1000 = 0b0011` (3). Diese beiden Muster, `|= (1u << n)` und `&= ~(1u << n)`, schreibst du in Embedded-Code täglich.",
       "begruendungen": [
-        "Richtig.",
         "11 ist der Wert nach Zeile 2, vor dem Löschen.",
         "10 ist der Startwert.",
+        "`0b1010 | 0b0001` ergibt `0b1011` (11). Danach löscht `&= ~(1u << 3)` Bit 3: `0b0011` = 3.",
         "Bit 1 bleibt gesetzt, Bit 0 kommt dazu."
-      ]
+      ],
+      "hinweis": "Rechne binär: Welches Bit setzt Zeile 2, welches löscht Zeile 3?"
     },
     {
       "typ": "erklaerung",
@@ -63,7 +69,8 @@
       },
       "luecken": [{ "loesungen": ["|="] }, { "loesungen": ["&="] }, { "loesungen": ["^="] }],
       "auswahl": ["|=", "&=", "^=", "="],
-      "erklaerung": "Eine kleine `constexpr`-Hilfsfunktion wie `bit(n)` macht Code lesbarer und vermeidet Tippfehler bei Klammern. Ein einfaches `=` würde alle anderen Bits des Registers löschen."
+      "erklaerung": "Eine kleine `constexpr`-Hilfsfunktion wie `bit(n)` macht Code lesbarer und vermeidet Tippfehler bei Klammern. Ein einfaches `=` würde alle anderen Bits des Registers löschen.",
+      "hinweis": "Welcher Operator verändert nur das gewünschte Bit und lässt alle anderen, wie sie sind?"
     },
     {
       "typ": "code-lesen",
@@ -75,16 +82,17 @@
           "std::uint32_t mode = (reg >> 6) & 0xF;"
         ]
       },
-      "optionen": ["9", "0xE9", "4", "10"],
-      "korrekt": 0,
+      "optionen": ["4", "9", "10", "0xE9"],
+      "korrekt": 1,
       "fest": true,
       "erklaerung": "`0x3A40` ist binär `0011 1010 0100 0000`. Um 6 Stellen nach rechts geschoben ergibt das `0xE9` (`1110 1001`). Die Maske `0xF` behält die unteren 4 Bits: `1001` = 9. Ein Feld von 4 Bit braucht die Maske `0xF`, eines von 2 Bit die Maske `0x3`.",
       "begruendungen": [
-        "Richtig.",
-        "Das ist der Wert nach dem Schieben, vor dem Maskieren.",
         "Nachrechnen: Die unteren 4 Bits von `0xE9` sind `1001`.",
-        "Das wäre `0b1010`."
-      ]
+        "`0x3A40 >> 6` ergibt `0xE9`. Die Maske `0xF` behält die unteren 4 Bits `1001`, also 9.",
+        "Das wäre `0b1010`.",
+        "Das ist der Wert nach dem Schieben, vor dem Maskieren."
+      ],
+      "hinweis": "Schreibe `0x3A40` binär auf, schiebe um 6 Stellen nach rechts und behalte die unteren 4 Bits."
     },
     {
       "typ": "fehler-finden",
@@ -100,7 +108,8 @@
         ]
       },
       "fehlerZeile": 4,
-      "erklaerung": "`1` ist ein `int` mit 32 Bit. `1 << 31` ergibt einen negativen Wert, der beim Umwandeln in `uint64_t` auf alle oberen Bits erweitert wird. `1 << 32` und mehr sind **Undefined Behavior**, weil die Schiebeweite die Breite des Typs erreicht. Richtig: `erlaubt |= (std::uint64_t{1} << kanal);`. Dass der Zieltyp 64 Bit hat, hilft nicht: Gerechnet wird im Typ der Operanden."
+      "erklaerung": "`1` ist ein `int` mit 32 Bit. `1 << 31` ergibt einen negativen Wert, der beim Umwandeln in `uint64_t` auf alle oberen Bits erweitert wird. `1 << 32` und mehr sind **Undefined Behavior**, weil die Schiebeweite die Breite des Typs erreicht. Richtig: `erlaubt |= (std::uint64_t{1} << kanal);`. Dass der Zieltyp 64 Bit hat, hilft nicht: Gerechnet wird im Typ der Operanden.",
+      "hinweis": "Welchen Typ und wie viele Bits hat die Konstante `1` in Zeile 4?"
     },
     {
       "typ": "erklaerung",
@@ -123,17 +132,29 @@
       "typ": "multiple-choice",
       "frage": "Warum nimmt man für Bitoperationen vorzeichenlose Typen wie `std::uint32_t`?",
       "optionen": [
-        "Schieben und Negieren sind dafür vollständig definiert, und `>>` füllt immer mit Nullen auf",
+        "Schieben und `~` hängen dann nicht am Vorzeichenbit",
         "Vorzeichenlose Typen sind auf Mikrocontrollern schneller",
-        "Bei vorzeichenbehafteten Typen kompilieren Bitoperatoren nicht"
+        "Mit vorzeichenbehafteten Typen kompilieren Bitoperatoren nicht"
       ],
       "korrekt": 0,
       "erklaerung": "Bei vorzeichenbehafteten Werten kann `>>` das Vorzeichenbit nachschieben, und Überläufe beim Schieben nach links waren lange Undefined Behavior. Mit `std::uint32_t` ist alles einfach und vorhersagbar, und die feste Breite passt zu 32-Bit-Registern.",
       "begruendungen": [
-        "Richtig.",
+        "Bei vorzeichenlosen Typen füllt `>>` immer mit Nullen auf, und `~` oder `<<` erzeugen nie negative Werte. Nur die Schiebeweite muss kleiner als die Breite bleiben.",
         "Die Geschwindigkeit ist gleich.",
         "Die Operatoren funktionieren, nur mit Fallstricken."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "zuweisen-statt-setzen",
+      "frage": "Ein Kollege schreibt `CR1 = (1u << 4);`, um Bit 4 eines Steuerregisters zu setzen. Danach funktionieren zwei andere Funktionen desselben Moduls nicht mehr. Warum, wie schreibst du es richtig, und bei welcher Art Register wäre ein reines `=` doch korrekt?",
+      "kernpunkte": [
+        "`=` überschreibt das ganze Register und löscht alle anderen Bits",
+        "Richtig ist `CR1 |= (1u << 4);`, das nur Bit 4 setzt",
+        "Ein `=` passt bei Set-/Reset-Registern wie `BSRR`, bei denen geschriebene Nullen nichts bewirken"
+      ],
+      "musterantwort": "`=` schreibt das ganze 32-Bit-Wort. Alle Bits ausser Bit 4 werden dabei 0, auch solche, die andere Funktionen eingeschaltet hatten. Richtig ist `CR1 |= (1u << 4);`: Das liest das Register, setzt nur Bit 4 und schreibt den Rest unverändert zurück. Ein reines `=` ist bei Registern wie `BSRR` korrekt, bei denen eine geschriebene 0 keine Wirkung hat und jede 1 genau ein Bit setzt oder löscht.",
+      "hinweis": "Welche Bits stehen nach `CR1 = (1u << 4);` im Register, und welche standen vorher darin?"
     }
   ],
   "praxis": "Bitmanipulation ist das Alphabet der Treiberentwicklung. Im Review lohnt sich ein genauer Blick auf Masken und Shifts: Stimmt die Feldbreite mit dem Referenzhandbuch überein? Ist die Konstante vorzeichenlos und breit genug? Wird beim Schreiben eines Felds der alte Inhalt gelöscht? Fehler hier zeigen sich oft erst bei bestimmten Werten.",

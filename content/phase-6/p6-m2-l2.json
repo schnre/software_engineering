@@ -9,19 +9,24 @@
     "Typsichere Registerzugriffe ohne Laufzeitkosten bauen"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Ein Register-Zugriff über eine nackte Adresse ist für den Compiler nur eine Zahl. Ein Tippfehler in der Adresse oder ein Bit aus dem falschen Register kompiliert ohne Warnung und zeigt sich erst auf dem Gerät als seltsames Verhalten.",
+    "kern": "C++ kann diese Fehler zu Compilerfehlern machen, ohne zusätzlichen Maschinencode:\n\n- **Struktur-Overlay**: Eine Struktur mit `volatile`-Membern beschreibt die Register einer Peripherie. Der Compiler legt Member in Deklarationsreihenfolge ab, ein Zeiger auf die Basisadresse macht daraus lesbaren Code. So sind die CMSIS-Header der Hersteller gebaut.\n- **Layout prüfen**: `static_assert(offsetof(...) == ...)` vergleicht beim Kompilieren die Lage jedes wichtigen Registers mit dem Datenblatt.\n- **Typisierte Felder**: Adresse, Position und Breite als Template-Parameter, erlaubte Werte als `enum class`. Ein unpassender Wert wird zum Compilerfehler, und weil alles zur Kompilierzeit feststeht, bleibt nur ein Lese- und Schreibbefehl übrig.\n\nEine Grenze: Eine Ganzzahl in einen Zeiger umzuwandeln, ist kein konstanter Ausdruck. Die Basisadresse wird deshalb über eine `inline`-Funktion oder einen Template-Parameter bereitgestellt.",
+    "merksatz": "Register als Struktur mit `volatile`-Membern, das Layout mit `static_assert` geprüft, Felder als Typen: Fehler fallen beim Kompilieren auf statt auf dem Gerät."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Viele ältere Treiber benutzen Makros wie `#define GPIOA_ODR (*(volatile uint32_t*)0x40020014)`. Was ist das Hauptproblem?",
       "optionen": [
-        "Es gibt keine Typprüfung: Jeder Wert lässt sich in jedes Register schreiben, und ein Bit eines anderen Registers fällt nicht auf",
+        "Keine Typprüfung: Jeder Wert passt in jedes Register",
         "Makros sind auf Mikrocontrollern langsamer als Funktionen",
-        "Der Code kompiliert nur mit C, nicht mit C++"
+        "Solche Makros kompilieren nur mit C, nicht mit C++"
       ],
       "korrekt": 0,
       "erklaerung": "Für den Compiler ist alles ein `uint32_t`. `GPIOA_ODR = USART_SR_TXE;` kompiliert ohne Warnung, obwohl die Konstante zu einem ganz anderen Register gehört. C++ bietet Mittel, um solche Fehler zu Compilerfehlern zu machen, ohne zusätzlichen Maschinencode.",
       "begruendungen": [
-        "Richtig.",
+        "Für den Compiler ist alles ein `uint32_t`. Eine Konstante für ein ganz anderes Register lässt sich ohne Warnung zuweisen.",
         "Der erzeugte Code ist gleich schnell.",
         "Solche Makros funktionieren auch in C++."
       ]
@@ -68,10 +73,11 @@
       "korrekt": 0,
       "erklaerung": "Ohne die Prüfung würde jeder Zugriff auf `BSRR` das Register an `0x1C` treffen, `LCKR` beim STM32. Der Fehler wäre auf dem Gerät nur sehr schwer zu finden. Ein einzeiliges `static_assert` pro Struktur macht daraus einen Compilerfehler.",
       "begruendungen": [
-        "Richtig.",
+        "Mit dem zusätzlichen Member rutscht `BSRR` um 4 Byte auf `0x1C`. Das `static_assert` schlägt fehl, und der Build bricht ab.",
         "Genau das verhindert die Prüfung.",
         "Der Compiler ordnet Member immer in Deklarationsreihenfolge an."
-      ]
+      ],
+      "hinweis": "Wo liegt `BSRR`, wenn davor ein weiteres 4-Byte-Member steht, und was prüft die Zeile?"
     },
     {
       "typ": "erklaerung",
@@ -100,7 +106,8 @@
       },
       "luecken": [{ "loesungen": ["32"] }, { "loesungen": ["maske"] }],
       "auswahl": ["32", "maske", "16", "Pos"],
-      "erklaerung": "Die erste Prüfung verhindert Felder, die über das 32-Bit-Register hinausragen. Für ein Feld mit voller Breite 32 müsste `maske` übrigens anders berechnet werden, weil `1u << 32` Undefined Behavior ist. Die Maske beim Schreiben stellt sicher, dass ein zu grosser Wert keine Nachbarbits verändert."
+      "erklaerung": "Die erste Prüfung verhindert Felder, die über das 32-Bit-Register hinausragen. Für ein Feld mit voller Breite 32 müsste `maske` übrigens anders berechnet werden, weil `1u << 32` Undefined Behavior ist. Die Maske beim Schreiben stellt sicher, dass ein zu grosser Wert keine Nachbarbits verändert.",
+      "hinweis": "Wie viele Bits hat das Register, und welcher Wert sorgt dafür, dass `wert` keine Nachbarbits verändert?"
     },
     {
       "typ": "zuordnen",
@@ -117,17 +124,29 @@
       "typ": "multiple-choice",
       "frage": "Warum steht `gpioA()` als Funktion da und nicht als `constexpr GpioRegs* gpioA = reinterpret_cast<GpioRegs*>(0x40020000);`?",
       "optionen": [
-        "`reinterpret_cast` ist in konstanten Ausdrücken nicht erlaubt, die `constexpr`-Variable würde nicht kompilieren",
-        "Funktionen sind schneller als Variablen",
+        "`reinterpret_cast` ist in konstanten Ausdrücken verboten",
+        "Ein Funktionsaufruf ist schneller als ein globaler Zeiger",
         "Damit jeder Aufruf eine neue Kopie der Register erzeugt"
       ],
       "korrekt": 0,
       "erklaerung": "Eine Ganzzahl in einen Zeiger umzuwandeln, ist kein konstanter Ausdruck. Übliche Auswege sind eine `inline`-Funktion, eine nicht-`constexpr` `inline`-Variable oder die Adresse als Template-Parameter vom Typ `std::uintptr_t`. Mit `-O1` und höher erzeugen alle drei denselben Maschinencode.",
       "begruendungen": [
-        "Richtig.",
-        "Der Compiler inlined die Funktion, es gibt keinen Unterschied.",
+        "Eine Ganzzahl in einen Zeiger umzuwandeln, ist kein konstanter Ausdruck. Die `constexpr`-Variable würde deshalb nicht kompilieren.",
+        "Der Compiler inlined die Funktion, im Maschinencode gibt es keinen Unterschied.",
         "Es wird nichts kopiert, die Funktion liefert eine Referenz auf die Hardware."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "layout-pruefen",
+      "frage": "Ein Team übernimmt seine Struktur `UartRegs` auf einen neuen Chip. Dort liegt zwischen `SR` und `DR` ein zusätzliches Register, das niemand ergänzt. Was passiert ohne `static_assert` auf die Offsets, was mit, und warum ist der Fehler ohne Prüfung so schwer zu finden?",
+      "kernpunkte": [
+        "Ohne Prüfung kompiliert alles, und Zugriffe auf `DR` treffen still ein anderes Register",
+        "Mit `static_assert(offsetof(UartRegs, DR) == …)` bricht der Build mit klarer Meldung ab",
+        "Auf dem Gerät zeigt sich der Fehler nur als seltsames Verhalten, ohne Absturz oder Meldung"
+      ],
+      "musterantwort": "Ohne Prüfung kompiliert der Code, aber `DR` liegt in der Struktur jetzt an der Adresse des neuen Registers. Gesendete Bytes landen dort, wo sie nichts oder etwas Falsches bewirken. Auf dem Gerät gibt es keinen Absturz und keine Meldung, nur eine Schnittstelle, die nicht sendet, und die Suche dauert. Mit `static_assert(offsetof(UartRegs, DR) == …)` gemäss Datenblatt bricht schon der Build ab und nennt die Stelle.",
+      "hinweis": "Was weiss der Compiler über die echten Adressen der Register auf dem neuen Chip?"
     }
   ],
   "praxis": "In Treiber-Reviews achtest du auf: Sind alle Register `volatile`? Ist das Layout abgesichert? Werden Felder mit Maske geschrieben, sodass Nachbarbits erhalten bleiben? Gibt es eine dünne Schicht über den rohen Registern, damit Fehler wie „falscher Pin“ beim Kompilieren statt auf dem Gerät auffallen? Gute Treiber machen falsche Verwendung möglichst unmöglich.",
