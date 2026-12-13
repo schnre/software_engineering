@@ -9,6 +9,14 @@
     "Undichte Wrapper erkennen"
   ],
   "dauerMinuten": 5,
+  "theorie": {
+    "warum": "Fremdbibliotheken, Hersteller-SDKs und gewachsene Teilsysteme haben selten die Schnittstelle, die der eigene Code gern hätte. Wer sie überall direkt benutzt, verteilt ihre Eigenheiten in der ganzen Codebasis.",
+    "kern": "Drei verwandte Muster verpacken fremden Code:\n\n- Ein **Adapter** macht eine vorhandene Schnittstelle passend für eine erwartete, wie ein Reisestecker. Er implementiert die eigene Schnittstelle und übersetzt intern.\n- Eine **Facade** bietet eine einfache Schnittstelle für ein komplexes Teilsystem. Sie kennt die nötigen Schritte und ihre Reihenfolge, damit die Aufrufer sie nicht kennen müssen.\n- Ein **Anti-Corruption Layer** (aus dem Domain-Driven Design) schützt das eigene Modell vor den Begriffen eines fremden Systems.\n\nAlle drei wirken nur, solange sie dicht sind: Gibt die eigene Schnittstelle Typen der Fremdbibliothek heraus, benutzen Aufrufer bald wieder die Bibliothek direkt.\n\nJeder Wrapper kostet Code. Er lohnt sich für Bibliotheken, die man austauschen oder im Test ersetzen will, nicht für die Standardbibliothek.",
+    "merksatz": "Ein Adapter übersetzt, eine Facade vereinfacht, und beide nützen nur, solange kein Typ der Fremdbibliothek durch die Schnittstelle sickert.",
+    "spickzettel": [
+      "architekturmuster"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
@@ -21,7 +29,7 @@
       "korrekt": 0,
       "erklaerung": "Ein **Adapter** übersetzt zwischen zwei Schnittstellen, wie ein Reisestecker. Er implementiert `ILogger` und ruft intern die Fremdbibliothek auf. Der restliche Code bleibt unabhängig von ihr.",
       "begruendungen": [
-        "Richtig.",
+        "Ein Adapter implementiert `ILogger` und übersetzt intern in die API der Bibliothek, wie ein Reisestecker zwischen zwei Normen.",
         "Observer regelt Benachrichtigungen.",
         "Eine Zustandsmaschine modelliert Abläufe."
       ]
@@ -95,31 +103,32 @@
         ]
       },
       "optionen": [
-        "Aufrufer müssen die fünf Schritte und ihre Reihenfolge nicht kennen. Die Regeln dafür stehen an einer Stelle",
-        "Das Update wird schneller",
-        "Die Firmware wird automatisch kleiner"
+        "Aufrufer müssen die fünf Schritte und ihre Reihenfolge nicht kennen",
+        "Die einzelnen Schritte laufen dadurch parallel und schneller ab",
+        "Der Aufrufer kann einzelne Schritte bei Bedarf gezielt überspringen"
       ],
       "korrekt": 0,
       "erklaerung": "Das ist eine **Facade**: Sie verbirgt ein komplexes, fehleranfälliges Zusammenspiel hinter einer einfachen Operation. Ohne sie würde jeder Aufrufer die Schritte selbst zusammensetzen, und irgendwer vergisst die Signaturprüfung.",
       "begruendungen": [
-        "Richtig.",
-        "Die Geschwindigkeit ändert sich nicht.",
-        "Mit der Grösse der Firmware hat das nichts zu tun."
-      ]
+        "Das ist eine Facade: Die Regeln für Reihenfolge und Prüfung stehen an einer Stelle, und niemand vergisst die Signaturprüfung.",
+        "Die Facade ändert nichts an der Ausführung, sie ruft dieselben Schritte in derselben Reihenfolge auf.",
+        "Gerade das verhindert die Facade: Niemand kann die Signaturprüfung weglassen."
+      ],
+      "hinweis": "Was müsste jeder Aufrufer selbst wissen und richtig machen, wenn es diese Klasse nicht gäbe?"
     },
     {
       "typ": "multiple-choice",
       "frage": "Warum verbirgt man eine Fremdbibliothek hinter einer eigenen Schnittstelle, statt sie überall direkt zu benutzen?",
       "optionen": [
-        "Sie wird austauschbar und testbar, und API-Änderungen der Bibliothek betreffen nur eine Stelle",
-        "Weil Fremdbibliotheken sonst nicht kompilieren",
-        "Das sollte man für alle Bibliotheken tun, auch für die Standardbibliothek"
+        "Sie wird austauschbar und testbar, Änderungen treffen nur eine Stelle",
+        "Weil Fremdbibliotheken ohne eigene Schnittstelle nicht kompilieren",
+        "Das sollte man für jede Bibliothek tun, auch für die Standardbibliothek"
       ],
       "korrekt": 0,
       "erklaerung": "Jeder Wrapper kostet Code und eine weitere Abstraktion. Er lohnt sich für Bibliotheken, die man vielleicht austauschen will oder die man im Test ersetzen muss: Logging, Netzwerk, Datenbanken, Hardware-SDKs von Herstellern. Die Standardbibliothek ist Teil der Sprache und wird nicht eingepackt.",
       "begruendungen": [
-        "Richtig.",
-        "Sie kompilieren auch direkt.",
+        "Ein Wrapper lohnt sich für Bibliotheken, die man austauschen oder im Test ersetzen will. API-Änderungen der Bibliothek betreffen dann nur den Adapter.",
+        "Sie kompilieren auch direkt. Es geht um Kopplung, nicht um den Compiler.",
         "Die Standardbibliothek zu wrappen bringt nur Aufwand."
       ]
     },
@@ -138,7 +147,22 @@
         ]
       },
       "fehlerZeile": 5,
-      "erklaerung": "Über `roh()` kann jeder Nutzer wieder direkt mit spdlog arbeiten, und nach einem Jahr tut das die halbe Codebasis. Dann ist der Wrapper wertlos, und ein Wechsel der Bibliothek ist so teuer wie ohne Wrapper. Braucht jemand eine Funktion, die fehlt, gehört sie als eigene, neutral benannte Methode in die Schnittstelle."
+      "erklaerung": "Über `roh()` kann jeder Nutzer wieder direkt mit spdlog arbeiten, und nach einem Jahr tut das die halbe Codebasis. Dann ist der Wrapper wertlos, und ein Wechsel der Bibliothek ist so teuer wie ohne Wrapper. Braucht jemand eine Funktion, die fehlt, gehört sie als eigene, neutral benannte Methode in die Schnittstelle.",
+      "hinweis": "Welche Zeile erwähnt die Fremdbibliothek selbst?"
+    },
+    {
+      "typ": "erklaeren",
+      "id": "sdk-adapter-erklaeren",
+      "frage": "Euer Team benutzt das SDK eines Funkchip-Herstellers an 40 Stellen direkt. Der Hersteller kündigt Version 3 mit geänderter API an. Was hätte ein Adapter geändert, und wie gehst du jetzt vor?",
+      "kernpunkte": [
+        "Mit Adapter wäre nur eine Stelle von der API-Änderung betroffen",
+        "Zuerst eine eigene, neutrale Schnittstelle für das definieren, was der Code braucht",
+        "Einen Adapter für die heutige Version schreiben und die 40 Stellen schrittweise umstellen",
+        "Danach einen Adapter für Version 3, die Aufrufer bleiben unverändert"
+      ],
+      "musterantwort": "Mit einem Adapter wäre nur eine Stelle von der neuen API betroffen, jetzt sind es 40. Ich definiere zuerst eine eigene, neutrale Schnittstelle für das, was unser Code vom Funkchip braucht. Dann schreibe ich einen Adapter für die heutige SDK-Version und stelle die 40 Stellen schrittweise darauf um, ohne das Verhalten zu ändern. Zum Schluss kommt ein Adapter für Version 3, und die Aufrufer bleiben unverändert.",
+      "erklaerung": "Der Umweg über einen Adapter für die alte Version wirkt umständlich, trennt aber zwei Risiken: erst umstellen ohne Verhaltensänderung, dann die neue Version einbauen. Beides auf einmal macht Fehler schwer zu finden.",
+      "hinweis": "In welcher Reihenfolge änderst du, damit das Produkt zwischendurch immer lauffähig bleibt?"
     }
   ],
   "praxis": "Adapter und Facades sind die Werkzeuge, mit denen man Fremdcode im Griff behält: Hersteller-SDKs, alte Subsysteme, externe Dienste. Im Review achtest du darauf, dass Typen der Fremdbibliothek nicht durch die eigene Schnittstelle sickern: weder als Parameter noch als Rückgabewert noch über Methoden wie `roh()` oder `native_handle()`.",

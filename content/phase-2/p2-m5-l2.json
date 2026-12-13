@@ -9,6 +9,11 @@
     "Tabellen zur Kompilierzeit erzeugen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Manche Werte stehen schon beim Übersetzen fest: Tabellen, Grössen, Umrechnungsfaktoren. Rechnet das Programm sie bei jedem Start oder Aufruf aus, kostet das Zeit und auf Mikrocontrollern RAM. Und Annahmen über Layouts sollten beim Bauen geprüft werden, nicht erst im Feld.",
+    "kern": "- `constexpr` an einer **Variable** verlangt, dass ihr Wert beim Kompilieren feststeht.\n- `constexpr` an einer **Funktion** erlaubt, sie beim Kompilieren auszuwerten. Garantiert passiert das nur, wenn das Ergebnis in einem **konstanten Kontext** gebraucht wird: für eine `constexpr`-Variable, eine Array-Grösse oder `static_assert`. Mit Laufzeit-Argumenten ist sie eine normale Funktion.\n- `consteval` (C++20) erzwingt die Auswertung beim Kompilieren.\n- `constinit` (C++20) garantiert, dass eine statische Variable ohne Laufzeit-Code initialisiert wird; danach bleibt sie veränderbar.\n\n`static_assert` prüft eine Bedingung beim Kompilieren und bricht den Build ab, wenn sie falsch ist. Bei der Auswertung zur Kompilierzeit ist Undefined Behavior verboten; der Compiler muss es melden. Was beim Kompilieren berechnet wurde, steht als fertige Konstante oder Tabelle im Binary.",
+    "merksatz": "`constexpr` heisst „darf“, ein konstanter Kontext heisst „muss“: Erst er macht das Rechnen beim Kompilieren sicher."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
@@ -24,13 +29,13 @@
       },
       "optionen": [
         "`a` garantiert beim Kompilieren, `b` zur Laufzeit",
-        "Beide beim Kompilieren",
-        "Beide zur Laufzeit"
+        "Beide beim Kompilieren, weil `quadrat` `constexpr` ist",
+        "Beide zur Laufzeit, `constexpr` ist nur ein Hinweis"
       ],
       "korrekt": 0,
       "erklaerung": "Eine `constexpr`-Funktion **kann** zur Kompilierzeit laufen, wenn die Argumente konstant sind. Garantiert ist das nur, wenn das Ergebnis in einem konstanten Kontext gebraucht wird, z. B. für eine `constexpr`-Variable, eine Array-Grösse oder ein `static_assert`. `eingabe()` kennt man erst zur Laufzeit, also wird `quadrat` dafür ganz normal aufgerufen.",
       "begruendungen": [
-        "Richtig. Dieselbe Funktion für beide Fälle.",
+        "`a` ist eine `constexpr`-Variable und verlangt einen Wert beim Kompilieren. Für `b` steht das Argument erst zur Laufzeit fest, also läuft `quadrat` dann normal.",
         "Der Wert von `eingabe()` steht beim Kompilieren nicht fest.",
         "Für `a` muss der Compiler rechnen, sonst wäre die `constexpr`-Variable ungültig."
       ]
@@ -87,10 +92,11 @@
       "fest": true,
       "erklaerung": "`fak(5)` ist 120, die Prüfung ist falsch, und der Compiler bricht ab. Damit kann man `constexpr`-Funktionen **beim Kompilieren testen**. Das ist ein Unit-Test, der bei jedem Build läuft. Anders als `assert` hängt `static_assert` nicht von `NDEBUG` ab.",
       "begruendungen": [
-        "Richtig.",
+        "`fak(5)` ergibt 120, nicht 121. `static_assert` wird beim Kompilieren ausgewertet, und eine falsche Bedingung bricht den Build ab.",
         "`static_assert` existiert zur Laufzeit gar nicht.",
         "Das gilt für `assert`, nicht für `static_assert`."
-      ]
+      ],
+      "hinweis": "Wann wird `static_assert` ausgewertet, und welchen Wert hat `fak(5)` wirklich?"
     },
     {
       "typ": "terminal-deuten",
@@ -111,7 +117,7 @@
       "korrekt": 0,
       "erklaerung": "Von der ganzen Rekursion ist nur die Konstante 24 übrig. Ohne `constexpr` an `x` hätte der Optimierer das hier wahrscheinlich auch geschafft. Mit `constexpr` ist es aber **garantiert**, unabhängig von der Optimierungsstufe.",
       "begruendungen": [
-        "Richtig: `0x18` = 24 = 4!.",
+        "`0x18` ist 24, also 4!. Im Code steht nur noch diese Konstante und kein Aufruf von `fak`: Der Compiler hat beim Übersetzen gerechnet.",
         "Im Code gibt es keinen Aufruf (`call`).",
         "Die Funktion wird nicht gebraucht, also erzeugt der Compiler sie auch nicht."
       ]
@@ -154,23 +160,38 @@
         "9",
         "6"
       ],
-      "erklaerung": "Das Lambda wird sofort aufgerufen (`}();`) und ist seit C++17 implizit `constexpr`. Mit `const` statt `constexpr` dürfte der Compiler die Tabelle auch zur Laufzeit berechnen, und das `static_assert` wäre ungültig."
+      "erklaerung": "Das Lambda wird sofort aufgerufen (`}();`) und ist seit C++17 implizit `constexpr`. Mit `const` statt `constexpr` dürfte der Compiler die Tabelle auch zur Laufzeit berechnen, und das `static_assert` wäre ungültig.",
+      "hinweis": "Welches Schlüsselwort verlangt, dass der Wert schon beim Kompilieren feststeht, statt es nur zu erlauben?"
     },
     {
       "typ": "multiple-choice",
       "frage": "Ein Bonus der Kompilierzeit-Auswertung: Was passiert, wenn eine `constexpr`-Berechnung in einem `static_assert` Undefined Behavior auslöst, z. B. einen `int`-Überlauf?",
       "optionen": [
-        "Der Compiler muss einen Fehler melden, denn UB ist in konstanten Ausdrücken verboten",
+        "Der Compiler muss einen Fehler melden, UB ist dort verboten",
         "Das Ergebnis ist zufällig, der Build läuft aber durch",
-        "Der Compiler ersetzt das Ergebnis durch 0"
+        "Der Compiler ersetzt das Ergebnis still durch 0 und warnt nur"
       ],
       "korrekt": 0,
       "erklaerung": "Bei der Auswertung zur Kompilierzeit prüft der Compiler auf UB wie Überläufe, Zugriffe ausserhalb von Arrays oder Lesen nicht initialisierter Werte. `static_assert`-Tests von `constexpr`-Funktionen finden so Fehler, die zur Laufzeit unbemerkt blieben.",
       "begruendungen": [
-        "Richtig. Eine eingebaute UB-Prüfung.",
+        "In konstanten Ausdrücken ist Undefined Behavior verboten. Ein Überlauf macht den Ausdruck ungültig, und der Compiler muss das melden.",
         "Zur Laufzeit wäre das möglich, bei der Kompilierzeit-Auswertung nicht.",
         "Der Compiler darf nichts ersetzen, er muss den Fehler melden."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "constexpr-crc-tabelle-erklaeren",
+      "frage": "Eine Firmware berechnet beim Start eine CRC-Tabelle mit 256 Einträgen in ein globales Array. Eine Kollegin schlägt vor, die Tabelle `constexpr` zu berechnen. Was ändert sich für Startzeit, RAM und Flash, und wie lässt sich die Tabelle dann prüfen?",
+      "kernpunkte": [
+        "Die Berechnung findet beim Kompilieren statt, beim Start fällt sie weg",
+        "Die Tabelle liegt als fertige Konstante in `.rodata`, also im Flash statt im RAM",
+        "`static_assert` kann Einträge bei jedem Build prüfen",
+        "Undefined Behavior in der Berechnung meldet der Compiler als Fehler"
+      ],
+      "musterantwort": "Mit `constexpr` rechnet der Compiler die Tabelle beim Übersetzen aus, beim Start ist nichts mehr zu tun. Als konstante Daten landet sie in `.rodata`, auf dem Mikrocontroller also im Flash statt im RAM. Prüfen lässt sie sich mit `static_assert`, etwa für einige bekannte Einträge, und das bei jedem Build. Ein Überlauf oder Zugriff ausserhalb des Arrays in der Berechnung wäre ausserdem ein Compilerfehler.",
+      "erklaerung": "Der Preis ist etwas längere Kompilierzeit und Code, der die Regeln für `constexpr` einhalten muss. Für feste Tabellen lohnt sich das fast immer.",
+      "hinweis": "Wann wird gerechnet, wo liegt das Ergebnis danach, und welches Werkzeug prüft Werte schon beim Bauen?"
     }
   ],
   "praxis": "`constexpr` lohnt sich besonders für Lookup-Tabellen (CRC, Sinus, Zustandsautomaten), Konfigurationswerte und Einheitenumrechnungen. In Embedded-Projekten verschiebt das Rechenzeit und RAM in den Flash. `static_assert` gehört in jede Struktur, die ein festes Layout haben muss, z. B. `static_assert(sizeof(Telegramm) == 16);`. Ändert jemand das Layout, scheitert der Build statt das Protokoll im Feld.",

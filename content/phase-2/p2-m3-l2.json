@@ -9,20 +9,28 @@
     "Wissen, was mit einem verschobenen Objekt noch erlaubt ist"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Vor C++11 wurde beim Zurückgeben, Einfügen oder Umsortieren grosser Objekte oft kopiert, obwohl das Original danach nicht mehr gebraucht wurde. Eine Million Texte zu kopieren heisst eine Million Allokationen. Verschieben übernimmt stattdessen nur die Verwaltungsdaten.",
+    "kern": "Ein Objekt, das eine Ressource besitzt, etwa einen Heap-Block, besteht oft nur aus wenigen Verwaltungsdaten: Zeiger, Grösse, Kapazität. Der **Move-Konstruktor** (Parameter `T&&`) übernimmt diese Daten und setzt sie im Quellobjekt zurück, damit dessen Destruktor nichts freigibt. Das kostet konstante Zeit.\n\n`std::move(x)` verschiebt selbst **nichts**. Es ist nur ein Cast, der `x` als rvalue kennzeichnet, damit die Überladung mit `T&&` gewählt wird. Gibt es keine, wird kopiert.\n\nDas Quellobjekt lebt danach weiter. Die Standardbibliothek garantiert nur, dass es **gültig, aber unspezifiziert** ist: zuweisen, leeren und zerstören ist erlaubt, sich auf einen Inhalt zu verlassen nicht.\n\nEin Move-Konstruktor sollte `noexcept` sein. Container wie `std::vector` verschieben ihre Elemente beim Wachsen nur dann, sonst kopieren sie, um ihre Garantien bei Exceptions zu halten.",
+    "merksatz": "`std::move` erlaubt das Verschieben, es tut es nicht; verschoben wird im Move-Konstruktor.",
+    "spickzettel": [
+      "ressourcen-und-besitz"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "`std::vector<std::string> a` enthält eine Million Texte. `a` wird danach nicht mehr gebraucht, sein Inhalt soll in `b` landen. Was ist die Idee hinter **Verschieben** statt Kopieren?",
       "optionen": [
-        "`b` übernimmt den internen Speicherblock von `a`, statt alle Texte zu duplizieren. `a` bleibt leer zurück",
-        "Die Texte werden komprimiert und dann kopiert",
-        "`b` wird zu einer Referenz auf `a`"
+        "`b` übernimmt den Speicherblock von `a`, `a` bleibt leer zurück",
+        "`b` bekommt Kopien der Texte, danach wird `a` gelöscht",
+        "`b` wird zu einem zweiten Namen (Referenz) für `a`"
       ],
       "korrekt": 0,
       "erklaerung": "Ein Vektor ist intern im Wesentlichen ein Zeiger auf einen Heap-Block plus Grösse und Kapazität. Verschieben kopiert diese drei Werte und setzt sie in `a` zurück. Das kostet konstante Zeit statt einer Million Allokationen.",
       "begruendungen": [
-        "Richtig. Ressourcen werden übernommen, nicht dupliziert.",
-        "Es wird nichts komprimiert, nur der Besitz übergeben.",
+        "Ein Vektor besteht intern aus Zeiger, Grösse und Kapazität. Verschieben kopiert nur diese drei Werte und setzt sie in `a` zurück, deshalb kostet es konstante Zeit.",
+        "Das wäre Kopieren mit anschliessendem Aufräumen, also eine Million Allokationen. Beim Verschieben wird kein einziger Text dupliziert.",
         "`b` ist ein eigenständiges Objekt. Nach dem Verschieben sind `a` und `b` unabhängig."
       ]
     },
@@ -66,15 +74,15 @@
       "typ": "multiple-choice",
       "frage": "Was macht `std::move(x)` selbst?",
       "optionen": [
-        "Nichts zur Laufzeit: Es ist nur ein Cast, der `x` als rvalue (xvalue) markiert",
-        "Es kopiert `x` an eine neue Adresse",
-        "Es ruft den Destruktor von `x` auf"
+        "Nichts zur Laufzeit, es ist nur ein Cast zu einem rvalue",
+        "Es verschiebt den Inhalt von `x` sofort in ein neues Objekt",
+        "Es beendet die Lebenszeit von `x` und ruft den Destruktor auf"
       ],
       "korrekt": 0,
       "erklaerung": "`std::move` ist ein `static_cast<T&&>`. Verschoben wird erst, wenn das Ergebnis an einen Move-Konstruktor oder Move-Zuweisungsoperator geht. Hat die Klasse keinen, wird stillschweigend kopiert. Ein besserer Name wäre `std::darf_verschoben_werden` gewesen.",
       "begruendungen": [
-        "Richtig.",
-        "Es entsteht kein neues Objekt.",
+        "`std::move` entspricht `static_cast<T&&>(x)`. Es markiert `x` als rvalue, damit die Überladung mit `T&&` gewählt werden kann; selbst erzeugt es keinen Code.",
+        "`std::move` selbst verschiebt nichts. Verschoben wird erst, wenn das Ergebnis an einen Move-Konstruktor oder eine Move-Zuweisung geht.",
         "Der Destruktor läuft erst am Ende der Lebenszeit von `x`."
       ]
     },
@@ -109,7 +117,8 @@
         "const",
         "delete"
       ],
-      "erklaerung": "`const` wäre falsch: Ein `const Puffer&&` könnte man nicht ausräumen. `delete` an dieser Stelle würde den Speicher freigeben, den gerade das neue Objekt übernommen hat."
+      "erklaerung": "`const` wäre falsch: Ein `const Puffer&&` könnte man nicht ausräumen. `delete` an dieser Stelle würde den Speicher freigeben, den gerade das neue Objekt übernommen hat.",
+      "hinweis": "Was muss `anderer.daten_` enthalten, damit sein Destruktor nichts mehr freigibt? Und was versprichst du dem Vektor über Exceptions?"
     },
     {
       "typ": "code-lesen",
@@ -122,17 +131,18 @@
         ]
       },
       "optionen": [
-        "`b` enthält den Text. `a` ist gültig, aber in einem nicht festgelegten Zustand (in der Praxis leer)",
-        "`a` und `b` enthalten beide den Text",
+        "`b` hat den Text; `a` ist gültig, ihr Inhalt aber nicht festgelegt",
+        "`a` und `b` enthalten danach beide den vollständigen Text",
         "`a` ist zerstört, jeder Zugriff auf `a` ist Undefined Behavior"
       ],
       "korrekt": 0,
       "erklaerung": "Die Standardbibliothek garantiert für verschobene Objekte nur: **gültig, aber unspezifiziert** (valid but unspecified). Erlaubt sind Operationen ohne Vorbedingung: zuweisen, `clear()`, zerstören, `size()` abfragen. Sich auf einen bestimmten Inhalt zu verlassen, ist falsch.",
       "begruendungen": [
-        "Richtig.",
+        "Für verschobene Objekte garantiert die Standardbibliothek nur „gültig, aber unspezifiziert“. In der Praxis ist `a` leer, verlassen darf man sich darauf nicht.",
         "Das wäre eine Kopie.",
         "`a` lebt weiter bis zum Ende seines Blocks. Zuweisen und Zerstören sind ausdrücklich erlaubt."
-      ]
+      ],
+      "hinweis": "Was verspricht die Standardbibliothek für ein Objekt, aus dem verschoben wurde: dass es zerstört ist, dass es leer ist, oder etwas Schwächeres?"
     },
     {
       "typ": "erklaerung",
@@ -154,7 +164,8 @@
         ]
       },
       "fehlerZeile": 5,
-      "erklaerung": "Bei `return werte;` darf der Compiler das Objekt direkt im Speicher des Aufrufers anlegen. Diese **Named Return Value Optimization** (NRVO) kopiert und verschiebt nichts. `std::move` verhindert die Optimierung, weil der Ausdruck kein einfacher Name mehr ist. Übrig bleibt ein Move. GCC warnt mit `-Wpessimizing-move`. Lokale Variablen gibt man deshalb ohne `std::move` zurück."
+      "erklaerung": "Bei `return werte;` darf der Compiler das Objekt direkt im Speicher des Aufrufers anlegen. Diese **Named Return Value Optimization** (NRVO) kopiert und verschiebt nichts. `std::move` verhindert die Optimierung, weil der Ausdruck kein einfacher Name mehr ist. Übrig bleibt ein Move. GCC warnt mit `-Wpessimizing-move`. Lokale Variablen gibt man deshalb ohne `std::move` zurück.",
+      "hinweis": "Welche Optimierung darf der Compiler bei `return` einer lokalen Variable anwenden, und unter welcher Bedingung?"
     },
     {
       "typ": "code-lesen",
@@ -177,10 +188,25 @@
       "fest": true,
       "erklaerung": "`push_back` hat keine Vorbedingung, darf also auf einem verschobenen Vektor aufgerufen werden. Für den **Move-Konstruktor** von `std::vector` garantiert der Standard sogar, dass das Quellobjekt danach leer ist. Also ist die Ausgabe `1`. Nach einer Move-*Zuweisung* gibt es diese Garantie nicht.",
       "begruendungen": [
-        "Richtig.",
+        "`push_back` hat keine Vorbedingung. Nach dem Move-Konstruktor ist ein `std::vector` garantiert leer, also enthält `a` danach genau ein Element.",
         "Die drei Elemente gehören jetzt `b`.",
         "Verschobene Objekte bleiben gültig. Operationen ohne Vorbedingung sind erlaubt."
-      ]
+      ],
+      "hinweis": "Ist `a` nach dem Verschieben noch ein gültiges Objekt, und was garantiert der Move-Konstruktor von `std::vector` über seinen Inhalt?"
+    },
+    {
+      "typ": "erklaeren",
+      "id": "noexcept-vector-wachsen-erklaeren",
+      "frage": "Ein Kollege entfernt `noexcept` vom Move-Konstruktor einer Klasse. Danach wird `std::vector<Klasse>` beim Wachsen deutlich langsamer, obwohl das Ergebnis gleich bleibt. Warum?",
+      "kernpunkte": [
+        "Beim Wachsen bringt der Vektor alle Elemente in einen neuen Speicherblock",
+        "`push_back` gibt dabei die starke Ausnahmegarantie",
+        "Ein Move, der mittendrin wirft, liesse den alten Zustand beschädigt zurück",
+        "Ohne `noexcept` kopiert der Vektor deshalb, und Kopieren ist teurer"
+      ],
+      "musterantwort": "Reicht die Kapazität nicht, legt der Vektor einen grösseren Block an und bringt alle Elemente hinüber. Dabei gibt er die starke Ausnahmegarantie: Wirft etwas, bleibt der alte Vektor unverändert. Wirft ein Move mittendrin, sind einige alte Elemente schon ausgeräumt, und es gibt keinen sicheren Weg zurück. Deshalb verschiebt `std::vector` nur mit `noexcept`-Move-Konstruktor. Sonst kopiert er, und Kopieren ist bei Klassen mit Ressourcen viel teurer.",
+      "erklaerung": "Intern geschieht das mit `std::move_if_noexcept`. Ist die Klasse gar nicht kopierbar, verschiebt der Vektor trotzdem, verliert dann aber die starke Garantie. Move-Konstruktoren, die nur Zeiger umhängen, sollten deshalb immer `noexcept` sein.",
+      "hinweis": "Was verspricht `push_back`, falls beim Umziehen der Elemente eine Exception fliegt, und kann ein werfender Move dieses Versprechen halten?"
     }
   ],
   "praxis": "Im Review siehst du typische Move-Fehler: `return std::move(lokal);` (verhindert NRVO), `std::move` auf `const`-Objekte (kopiert trotzdem), Benutzung eines Objekts nach `std::move` (clang-tidy: `bugprone-use-after-move`) und Move-Konstruktoren ohne `noexcept`. In Klassen mit Ressourcen ist ein `noexcept`-Move oft der grösste einzelne Performance-Gewinn bei Containern.",

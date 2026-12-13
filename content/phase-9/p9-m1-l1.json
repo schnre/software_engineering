@@ -9,21 +9,29 @@
     "Warnzeichen für Klassen mit zu vielen Aufgaben erkennen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Grosse Programme scheitern selten an einem einzelnen Algorithmus, sondern daran, dass jede kleine Änderung an vielen Stellen Folgen hat. Larry Constantine hat dafür in den 1970er-Jahren zwei Masse beschrieben: Kohäsion und Kopplung.",
+    "kern": "**Kohäsion** (cohesion) misst, wie eng die Teile *innerhalb* eines Moduls zusammengehören. **Kopplung** (coupling) misst, wie viel ein Modul über *andere* Module wissen muss. Gesucht ist hohe Kohäsion bei loser Kopplung.\n\nDer Mechanismus dahinter: Jede Änderung hat einen Auslöser, etwa ein neues Protokoll, ein neues Dateiformat oder eine neue Formel. Liegt alles, was ein Auslöser betrifft, an einer Stelle, bleibt die Änderung lokal. Kennen andere Module Interna statt einer kleinen Schnittstelle, wandert die Änderung weiter.\n\n**Separation of Concerns** (Trennung der Belange) ist die praktische Folge: Hardware-Zugriff, Fachlogik, Speicherung und Darstellung bekommen je ein eigenes Modul. Die Fachlogik rechnet nur und hat keine versteckten Seiteneffekte, Ein- und Ausgabe liegen am Rand. So lässt sie sich ohne Hardware testen.",
+    "merksatz": "Frag bei jeder Klasse: Wer könnte eine Änderung verlangen? Gibt es mehrere unabhängige Antworten, gehört sie aufgeteilt.",
+    "spickzettel": [
+      "prinzipien"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Eine Klasse `SensorManager` liest CAN-Nachrichten, rechnet Rohwerte in °C um, speichert sie in einer Datenbank, zeichnet ein Diagramm in der Oberfläche und verschickt Warn-E-Mails. Was ist das Hauptproblem?",
       "optionen": [
-        "Sie hat viele unabhängige Gründe, sich zu ändern, und vermischt Hardware, Fachlogik, Speicherung und Darstellung",
-        "Sie hat zu wenige Memberfunktionen",
-        "Der Name ist zu lang"
+        "Sie vermischt Hardware, Fachlogik, Speicherung und Darstellung",
+        "Sie ist zu lang: Klassen sollten eine feste Zeilengrenze einhalten",
+        "Der Name ist zu allgemein, ein Umbenennen würde genügen"
       ],
       "korrekt": 0,
       "erklaerung": "Ändert sich das CAN-Protokoll, die Umrechnungsformel, die Datenbank, das Diagramm oder der Mail-Server, muss immer dieselbe Klasse angefasst werden. Jede Änderung riskiert, etwas anderes kaputt zu machen, und keiner der Teile lässt sich allein testen.",
       "begruendungen": [
-        "Richtig. Man spricht von geringer Kohäsion.",
-        "Die Anzahl der Funktionen ist nicht das Problem, sondern ihre Unterschiedlichkeit.",
-        "Der Name ist eher ein Symptom: „Manager“ verrät oft, dass die Aufgabe unklar ist."
+        "Jeder dieser Belange ändert sich aus einem anderen Grund: CAN-Protokoll, Formel, Datenbank, Diagramm, Mail-Server. Das nennt man geringe Kohäsion.",
+        "Die Zeilenzahl ist nicht das Problem, sondern dass die Funktionen völlig verschiedenen Aufgaben dienen. Auch eine kurze Klasse kann Belange vermischen.",
+        "Der Name ist eher ein Symptom: „Manager“ verrät oft, dass die Aufgabe unklar ist. Umbenennen allein trennt die Belange nicht."
       ]
     },
     {
@@ -58,16 +66,16 @@
       "typ": "multiple-choice",
       "frage": "Um ein Feld im Datenformat von Modul A zu ändern, musst du fünf andere Module anpassen. Was zeigt das?",
       "optionen": [
-        "Starke Kopplung: Die anderen Module hängen von Interna von A ab statt von einer stabilen Schnittstelle",
-        "Hohe Kohäsion von Modul A",
-        "Dass Modul A zu klein ist"
+        "Starke Kopplung: Die anderen Module kennen Interna von A",
+        "Hohe Kohäsion: Die sechs Module gehören fachlich zusammen",
+        "Lose Kopplung: A stellt seine Daten allen direkt zur Verfügung"
       ],
       "korrekt": 0,
       "erklaerung": "Bei loser Kopplung bleibt eine Änderung lokal. Wenn sich Änderungen dagegen durch das ganze System ziehen (*Schrotflinten-Chirurgie*, shotgun surgery), kennen zu viele Module Details, die sie nicht kennen sollten.",
       "begruendungen": [
-        "Richtig.",
-        "Kohäsion beschreibt das Innere eines Moduls, nicht seine Wirkung auf andere.",
-        "Die Grösse ist nicht das Problem, sondern wie viel A von sich preisgibt."
+        "Eine Änderung bleibt nur lokal, wenn andere Module bloss eine stabile Schnittstelle kennen. Hier kennen fünf Module das Datenformat selbst.",
+        "Kohäsion beschreibt das Innere eines Moduls. Dass sich sechs Module gemeinsam ändern müssen, spricht gegen saubere Grenzen, nicht für Kohäsion.",
+        "Direkter Zugriff auf Daten ist gerade starke Kopplung: Jeder Nutzer hängt vom Format ab und muss bei Änderungen mit."
       ]
     },
     {
@@ -92,23 +100,38 @@
         ]
       },
       "fehlerZeile": 6,
-      "erklaerung": "Der Name verspricht eine Berechnung. Zeile 6 hat aber einen versteckten **Seiteneffekt**: Sie schreibt in die Datenbank. Wer die Funktion nur zum Anzeigen aufruft, erzeugt unbeabsichtigt Datensätze. Auch das Lesen vom CAN-Bus in Zeile 2 ist ein eigener Belang. Gut wäre: lesen, umrechnen und mitteln, speichern als drei getrennte Funktionen."
+      "erklaerung": "Der Name verspricht eine Berechnung. Zeile 6 hat aber einen versteckten **Seiteneffekt**: Sie schreibt in die Datenbank. Wer die Funktion nur zum Anzeigen aufruft, erzeugt unbeabsichtigt Datensätze. Auch das Lesen vom CAN-Bus in Zeile 2 ist ein eigener Belang. Gut wäre: lesen, umrechnen und mitteln, speichern als drei getrennte Funktionen.",
+      "hinweis": "Welche Zeile tut etwas, das man vom Namen der Funktion her nicht erwarten würde?"
     },
     {
       "typ": "multiple-choice",
       "frage": "Im Code findest du `DatenManager`, `ProtokollHelper` und `SystemUtils`. Was verraten solche Namen oft?",
       "optionen": [
-        "Dass die Verantwortung unklar ist und sich dort sehr Verschiedenes sammelt",
-        "Dass es sich um besonders gut entworfene Hilfsklassen handelt",
-        "Nichts, Namen sind Geschmackssache"
+        "Dass die Aufgabe unklar ist und sich sehr Verschiedenes dort sammelt",
+        "Dass es zentrale, gut getestete Hilfsklassen für alle Module sind",
+        "Nichts Bestimmtes, Namen sind im Code reine Geschmackssache"
       ],
       "korrekt": 0,
       "erklaerung": "Ein guter Name sagt, **was** eine Klasse tut: `CrcRechner`, `MesswertSpeicher`, `CanEmpfaenger`. Wer keinen präzisen Namen findet, hat oft noch keine präzise Aufgabe. Das ist ein guter Anlass, die Klasse aufzuteilen.",
       "begruendungen": [
-        "Richtig.",
-        "Meist ist das Gegenteil der Fall.",
-        "Namen sind die wichtigste Dokumentation im Code."
+        "Wer keinen präzisen Namen findet, hat oft keine präzise Aufgabe. „Manager“ oder „Utils“ passt auf alles und zieht deshalb alles an.",
+        "Solche Namen sagen nichts darüber, ob etwas gut getestet ist. Meist sammeln sich dort unabhängige Funktionen, die man ungern anfasst.",
+        "Namen sind die wichtigste Dokumentation im Code. Ein Sammelname zeigt, dass eine klare Verantwortung fehlt."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "umrechnung-testbar-erklaeren",
+      "frage": "Eine Kollegin will die Umrechnung von Rohwert in °C testen. Die Funktion liest aber selbst vom CAN-Bus und schreibt das Ergebnis in die Datenbank. Warum ist sie schwer zu testen, und wie würdest du sie aufteilen?",
+      "kernpunkte": [
+        "Der Test braucht Bus und Datenbank, obwohl nur eine Formel geprüft werden soll",
+        "Die Funktion vermischt drei Belange: Lesen, Umrechnen, Speichern",
+        "Aufteilen: eine reine Umrechnungsfunktion ohne Ein- und Ausgabe, Lesen und Speichern am Rand",
+        "Die reine Funktion lässt sich mit festen Eingabewerten im Unit-Test prüfen"
+      ],
+      "musterantwort": "Die Funktion vermischt drei Belange: vom CAN-Bus lesen, Rohwerte umrechnen und in die Datenbank schreiben. Für einen Test der Umrechnung braucht man deshalb Bus und Datenbank oder Ersatz dafür, obwohl nur eine Formel geprüft werden soll. Besser ist eine reine Funktion `zuCelsius(roh)` ohne Ein- und Ausgabe, die man mit festen Werten testet. Lesen und Speichern rufen sie am Rand auf.",
+      "erklaerung": "Das Muster heisst oft „reiner Kern, dünner Rand“: Die Fachlogik rechnet nur, Ein- und Ausgabe liegen aussen. In Phase 10 lernst du die ausgebaute Form kennen, Ports & Adapters.",
+      "hinweis": "Was müsste ein Unit-Test alles bereitstellen, nur um eine Formel zu prüfen?"
     }
   ],
   "praxis": "Kohäsion und Kopplung sind die Grundbegriffe jeder Architektur-Diskussion. Im Review fragst du: Wofür ist diese Klasse da, in einem Satz? Wie viele andere Module müssten sich bei einer Änderung mitändern? Im eigenen Code hilft ein einfacher Test: Kannst du die Fachlogik ohne Hardware, Datei oder Netzwerk aufrufen? Wenn nicht, sind die Belange vermischt.",

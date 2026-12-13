@@ -1,0 +1,563 @@
+{
+  "$schema": "../../schema/spickzettel.schema.json",
+  "id": "build-fehler",
+  "titel": "Compiler-, Linker- oder Laufzeitfehler? Fehler deuten",
+  "untertitel": "Von der Meldung zur Stufe, von der Stufe zum Gegenmittel",
+  "phasen": [
+    1,
+    2
+  ],
+  "einleitung": "Jede Fehlermeldung stammt von einer bestimmten Stufe: Präprozessor, Compiler, Linker, Loader oder dem laufenden Programm. Wer die Stufe erkennt, weiss, wo er suchen muss.\n\nDie Entscheidungshilfe führt von der Meldung zum Gegenmittel. Jeder Eintrag beschreibt eine typische Behebung: welches Symptom sie löst, wann sie passt, wann die Meldung etwas anderes bedeutet, und was die Behebung kostet.",
+  "entscheidung": {
+    "frage": "Welche Meldung siehst du?",
+    "zeilen": [
+      {
+        "wenn": "`fatal error: x.h: No such file or directory` siehst",
+        "dann": "Include-Pfad setzen",
+        "eintrag": "include-pfad"
+      },
+      {
+        "wenn": "`redefinition of 'struct X'` siehst",
+        "dann": "Include Guard",
+        "eintrag": "include-guard"
+      },
+      {
+        "wenn": "`undefined reference to 'f(int)'` siehst und `f` in deinem Projekt liegt",
+        "dann": "Definition mitlinken",
+        "eintrag": "definition-mitlinken"
+      },
+      {
+        "wenn": "`multiple definition of ...` siehst",
+        "dann": "`inline` oder Definition in die `.cpp`",
+        "eintrag": "inline-im-header"
+      },
+      {
+        "wenn": "`undefined reference` mit Parameterliste zu einer C-Funktion siehst",
+        "dann": "`extern \"C\"`",
+        "eintrag": "extern-c"
+      },
+      {
+        "wenn": "`undefined reference` siehst, obwohl `nm` das Symbol in der Bibliothek zeigt",
+        "dann": "Link-Reihenfolge",
+        "eintrag": "link-reihenfolge"
+      },
+      {
+        "wenn": "`undefined reference to 'vtable for X'` siehst",
+        "dann": "Virtuelle Funktion definieren",
+        "eintrag": "key-function"
+      },
+      {
+        "wenn": "`undefined reference` auf eine Template-Instanz wie `f<int>` siehst",
+        "dann": "Template-Definition in den Header",
+        "eintrag": "template-im-header"
+      },
+      {
+        "wenn": "`error while loading shared libraries` beim Start siehst",
+        "dann": "RUNPATH oder Installation",
+        "eintrag": "runpath"
+      },
+      {
+        "wenn": "`Exec format error`, `file in wrong format` oder `skipping incompatible` siehst",
+        "dann": "Für die Zielarchitektur bauen",
+        "eintrag": "zielarchitektur"
+      },
+      {
+        "wenn": "`region 'FLASH' overflowed` oder `region 'RAM' overflowed` siehst",
+        "dann": "Speicher mit dem Map-File senken",
+        "eintrag": "speicherregion"
+      },
+      {
+        "wenn": "`Segmentation fault` siehst oder der Fehler nur im Release-Build auftritt",
+        "dann": "Sanitizer",
+        "eintrag": "sanitizer"
+      }
+    ]
+  },
+  "eintraege": [
+    {
+      "id": "include-pfad",
+      "name": "Include-Pfad setzen",
+      "kategorie": "Präprozessor",
+      "kurz": "Der Präprozessor findet einen Header nicht. Mit `-I` oder `target_include_directories` sagst du ihm, wo er suchen soll.",
+      "problem": "`fatal error: config.h: No such file or directory`: Der Build bricht ab, bevor eine Zeile C++ übersetzt wurde.",
+      "wann": [
+        "Der Header existiert, liegt aber in einem Verzeichnis, das nicht im Suchpfad steht",
+        "Ein Nutzer deiner Bibliothek findet deren öffentliche Header nicht: dann `PUBLIC` statt `PRIVATE`"
+      ],
+      "nichtWann": [
+        "Der Header gehört zu einer Bibliothek, die gar nicht installiert ist: Dann fehlt das Paket, nicht der Pfad",
+        "Du würdest einen globalen Pfad mit `include_directories` setzen: Besser pro Target"
+      ],
+      "code": {
+        "sprache": "cmake",
+        "zeilen": [
+          "target_include_directories(mathe PUBLIC include)",
+          "target_include_directories(mathe PRIVATE src)"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Öffentliche Header: Auch Nutzer von `mathe` bekommen diesen Pfad."
+          },
+          {
+            "zeile": 2,
+            "text": "Interne Header: Nur `mathe` selbst sucht hier."
+          }
+        ]
+      },
+      "kosten": "Kaum Aufwand. Jeder unnötig öffentliche Pfad macht aber Abhängigkeiten breiter als nötig.",
+      "verwandt": [
+        "include-guard"
+      ],
+      "lektionen": [
+        "p1-m1-l1",
+        "p1-m1-l2",
+        "p1-m6-l2"
+      ]
+    },
+    {
+      "id": "include-guard",
+      "name": "Include Guard oder `#pragma once`",
+      "kategorie": "Präprozessor",
+      "kurz": "Verhindert, dass ein Header in derselben Übersetzungseinheit zweimal eingefügt wird.",
+      "problem": "`redefinition of 'struct Punkt'`: Ein Header wurde direkt und indirekt eingebunden, seine Definitionen stehen doppelt in einer Übersetzungseinheit.",
+      "wann": [
+        "Ein Header enthält Klassen-, Enum- oder `inline`-Definitionen",
+        "Grundsätzlich: jeder Header bekommt einen Schutz"
+      ],
+      "nichtWann": [
+        "Die Meldung lautet `multiple definition` vom Linker: Dann sind zwei Übersetzungseinheiten betroffen, und der Guard hilft nicht"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "punkt.h",
+        "zeilen": [
+          "#ifndef PUNKT_H",
+          "#define PUNKT_H",
+          "struct Punkt { int x, y; };",
+          "#endif"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Beim ersten Einfügen ist `PUNKT_H` noch nicht definiert, der Inhalt bleibt."
+          },
+          {
+            "zeile": 4,
+            "text": "Beim zweiten Mal überspringt der Präprozessor alles bis hier. `#pragma once` wirkt gleich, ist aber kein Standard."
+          }
+        ]
+      },
+      "kosten": "Zwei Zeilen pro Header. Guard-Namen müssen eindeutig sein, sonst verschwindet still ein anderer Header.",
+      "verwandt": [
+        "include-pfad",
+        "inline-im-header"
+      ],
+      "lektionen": [
+        "p1-m1-l2"
+      ]
+    },
+    {
+      "id": "definition-mitlinken",
+      "name": "Fehlende Definition mitlinken",
+      "kategorie": "Linker",
+      "kurz": "Der Linker findet zu einem offenen Symbol keine Definition. Meist fehlt eine Datei oder Bibliothek im Link-Befehl, oder die Signatur weicht ab.",
+      "problem": "`undefined reference to 'berechne(int)'`: `main.o` braucht das Symbol, keine gelinkte Datei definiert es genau so.",
+      "wann": [
+        "`nm -C` zeigt das Symbol in keiner gelinkten Datei mit `T`",
+        "Die Definition hat eine leicht andere Signatur, z. B. `long` statt `int`, `const` oder anderer Namespace"
+      ],
+      "nichtWann": [
+        "Die Parameterliste gehört zu einer C-Funktion: dann `extern \"C\"`",
+        "Das Symbol steht nachweislich in einer Bibliothek: dann Link-Reihenfolge prüfen"
+      ],
+      "code": {
+        "sprache": "bash",
+        "zeilen": [
+          "nm -C build/*.o | grep berechne",
+          "g++ main.o berechne.o -o app"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "`U` heisst gebraucht, `T` heisst definiert. Fehlt jedes `T`, fehlt die Definition."
+          },
+          {
+            "zeile": 2,
+            "text": "Die Datei mit der Definition gehört in den Link-Befehl, in CMake als Quelle oder Bibliothek des Targets."
+          }
+        ]
+      },
+      "kosten": "Meist eine Zeile im Build. Eine abweichende Signatur zu finden, kann länger dauern.",
+      "verwandt": [
+        "extern-c",
+        "link-reihenfolge",
+        "template-im-header"
+      ],
+      "lektionen": [
+        "p1-m1-l3",
+        "p1-m2-l1"
+      ]
+    },
+    {
+      "id": "inline-im-header",
+      "name": "`inline` oder Definition in die `.cpp`",
+      "kategorie": "Linker",
+      "kurz": "Eine Funktion oder Variable ist in einem Header definiert und landet in mehreren Übersetzungseinheiten. Die One Definition Rule erlaubt das nur mit `inline`.",
+      "problem": "`multiple definition of 'gruss()'`: Der Linker findet dieselbe Definition in `a.o` und `b.o`.",
+      "wann": [
+        "Eine kleine Funktion oder eine Konstante soll im Header bleiben: `inline`",
+        "Eine globale Variable soll im ganzen Programm nur einmal existieren: `inline` (C++17) oder `extern` im Header und Definition in einer `.cpp`"
+      ],
+      "nichtWann": [
+        "Du würdest `static` schreiben: Dann hat jede Übersetzungseinheit eine eigene Kopie, bei Variablen fast immer ein Fehler"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "werkzeug.h",
+        "zeilen": [
+          "inline std::string gruss() { return \"Hallo\"; }",
+          "inline int instanzen = 0;",
+          "extern int zaehler;  // Definition in zaehler.cpp"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Darf in jeder Übersetzungseinheit stehen, der Linker behält eine."
+          },
+          {
+            "zeile": 2,
+            "text": "C++17: ein gemeinsames Objekt für das ganze Programm."
+          },
+          {
+            "zeile": 3,
+            "text": "Klassische Lösung: im Header nur deklarieren."
+          }
+        ]
+      },
+      "kosten": "Mit `inline` steht der Code in jedem Includer, das kostet Kompilierzeit. Eine Definition in der `.cpp` hält Header schlank.",
+      "verwandt": [
+        "include-guard",
+        "definition-mitlinken"
+      ],
+      "lektionen": [
+        "p1-m2-l1",
+        "p1-m2-l2"
+      ]
+    },
+    {
+      "id": "extern-c",
+      "name": "`extern \"C\"` für C-Schnittstellen",
+      "kategorie": "Linker",
+      "kurz": "Schaltet das Name Mangling für Deklarationen ab, damit C++ die unveränderten Symbolnamen von C-Bibliotheken findet.",
+      "problem": "`undefined reference to 'crc32(unsigned char const*, unsigned long)'`, obwohl die C-Bibliothek `crc32` exportiert: C++ sucht den gemangelten Namen.",
+      "wann": [
+        "Du bindest eine C-Bibliothek ein, deren Header kein `extern \"C\"` enthält",
+        "Du bietest selbst eine Schnittstelle für C, Python `ctypes` oder `dlsym` an"
+      ],
+      "nichtWann": [
+        "Die Funktion ist in C++ geschrieben und wird nur aus C++ benutzt",
+        "Du brauchst Überladungen: Mit C-Linkage sind sie nicht möglich"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "crc.h",
+        "zeilen": [
+          "#ifdef __cplusplus",
+          "extern \"C\" {",
+          "#endif",
+          "uint32_t crc32(const uint8_t* daten, size_t laenge);",
+          "#ifdef __cplusplus",
+          "}",
+          "#endif"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 2,
+            "text": "Nur für C++-Compiler sichtbar, ein C-Compiler kennt `extern \"C\"` nicht."
+          },
+          {
+            "zeile": 4,
+            "text": "Im Object-File heisst die Funktion jetzt einfach `crc32`."
+          }
+        ]
+      },
+      "kosten": "Keine Überladung, keine Namespaces und nur C-kompatible Typen an der Schnittstelle.",
+      "verwandt": [
+        "definition-mitlinken"
+      ],
+      "lektionen": [
+        "p1-m2-l3"
+      ]
+    },
+    {
+      "id": "link-reihenfolge",
+      "name": "Link-Reihenfolge: Nutzer vor Lieferant",
+      "kategorie": "Linker",
+      "kurz": "Der GNU-Linker liest statische Bibliotheken nur einmal und nimmt nur, was zu diesem Zeitpunkt offen ist. Wer etwas braucht, muss links von dem stehen, der es liefert.",
+      "problem": "`undefined reference to 'skalar(...)'`, obwohl `nm libmathe.a` das Symbol mit `T` zeigt.",
+      "wann": [
+        "Eine Bibliothek steht vor den Object-Files, die sie brauchen",
+        "Eine Bibliothek braucht neu eine andere, die bisher links von ihr stand"
+      ],
+      "nichtWann": [
+        "Zwei Bibliotheken brauchen sich gegenseitig: Gruppen (`--start-group`) helfen, besser ist es, den Zyklus aufzulösen",
+        "Du pflegst Link-Befehle von Hand, obwohl CMake die Reihenfolge aus `target_link_libraries` ableiten könnte"
+      ],
+      "code": {
+        "sprache": "bash",
+        "zeilen": [
+          "g++ main.o sensor.o -lnetz -lbasis -lz -o app"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Jedes Element liefert, was die Elemente links davon brauchen. `-lz` hängt von nichts ab und steht ganz rechts."
+          }
+        ]
+      },
+      "kosten": "Von Hand gepflegte Reihenfolgen veralten bei jeder neuen Abhängigkeit.",
+      "verwandt": [
+        "definition-mitlinken"
+      ],
+      "lektionen": [
+        "p1-m3-l1",
+        "p1-m3-l2"
+      ]
+    },
+    {
+      "id": "key-function",
+      "name": "Virtuelle Funktion definieren",
+      "kategorie": "Linker",
+      "kurz": "Die vtable einer Klasse entsteht dort, wo ihre erste nicht-inline virtuelle Funktion definiert ist. Fehlt diese Definition, gibt es keine vtable.",
+      "problem": "`undefined reference to 'vtable for Sensor'`, gemeldet im Konstruktor, obwohl dort nichts Auffälliges steht.",
+      "wann": [
+        "Eine virtuelle Funktion, oft der Destruktor, ist nur deklariert",
+        "Die `.cpp`-Datei mit diesen Definitionen wird nicht mitgelinkt"
+      ],
+      "nichtWann": [
+        "Die Funktion soll gar keine Implementierung haben: dann `= 0` (rein virtuell) statt nur deklariert"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "class Sensor {",
+          "public:",
+          "    virtual ~Sensor();          // nur deklariert",
+          "    virtual double lies() = 0;",
+          "};",
+          "Sensor::~Sensor() = default;    // in sensor.cpp: erzeugt die vtable"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 3,
+            "text": "Erste nicht-inline virtuelle Funktion: die key function."
+          },
+          {
+            "zeile": 6,
+            "text": "Erst diese Definition sorgt dafür, dass die vtable in `sensor.o` entsteht."
+          }
+        ]
+      },
+      "kosten": "Kein Laufzeitpreis. Die Meldung zeigt nur selten auf die eigentliche Ursache.",
+      "verwandt": [
+        "definition-mitlinken"
+      ],
+      "lektionen": [
+        "p2-m4-l1"
+      ]
+    },
+    {
+      "id": "template-im-header",
+      "name": "Template-Definition in den Header",
+      "kategorie": "Linker",
+      "kurz": "Templates werden dort instanziiert, wo sie benutzt werden. Dafür muss die Definition dort sichtbar sein.",
+      "problem": "`undefined reference to 'int maximum<int>(int, int)'`: Die Definition steht in einer `.cpp`-Datei, die diese Instanz nie braucht.",
+      "wann": [
+        "Ein Funktions- oder Klassentemplate ist im Header nur deklariert",
+        "Du willst beliebige Typen erlauben"
+      ],
+      "nichtWann": [
+        "Nur wenige, bekannte Typen sind erlaubt: Dann geht auch explizite Instanziierung in der `.cpp`"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "maximum.h",
+        "zeilen": [
+          "template <typename T>",
+          "T maximum(T a, T b) { return a > b ? a : b; }"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 2,
+            "text": "Steht im Header. Jede Übersetzungseinheit erzeugt die benötigten Instanzen selbst, der Linker behält eine."
+          }
+        ]
+      },
+      "kosten": "Längere Kompilierzeit, weil jede Übersetzungseinheit die Definition parst und instanziiert.",
+      "verwandt": [
+        "definition-mitlinken"
+      ],
+      "lektionen": [
+        "p2-m5-l1"
+      ]
+    },
+    {
+      "id": "runpath",
+      "name": "Bibliothek für den Loader auffindbar machen",
+      "kategorie": "Loader",
+      "kurz": "Der Linker trägt ins Programm nur den Namen einer Shared Library ein. Beim Start sucht der Loader sie in RUNPATH, `LD_LIBRARY_PATH`, im Cache und in Standardverzeichnissen.",
+      "problem": "`error while loading shared libraries: libmathe.so.1: cannot open shared object file`, obwohl der Build erfolgreich war.",
+      "wann": [
+        "Die Bibliothek liegt neben dem Programm: RUNPATH mit `$ORIGIN`",
+        "Die Bibliothek gehört systemweit installiert: Paket oder `ldconfig`"
+      ],
+      "nichtWann": [
+        "Du würdest `LD_LIBRARY_PATH` für ausgelieferte Software setzen: Das gehört in Tests, nicht in Produkte",
+        "Es fehlt eine andere Hauptversion (`.so.2` statt `.so.1`): Dann ist die ABI inkompatibel, neu bauen oder passende Version installieren"
+      ],
+      "code": {
+        "sprache": "bash",
+        "zeilen": [
+          "ldd ./app | grep 'not found'",
+          "g++ main.o -L./lib -lmathe -Wl,-rpath,'$ORIGIN/lib' -o app"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Zeigt, welche Bibliothek der Loader nicht findet."
+          },
+          {
+            "zeile": 2,
+            "text": "`$ORIGIN` steht für das Verzeichnis des Programms, die Installation bleibt verschiebbar."
+          }
+        ]
+      },
+      "kosten": "Ein RUNPATH legt die Verzeichnisstruktur der Installation fest.",
+      "verwandt": [
+        "zielarchitektur"
+      ],
+      "lektionen": [
+        "p1-m3-l1",
+        "p1-m3-l3"
+      ]
+    },
+    {
+      "id": "zielarchitektur",
+      "name": "Für die Zielarchitektur bauen",
+      "kategorie": "Toolchain",
+      "kurz": "Maschinencode und Bibliotheken passen nur zu einer CPU-Architektur. Ein Cross-Build braucht einen Cross-Compiler und eine Sysroot mit Bibliotheken des Ziels.",
+      "problem": "`Exec format error` beim Start, `file in wrong format` oder `skipping incompatible ... when searching for -lssl` beim Linken.",
+      "wann": [
+        "Das Programm soll auf einer anderen CPU laufen als der Build-Rechner",
+        "Im Link eines ARM-Builds tauchen Pfade wie `/usr/lib/x86_64-linux-gnu` auf"
+      ],
+      "nichtWann": [
+        "Die Datei hat nur keine Ausführungsrechte: Das meldet `Permission denied`, nicht `Exec format error`"
+      ],
+      "code": {
+        "sprache": "cmake",
+        "datei": "pi.cmake",
+        "zeilen": [
+          "set(CMAKE_CXX_COMPILER aarch64-linux-gnu-g++)",
+          "set(CMAKE_SYSROOT /opt/pi-sysroot)",
+          "set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Compiler, der auf dem PC läuft und ARM-Code erzeugt."
+          },
+          {
+            "zeile": 3,
+            "text": "Bibliotheken nur in der Sysroot suchen, nie beim Build-Rechner."
+          }
+        ]
+      },
+      "kosten": "Eine Sysroot muss gepflegt werden; Tests laufen in QEMU oder auf echter Hardware.",
+      "verwandt": [
+        "runpath"
+      ],
+      "lektionen": [
+        "p1-m5-l1",
+        "p1-m5-l2"
+      ]
+    },
+    {
+      "id": "speicherregion",
+      "name": "Speicherbedarf mit dem Map-File senken",
+      "kategorie": "Linker",
+      "kurz": "Das Linker-Skript kennt die Grösse von Flash und RAM. Passt der Inhalt nicht, bricht der Linker ab. Das Map-File zeigt, wer wie viel belegt.",
+      "problem": "`region 'FLASH' overflowed by 1424 bytes` oder `region 'RAM' overflowed`: Der Fehler kommt beim Bauen, nicht erst auf dem Gerät.",
+      "wann": [
+        "Flash ist voll: `-Os`, `--gc-sections`, schlanke `printf`-Variante",
+        "RAM ist voll: grosse veränderbare Puffer in `.data`/`.bss` suchen, feste Tabellen `const` machen"
+      ],
+      "nichtWann": [
+        "Der Stack läuft zur Laufzeit über: Das sieht der Linker nicht, dafür braucht es `-fstack-usage` oder Messung"
+      ],
+      "code": {
+        "sprache": "bash",
+        "zeilen": [
+          "arm-none-eabi-g++ ... -Wl,-Map=app.map -Wl,--gc-sections",
+          "arm-none-eabi-size app.elf"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Das Map-File listet pro Sektion und Object-File Adresse und Grösse."
+          },
+          {
+            "zeile": 2,
+            "text": "Flash ist `text` + `data`, RAM ist `data` + `bss`."
+          }
+        ]
+      },
+      "kosten": "Optimieren auf Grösse kann Laufzeit kosten, weggelassene Funktionen (z. B. Gleitkomma in `printf`) fehlen dann.",
+      "verwandt": [],
+      "lektionen": [
+        "p1-m2-l4",
+        "p1-m4-l2"
+      ]
+    },
+    {
+      "id": "sanitizer",
+      "name": "Laufzeitfehler mit Sanitizern finden",
+      "kategorie": "Laufzeit",
+      "kurz": "Sanitizer bauen Prüfcode ins Programm ein und melden Speicherfehler, Undefined Behavior und Data Races mit Datei und Zeile.",
+      "problem": "`Segmentation fault`, falsche Werte nur im Release-Build oder nur auf einem Rechner: typische Zeichen für Undefined Behavior.",
+      "wann": [
+        "Der Fehler tritt nur mit Optimierung auf oder verschwindet mit einer zusätzlichen Ausgabe",
+        "Als fester Testlauf in der CI"
+      ],
+      "nichtWann": [
+        "Im ausgelieferten Release-Build: Sanitizer kosten Laufzeit und Speicher",
+        "ASan und TSan gleichzeitig: Die beiden lassen sich nicht kombinieren"
+      ],
+      "code": {
+        "sprache": "bash",
+        "zeilen": [
+          "g++ -g -O1 -fsanitize=address,undefined app.cpp -o app",
+          "./app"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "AddressSanitizer findet Speicherfehler, UBSan unter anderem Überläufe."
+          },
+          {
+            "zeile": 2,
+            "text": "Die Meldung nennt Art des Fehlers, Datei, Zeile und Stacktrace."
+          }
+        ]
+      },
+      "kosten": "Etwa doppelte Laufzeit unter ASan; gefunden wird nur, was die Tests auch ausführen.",
+      "verwandt": [],
+      "lektionen": [
+        "p2-m1-l2",
+        "p2-m6-l1",
+        "p2-m6-l2"
+      ]
+    }
+  ]
+}

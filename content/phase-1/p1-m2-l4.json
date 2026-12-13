@@ -9,6 +9,11 @@
     "Die Ausgabe von `size` und `objdump -dr` lesen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Auf einem Mikrocontroller entscheidet der Ort einer Variable, ob sie knappes RAM oder Flash kostet. Und wer versteht, wie der Linker Adressen einträgt, versteht später auch Shared Libraries, Linker-Skripte und `objdump`-Ausgaben.",
+    "kern": "Ein Object-File ist in **Sektionen** (sections) gegliedert. Was gleiche Eigenschaften hat, liegt zusammen:\n\n- `.text`: Maschinencode, nur lesbar und ausführbar\n- `.rodata`: Konstanten, z. B. String-Literale, nur lesbar\n- `.data`: Variablen mit Startwert ungleich null; die Startwerte stehen in der Datei\n- `.bss`: Variablen ohne Startwert oder mit null; in der Datei steht nur die Grösse\n\nBeim Übersetzen kennt der Compiler die endgültigen Adressen noch nicht. Er schreibt Platzhalter in den Code und für jeden einen Vermerk: An dieser Stelle muss die Adresse von Symbol X hinein. Das ist eine **Relocation**. Der Linker legt gleichnamige Sektionen aller Object-Files hintereinander, vergibt Adressen und füllt danach alle Platzhalter aus.",
+    "merksatz": "Startwerte kosten Platz in der Datei, Nullen nicht; und Adressen trägt erst der Linker ein."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
@@ -21,7 +26,7 @@
       "korrekt": 0,
       "erklaerung": "Der Vermerk heisst **Relocation**: An Position X im Code muss die Adresse von Symbol Y eingetragen werden. Der Linker kennt am Ende alle Adressen und füllt die Platzhalter aus.",
       "begruendungen": [
-        "Richtig. Das ist ein Relocation-Eintrag.",
+        "Der Compiler kennt die Adresse nicht. Er schreibt einen Platzhalter und einen Relocation-Eintrag mit Ort, Art und Zielsymbol, den der Linker später ausfüllt.",
         "Die CPU springt einfach an die Adresse in der Instruktion. Bei 0 würde das Programm abstürzen.",
         "Die CPU kennt keine Namen. Nachschlagen per Name gibt es nur beim dynamischen Laden, und auch das erledigt der Loader vorab."
       ]
@@ -106,9 +111,10 @@
       "erklaerung": "In Variante B ist ein Element ungleich null. Das ganze Array kommt deshalb in `.data`, und alle 400 000 Byte stehen in der Datei, auch die Nullen. Variante A liegt in `.bss`, dort wird nur die Grösse vermerkt. Den RAM belegen beide gleich.",
       "begruendungen": [
         "`.bss` kostet in der Datei praktisch nichts.",
-        "Richtig. `.data` speichert jeden Startwert in der Datei.",
+        "Ein Element ungleich null bringt das ganze Array nach `.data`. Dort steht jeder Startwert in der Datei, auch die 99 999 Nullen.",
         "Im RAM stimmt das, in der Datei nicht."
-      ]
+      ],
+      "hinweis": "Welche Variablen müssen ihren Startwert in der Datei mitbringen, und welche bekommen ihn beim Programmstart einfach als Nullen?"
     },
     {
       "typ": "erklaerung",
@@ -139,14 +145,14 @@
         ]
       },
       "optionen": [
-        "Ab Byte `0xf` soll der Linker den Abstand zu `addiere(int, int)` eintragen",
-        "`addiere` wurde bei Adresse `0xf` definiert",
-        "Der Aufruf von `addiere` wurde wegoptimiert"
+        "Ab Byte `0xf` gehört der Abstand zu `addiere` hinein",
+        "`addiere(int, int)` ist in `main.o` an Adresse `0xf` definiert",
+        "Der Aufruf von `addiere` wurde vom Compiler wegoptimiert"
       ],
       "korrekt": 0,
       "erklaerung": "Die vier Nullbytes nach dem Opcode `e8` beginnen bei Offset `0xf`. Dort trägt der Linker die relative Sprungweite zu `addiere` ein. Das `-0x4` gleicht aus, dass die CPU relativ zum Ende der Instruktion rechnet. `PLT` bedeutet: Liegt `addiere` in einer Shared Library, läuft der Aufruf über eine Sprungtabelle.",
       "begruendungen": [
-        "Richtig. Ort, Art und Ziel der Korrektur stehen in der Zeile.",
+        "Die Zeile nennt Ort (`f`), Art (`R_X86_64_PLT32`, relativer Sprung) und Ziel (`addiere(int, int)`). Der Linker ersetzt dort die vier Nullbytes durch die Sprungweite.",
         "`addiere` ist in `main.o` gar nicht definiert, es ist ein `U`-Symbol.",
         "Der `call` ist ja noch da, nur das Ziel fehlt."
       ]
@@ -184,9 +190,23 @@
       "begruendungen": [
         "`text` ist Code und Konstanten.",
         "`data` sind Variablen mit Startwert.",
-        "Richtig.",
+        "Die Spalte `bss` zählt Variablen ohne Startwert. Sie belegen zur Laufzeit RAM, stehen aber nicht in der Datei.",
         "Das ist die Summe aller drei Spalten."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "const-tabelle-flash-erklaeren",
+      "frage": "Ein Mikrocontroller hat 256 KB Flash und 32 KB RAM. Eine Tabelle mit festen Werten ist als `uint16_t tabelle[4096] = { ... };` definiert. Eine Kollegin schreibt `const` davor, und laut `size` sinkt der RAM-Bedarf um 8 KB. Erkläre, warum.",
+      "kernpunkte": [
+        "Ohne `const` liegt die Tabelle in `.data`",
+        "`.data` braucht Flash für die Startwerte und RAM für die Arbeitskopie",
+        "Mit `const` kommt sie nach `.rodata`, die im Flash bleibt",
+        "Gelesen wird dann direkt aus dem Flash, die RAM-Kopie entfällt"
+      ],
+      "musterantwort": "Ohne `const` ist die Tabelle eine veränderbare Variable mit Startwerten, also `.data`. Die Startwerte stehen im Flash, und beim Start kopiert der Startup-Code sie ins RAM, weil das Programm sie ändern dürfte. Mit `const` landet die Tabelle in `.rodata`. Das Linker-Skript legt `.rodata` in den Flash, und das Programm liest direkt von dort. Die 8 KB Arbeitskopie im RAM fallen weg.",
+      "erklaerung": "Das gilt, solange die Werte konstant initialisiert sind. `size` zeigt den Effekt: `data` sinkt um 8192 Byte, `text` steigt, weil `.rodata` dort mitgezählt wird.",
+      "hinweis": "In welcher Sektion liegt eine veränderbare Variable mit Startwerten, und wo muss sie zur Laufzeit stehen, damit das Programm sie ändern kann?"
     }
   ],
   "praxis": "Auf Mikrocontrollern entscheidet die Sektion, ob etwas Flash oder RAM kostet: Grosse Tabellen mit `const` (also `.rodata` im Flash) zu markieren, spart wertvollen RAM. Unter Linux erklärt dir `.rodata`, warum das Schreiben in ein String-Literal abstürzt. Relocations begegnen dir wieder bei Shared Libraries (`-fPIC`) und in Fehlermeldungen wie `relocation truncated to fit`.",

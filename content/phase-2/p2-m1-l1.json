@@ -9,6 +9,14 @@
     "Erklären, warum ein lokaler `std::vector` trotzdem Heap-Speicher nutzt"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "In C++ entscheidest du selbst, wo ein Objekt liegt, und damit auch, wie lange es lebt und was es kostet. Wer das nicht weiss, produziert Speicherlecks, hängende Zeiger oder Abstürze durch einen übergelaufenen Stack.",
+    "kern": "Ein laufendes Programm hat vier Speicherbereiche. Entscheidend ist jeweils, **wer** den Speicher freigibt:\n\n- Der **Stack** gehört den Funktionsaufrufen. Lokale Variablen verschwinden automatisch am Blockende. Anlegen kostet fast nichts, der Platz ist aber knapp (Linux typisch 8 MB, Mikrocontroller oft wenige KB).\n- Der **Heap** ist gross und flexibel. Was dort mit `new` entsteht, lebt, bis jemand es mit `delete` freigibt, auch wenn kein Zeiger mehr darauf zeigt.\n- **Statischer Speicher** (`.data`, `.bss`) gilt für globale und `static`-Variablen: von Programmstart bis Programmende.\n- Der **Code** (`.text`) wird nur gelesen und ausgeführt.\n\nEin Zeiger ist selbst nur eine Variable: Er kann auf dem Stack liegen und auf den Heap zeigen. Container wie `std::vector` nutzen genau das: kleines Verwaltungsobjekt lokal, Daten auf dem Heap.",
+    "merksatz": "Der Stack räumt selbst auf, der Heap nur, wenn jemand `delete` sagt.",
+    "spickzettel": [
+      "ressourcen-und-besitz"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
@@ -109,17 +117,18 @@
         ]
       },
       "optionen": [
-        "Alle 1000 bleiben bis zum Programmende belegt: ein Speicherleck",
+        "Alle 1000 bleiben bis Programmende belegt (Speicherleck)",
         "Jedes wird am Ende von `f()` automatisch freigegeben",
-        "Jeder Aufruf überschreibt dasselbe Objekt"
+        "Jeder Aufruf überschreibt dasselbe Objekt auf dem Heap"
       ],
       "korrekt": 0,
       "erklaerung": "Heap-Speicher wird nicht automatisch freigegeben. Weil `p` verschwindet, kennt niemand mehr die Adresse, und das Objekt ist verloren. In modernem C++ schreibt man deshalb fast nie `new` direkt, sondern `std::make_unique` oder nimmt einen Container. Das zeigt Modul 2.2.",
       "begruendungen": [
-        "Richtig. Bei einem Server, der wochenlang läuft, wird daraus irgendwann ein Absturz.",
+        "Am Ende von `f()` verschwindet nur der Zeiger `p`. Das `int` auf dem Heap bleibt, aber niemand kennt mehr seine Adresse: Nach 1000 Aufrufen sind 1000 Objekte verloren.",
         "Automatisch freigegeben werden nur Stack-Variablen, also hier der Zeiger `p`, nicht das Objekt.",
         "`new` liefert bei jedem Aufruf neuen Speicher."
-      ]
+      ],
+      "hinweis": "Was passiert am Ende von `f()` mit `p`, und was mit dem Objekt, auf das `p` zeigt?"
     },
     {
       "typ": "erklaerung",
@@ -130,14 +139,14 @@
       "typ": "multiple-choice",
       "frage": "Innerhalb einer Funktion steht `std::vector<int> v(1000);`. Wo liegen die 1000 `int`-Werte?",
       "optionen": [
-        "Auf dem Heap. Auf dem Stack liegt nur das kleine `vector`-Objekt mit Zeiger, Grösse und Kapazität",
+        "Auf dem Heap; auf dem Stack liegt nur das Verwaltungsobjekt",
         "Alle auf dem Stack, weil `v` eine lokale Variable ist",
-        "In `.bss`, weil die Werte mit 0 starten"
+        "In `.bss`, weil die Werte beim Anlegen mit 0 starten"
       ],
       "korrekt": 0,
       "erklaerung": "Ein `std::vector` ist ein kleines Verwaltungsobjekt (typisch 24 Byte auf 64-Bit). Die Elemente legt er auf dem Heap an. Sein Destruktor gibt sie am Ende des Blocks automatisch frei. So bekommst du Heap-Flexibilität mit Stack-Lebenszeit.",
       "begruendungen": [
-        "Richtig. So arbeiten auch `std::string` (ausser bei sehr kurzen Texten) und `std::map`.",
+        "Lokal ist nur das kleine `vector`-Objekt mit Zeiger, Grösse und Kapazität. Die 1000 Elemente fordert es vom Heap an und gibt sie im Destruktor wieder frei.",
         "Lokal ist nur das Verwaltungsobjekt. Die Daten liegen anderswo.",
         "`.bss` gilt für globale und statische Variablen, nicht für Laufzeit-Allokationen."
       ]
@@ -169,7 +178,8 @@
         "statischen",
         "Register"
       ],
-      "erklaerung": "Register sind Speicherplätze in der CPU selbst. Der Compiler hält dort oft lokale Variablen, solange es geht. Für dein Programm verhalten sie sich aber wie Stack-Variablen."
+      "erklaerung": "Register sind Speicherplätze in der CPU selbst. Der Compiler hält dort oft lokale Variablen, solange es geht. Für dein Programm verhalten sie sich aber wie Stack-Variablen.",
+      "hinweis": "Welcher Bereich wächst mit Funktionsaufrufen, welcher mit `new`, und welcher existiert schon beim Programmstart?"
     },
     {
       "typ": "terminal-deuten",
@@ -184,20 +194,34 @@
         ]
       },
       "optionen": [
-        "Zeile 2: beschreibbarer Bereich aus der Datei `app`",
         "Zeile 1: ausführbarer Bereich aus der Datei `app`",
-        "Zeile 3: `[heap]`",
-        "Zeile 4: `[stack]`"
+        "Zeile 2: beschreibbarer Bereich aus der Datei `app`",
+        "Zeile 3: `[heap]`, dort liegen alle Daten des Programms",
+        "Zeile 4: `[stack]`, dort liegen alle Variablen von `main`"
       ],
-      "korrekt": 0,
+      "korrekt": 1,
       "fest": true,
       "erklaerung": "Globale Variablen stammen aus dem `RW`-Segment des Programms (`.data` und `.bss`). Zeile 1 mit `r-x` ist der Code. Heap und Stack entstehen erst zur Laufzeit und gehören zu keiner Datei.",
       "begruendungen": [
-        "Richtig: `rw-p` und der Dateiname `app`.",
         "`r-x` heisst lesen und ausführen, das ist `.text`.",
+        "`rw-p` heisst lesen und schreiben, und der Bereich stammt aus der Datei `app`. Das ist das RW-Segment mit `.data` und `.bss`.",
         "Der Heap enthält Objekte aus `new`, keine globalen Variablen.",
-        "Der Stack enthält lokale Variablen und Rücksprungadressen."
+        "Auf dem Stack liegen die lokalen Variablen von `main` und Rücksprungadressen, aber keine globalen Variablen."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "vector-statt-new-erklaeren",
+      "frage": "In einer Funktion stehen zwei Varianten: `std::vector<int> v(1000);` und `int* p = new int[1000];`. Beide Daten liegen auf dem Heap. Warum gilt die erste als sicher, die zweite als riskant?",
+      "kernpunkte": [
+        "Das `vector`-Objekt liegt auf dem Stack und lebt bis zum Blockende",
+        "Sein Destruktor gibt den Heap-Speicher am Blockende automatisch frei",
+        "Das gilt auch, wenn eine Exception den Block verlässt",
+        "Bei `new int[1000]` muss jemand `delete[]` aufrufen, sonst entsteht ein Leck"
+      ],
+      "musterantwort": "Bei `std::vector` liegt das Verwaltungsobjekt auf dem Stack. Am Blockende wird es automatisch zerstört, und sein Destruktor gibt die 1000 Elemente auf dem Heap frei, auch wenn eine Exception den Block verlässt. Bei `new int[1000]` ist der Zeiger `p` nur eine Adresse ohne Verantwortung. Vergisst man `delete[]` oder wird es durch ein frühes `return` oder eine Exception übersprungen, bleibt der Speicher belegt.",
+      "erklaerung": "Das ist die Grundidee von RAII aus Modul 2.2: Die Lebenszeit eines Stack-Objekts steuert die Lebenszeit einer Ressource auf dem Heap.",
+      "hinweis": "Wer gibt in beiden Fällen den Heap-Speicher frei, und was passiert, wenn die Funktion vorzeitig verlassen wird?"
     }
   ],
   "praxis": "Wenn ein Prozess über Stunden immer mehr Speicher belegt, ist fast immer ein Heap-Leck schuld: `new` ohne `delete`, ein Cache, der nie aufräumt, oder ein Zyklus von `shared_ptr`. Valgrind und AddressSanitizer (Phase 4) finden solche Lecks. Auf Mikrocontrollern verbieten viele Coding-Standards den Heap nach der Startphase ganz, weil Fragmentierung dort nicht beherrschbar ist.",

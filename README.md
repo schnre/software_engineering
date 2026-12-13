@@ -37,7 +37,7 @@ Zusammen 168 Lektionen. Neue Lektionen lassen sich jederzeit ergänzen, siehe un
 
 ### Wie die Wiederholung funktioniert
 
-- Nach jeder **richtigen** Antwort fragt die App kurz: **„Sicher gewusst“** (vorausgewählt, Taste `S`) oder **„Eher geraten“** (Taste `G`). Die XP ändern sich dadurch nicht, nur die Planung der Wiederholung.
+- Nach jeder **richtigen** Antwort fragt die App kurz: **„Sicher gewusst“** (vorausgewählt, Taste `S`) oder **„Eher geraten“** (Taste `G`). Die XP ändern sich dadurch nicht, nur die Planung der Wiederholung. Ausnahme: Bei „Erklären“-Übungen ist die Kernpunkt-Checkliste schon die Selbstbewertung; richtig zählt dort als „sicher“.
 - **Jede** beantwortete Übung kommt in die Wiederholungs-Boxen, auch im Mischtraining:
 
   | Ergebnis | Neue Karte |
@@ -53,6 +53,16 @@ Zusammen 168 Lektionen. Neue Lektionen lassen sich jederzeit ergänzen, siehe un
 - Höchstens 12 Übungen pro Runde, zuerst die niedrigen Boxen, gemischt und möglichst nie zwei Übungen derselben Lektion hintereinander.
 
 Begründung und Belege: [ADR 0010](docs/adr/0010-wiederholung-aller-uebungen.md).
+
+### Modul-Check, Lücken und Theorie jederzeit
+
+- **Modul-Check:** Sobald alle Lektionen eines Moduls abgeschlossen sind, erscheint am Ende des Moduls ein Pokal-Knoten. Der Check hat bis zu 10 gemischte Übungen aus allen Lektionen des Moduls, zuerst Erklären-Übungen und solche, die zuletzt falsch oder geraten waren. Es gibt keine Theorie und keine zweite Chance während des Checks. Das Ergebnis zeigt den Anteil richtig pro Lektion; Lektionen unter 80 % bekommen „Theorie lesen“ und „Gezielt üben“. Ab 80 % gesamt ist das Modul **gefestigt** (Abzeichen im Lernpfad, einmalig +10 XP). Gespeichert wird das beste Ergebnis.
+- **Deine Lücken** (Seite Wiederholen): Lektionen mit Übungen in Box 1, die dringendsten zuerst. „Gezielt üben“ startet eine Runde nur mit dieser Lektion, schwache Übungen zuerst.
+- **Mischtraining** zieht schwache Übungen öfter: Gewicht 3 für Box 1, 2 für Box 2, sonst 1, und +1 für Lektionen mit Lücken.
+- **Theorie jederzeit:** `#/lektion/<id>/theorie` bzw. „Nur Theorie lesen“ auf der Startseite einer Lektion. In Wiederholung und Mischtraining öffnet das Buch-Symbol die Theorie der Lektion der aktuellen Übung, nach einer falschen Antwort auch „Theorie dazu nachlesen“.
+- **Vorab-Frage:** Vor der Theorie einer Lektion steht eine Frage zum Nachdenken, ohne Optionen und ohne Bewertung.
+
+Begründung: [ADR 0012](docs/adr/0012-modul-check-und-luecken.md).
 
 Welche Lernprinzipien die App umsetzt, steht in [ADR 0005](docs/adr/0005-lerndidaktik.md), warum es Theorie und Spickzettel gibt in [ADR 0009](docs/adr/0009-theorie-und-spickzettel.md). Warum Embedded, Systemarchitektur und Sicherheit dazugekommen sind und wie das Design aufgebaut ist, steht in [ADR 0008](docs/adr/0008-embedded-architektur-und-neues-design.md).
 
@@ -77,8 +87,8 @@ npm run preview    # gebaute Version ansehen
 ├─ src/
 │  ├─ engine/      Curriculum laden, Sitzungsablauf, Freischaltung
 │  ├─ exercises/   ein Modul pro Übungstyp
-│  ├─ progress/    XP, Streak, Tagesziel, Abzeichen, Leitner-Boxen, localStorage, Export/Import
-│  └─ ui/          Lernpfad, Lektion, Theorie, Ergebnis, Wiederholen, Spickzettel, Glossar, Profil, Icons, Konfetti
+│  ├─ progress/    XP, Streak, Tagesziel, Abzeichen, Leitner-Boxen, Modul-Check und Lücken, localStorage, Export/Import
+│  └─ ui/          Lernpfad, Lektion, Theorie, Modul-Check, Ergebnis, Wiederholen, Spickzettel, Glossar, Profil, Icons, Konfetti
 ├─ content/
 │  ├─ curriculum.json   Reihenfolge von Phasen, Modulen und Lektionen
 │  ├─ phase-1 … phase-13 eine JSON-Datei pro Lektion
