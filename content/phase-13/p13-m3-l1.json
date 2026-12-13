@@ -9,21 +9,26 @@
     "Schätzungen und Zusagen ehrlich kommunizieren"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Fast jedes Softwarevorhaben dauert länger als geschätzt. Zu knappe Schätzungen führen zu Überstunden, gestrichenen Tests und verlorenem Vertrauen.",
+    "kern": "Schätzungen fallen meist zu niedrig aus, weil man sich den **Normalfall** vorstellt: Der Code wird geschrieben, alles klappt. Unbekanntes, Tests, Reviews, Integration auf der Zielhardware und Unterbrechungen fehlen in diesem Bild.\n\nBesser wird eine Schätzung durch:\n\n- **Zerlegen** in Teile von höchstens ein bis zwei Tagen\n- **Alles einrechnen**, was zur fertigen Aufgabe gehört\n- **Bandbreiten** statt einzelner Zahlen\n- **Drei-Punkt-Schätzung**: optimistisch (a), wahrscheinlich (m), pessimistisch (b), nach PERT gewichtet zu (a + 4m + b) / 6\n- **Vergleich** mit ähnlichen, abgeschlossenen Aufgaben\n\nIst eine Aufgabe zu unklar, verkleinert man zuerst die Unsicherheit mit einer kurzen, zeitlich begrenzten Untersuchung. Und man trennt ausdrücklich zwischen **Schätzung** (Annahme mit Unsicherheit) und **Zusage** (Termin mit Puffer).",
+    "merksatz": "Eine ehrliche Schätzung ist eine Bandbreite mit Begründung, keine Zahl, an der man dich später festhält."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Warum liegen Software-Schätzungen meistens zu **niedrig**?",
       "optionen": [
-        "Man denkt an den Normalfall und vergisst Unbekanntes, Tests, Reviews, Integration und Unterbrechungen",
-        "Entwickler übertreiben gerne, um Puffer zu haben",
-        "Weil Computer immer langsamer werden"
+        "Man denkt an den Normalfall und vergisst Unbekanntes, Tests, Reviews und Integration",
+        "Entwickler arbeiten langsamer als geschätzt, die Schätzung selbst war meist richtig",
+        "Man schätzt zu kleine Aufgaben; grosse Pakete lassen sich genauer schätzen"
       ],
       "korrekt": 0,
       "erklaerung": "Beim Schätzen stellt man sich vor, wie die Arbeit läuft, wenn alles klappt. Die Wirklichkeit enthält Überraschungen: ein Treiber, der anders funktioniert als dokumentiert, ein flaky Test, eine Rückfrage, die zwei Tage dauert. Dazu kommt **Optimismus**: Man erinnert sich an die Aufgaben, die gut liefen.",
       "begruendungen": [
-        "Richtig.",
-        "Die Erfahrung zeigt das Gegenteil, die meisten Schätzungen sind zu knapp.",
-        "Mit der Hardware hat das nichts zu tun."
+        "Man stellt sich vor, wie die Arbeit läuft, wenn alles klappt. Überraschungen und die Arbeit rund um den Code fehlen in diesem Bild.",
+        "Meist ist die Schätzung selbst zu knapp, weil sie nur den Normalfall abbildet, nicht weil langsam gearbeitet wird.",
+        "Umgekehrt: Kleine Teile schätzt man genauer, grosse Pakete verstecken Unbekanntes."
       ]
     },
     {
@@ -33,6 +38,7 @@
     },
     {
       "typ": "code-lesen",
+      "hinweis": "Setze a = 2, m = 4 und b = 12 ein. Achte darauf, dass m vierfach zählt.",
       "frage": "Für die Anbindung eines neuen Sensors schätzt du optimistisch 2 Tage, wahrscheinlich 4 Tage, pessimistisch 12 Tage. Was ergibt die PERT-Formel?",
       "code": {
         "sprache": "text",
@@ -41,19 +47,19 @@
         ]
       },
       "optionen": [
-        "5 Tage",
         "4 Tage",
+        "5 Tage",
         "6 Tage",
         "12 Tage"
       ],
-      "korrekt": 0,
+      "korrekt": 1,
       "fest": true,
       "erklaerung": "(2 + 4·4 + 12) / 6 = 30 / 6 = 5 Tage. Der Erwartungswert liegt über dem wahrscheinlichsten Wert, weil die pessimistische Seite viel weiter reicht. Genau dieser lange Schwanz nach oben fehlt bei Punktschätzungen.",
       "begruendungen": [
-        "Richtig.",
         "4 Tage ist der wahrscheinlichste Wert, nicht der Erwartungswert.",
-        "Nachrechnen: (2 + 16 + 12) / 6.",
-        "Das ist der pessimistische Wert."
+        "(2 + 4·4 + 12) / 6 = 30 / 6 = 5. Der weite pessimistische Wert zieht den Erwartungswert über den wahrscheinlichsten.",
+        "Nachrechnen: (2 + 16 + 12) / 6 = 30 / 6. Wer 6 erhält, hat vermutlich durch 5 geteilt.",
+        "Das ist der pessimistische Wert, nicht der Erwartungswert."
       ]
     },
     {
@@ -95,9 +101,9 @@
       ],
       "erklaerung": "Den eigentlichen Code hat man beim Schätzen vor Augen, alles drumherum nicht. In Embedded-Projekten ist die Integration auf echter Hardware oft der grösste und am wenigsten vorhersehbare Posten. Eine Checkliste aller Schritte hilft gegen das Vergessen.",
       "begruendungen": [
-        "Richtig.",
-        "Richtig.",
-        "Richtig.",
+        "Tests gehören zum Aufwand, werden beim Schätzen aber oft nur als Nebensache gesehen.",
+        "Review und Nacharbeit kosten oft mehr als erwartet und fehlen in vielen Schätzungen.",
+        "Auf echter Hardware zeigen sich Timing-, Treiber- und Speicherprobleme, die niemand vorhergesehen hat.",
         "Den schätzt man meist, er ist nur selten der grösste Teil."
       ]
     },
@@ -110,20 +116,21 @@
       "typ": "multiple-choice",
       "frage": "Die Projektleitung fragt: „Wie lange dauert das?“ Die Aufgabe ist noch unklar. Was antwortest du?",
       "optionen": [
-        "Eine Bandbreite, die grösste Unsicherheit und das Angebot, sie mit einem kurzen Spike zu klären",
-        "Eine genaue Zahl, damit die Planung einfacher wird",
-        "„Das kann man nicht schätzen.“"
+        "Eine Bandbreite, die grösste Unsicherheit und das Angebot, sie mit einem Spike zu klären",
+        "Eine genaue Zahl, damit die Planung einfacher wird, notfalls mit etwas Puffer obendrauf",
+        "„Das lässt sich nicht schätzen, solange die Aufgabe nicht vollständig spezifiziert ist.“"
       ],
       "korrekt": 0,
       "erklaerung": "Die Projektleitung braucht eine Grundlage für ihre Planung, und eine ehrliche Bandbreite mit Weg zu mehr Genauigkeit ist genau das. Eine falsche Genauigkeit fällt später auf dich zurück. Eine Weigerung hilft niemandem.",
       "begruendungen": [
-        "Richtig.",
-        "Eine genaue Zahl täuscht eine Sicherheit vor, die es nicht gibt.",
-        "Fast alles lässt sich grob schätzen, nur nicht genau."
+        "Die Projektleitung braucht eine Grundlage für die Planung. Eine ehrliche Bandbreite mit Weg zu mehr Genauigkeit ist genau das.",
+        "Eine genaue Zahl täuscht eine Sicherheit vor, die es nicht gibt, auch mit Puffer.",
+        "Fast alles lässt sich grob schätzen, nur nicht genau. Eine Weigerung hilft niemandem."
       ]
     },
     {
       "typ": "lueckentext",
+      "hinweis": "Der Begriff stammt aus Extreme Programming: ein schmaler, tiefer Vorstoss ins Unbekannte.",
       "frage": "Ergänze den Fachbegriff.",
       "text": "Eine kurze, zeitlich begrenzte Untersuchung, die vor einer Schätzung Unsicherheit verringert, heisst {{?}}.",
       "luecken": [
@@ -140,6 +147,20 @@
         "Release"
       ],
       "erklaerung": "Das Ergebnis eines Spikes ist Wissen, nicht Produktcode. Der Code aus einem Spike wird oft weggeworfen, und das ist in Ordnung."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "bandbreite-erklaeren",
+      "frage": "Deine Drei-Punkt-Schätzung für eine Sensoranbindung lautet: optimistisch 2, wahrscheinlich 4, pessimistisch 12 Tage. Die Projektleitung fragt, warum du nicht einfach „4 Tage“ sagst. Erkläre es.",
+      "kernpunkte": [
+        "4 Tage ist der wahrscheinlichste Wert, nicht der Erwartungswert",
+        "Die Abweichung nach oben ist viel grösser, der Erwartungswert liegt bei 5 Tagen",
+        "Eine Bandbreite zeigt die Unsicherheit ehrlich",
+        "Eine Schätzung ist keine Zusage, ein Termin braucht Puffer"
+      ],
+      "musterantwort": "4 Tage ist nur der wahrscheinlichste Fall. Schiefgehen kann deutlich mehr, als gut gehen kann: Nach unten sind es 2 Tage weniger, nach oben 8 mehr. Darum liegt der Erwartungswert nach PERT bei 5 Tagen. Ehrlich ist deshalb eine Bandbreite, etwa 4 bis 7 Tage, mit der grössten Unsicherheit dazu. Und eine Schätzung ist noch keine Zusage: Für einen Termin braucht es Puffer.",
+      "erklaerung": "Wer „4 Tage“ sagt, liefert in mehr als der Hälfte der Fälle zu spät, weil die Verteilung nach oben schief ist. Mit der Bandbreite kann die Projektleitung selbst entscheiden, wie viel Risiko sie für einen Termin eingehen will.",
+      "hinweis": "Wohin kann die Dauer stärker ausschlagen, nach unten oder nach oben?"
     }
   ],
   "praxis": "Gute Schätzungen sind weniger eine Frage der Methode als der Ehrlichkeit: Bandbreiten statt Punkte, Unsicherheit benennen, früh melden, wenn sich etwas ändert. Eine einfache Gewohnheit verbessert Schätzungen über die Zeit enorm: nach jeder Aufgabe kurz notieren, was geschätzt war und was es tatsächlich wurde. Nach ein paar Monaten kennst du deinen persönlichen Korrekturfaktor.",
