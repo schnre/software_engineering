@@ -9,6 +9,14 @@
     "Die Werkzeuge in der CI sinnvoll kombinieren"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Fehler mit Threads hängen vom Timing ab: Sie zeigen sich einmal in tausend Läufen, auf dem Kundenrechner oder unter Last, und verschwinden, sobald man genauer hinsieht. Für fremde Binaries, die man nicht neu übersetzen kann, helfen Sanitizer gar nicht.",
+    "kern": "Ein **Data Race** sind zwei Zugriffe aus verschiedenen Threads auf denselben Speicher, mindestens einer schreibend, ohne Synchronisation dazwischen. Es ist undefiniertes Verhalten. Auch `++x` ist kein einzelner Schritt, sondern Lesen, Erhöhen und Schreiben.\n\n**ThreadSanitizer** (TSan) verfolgt zur Laufzeit, welche Zugriffe durch Synchronisation wie Mutex, Atomics oder `join` geordnet sind (happens-before). Fehlt diese Ordnung, meldet er beide Stellen. Er braucht einen eigenen Build, mit ASan lässt er sich nicht kombinieren.\n\n**Valgrind** braucht keine Neukompilierung: Es führt das fertige Binary auf einer virtuellen CPU aus und beobachtet jeden Befehl. Das Standardwerkzeug memcheck findet ungültige Zugriffe, Lecks und Entscheidungen, die von nicht initialisierten Werten abhängen. Der Preis ist eine stark verlangsamte Ausführung.",
+    "merksatz": "TSan für Threads, ASan und UBSan für Speicher und UB, Valgrind für Binaries, die man nicht neu bauen kann.",
+    "spickzettel": [
+      "debug-werkzeuge"
+    ]
+  },
   "schritte": [
     {
       "typ": "code-lesen",
@@ -28,18 +36,19 @@
         ]
       },
       "optionen": [
-        "Genau `200000`",
-        "Meist weniger als `200000`. Das Programm hat ein Data Race und damit Undefined Behavior",
-        "Compilerfehler"
+        "Immer genau `200000`, weil beide Threads je 100 000-mal zählen",
+        "Unbestimmt, oft weniger: Das Programm hat ein Data Race",
+        "Ein Compilerfehler, weil zwei Threads dieselbe Variable ändern"
       ],
       "korrekt": 1,
       "fest": true,
       "erklaerung": "`++zaehler` besteht aus Lesen, Erhöhen und Schreiben. Laufen beide Threads gleichzeitig, überschreibt einer die Erhöhung des anderen. Ein gleichzeitiger Zugriff ohne Synchronisation, bei dem mindestens einer schreibt, heisst **Data Race** und ist Undefined Behavior. Mit `-O2` macht der Compiler vielleicht sogar `zaehler += 100000` daraus, und das Ergebnis stimmt zufällig.",
       "begruendungen": [
-        "Nur zufällig. Garantiert ist nichts.",
-        "Richtig.",
+        "Nur zufällig. Ohne Synchronisation ist nichts garantiert, auch nicht die Summe.",
+        "`++zaehler` ist Lesen, Erhöhen, Schreiben. Laufen beide Threads gleichzeitig, überschreibt einer die Erhöhung des anderen.",
         "Der Code kompiliert. Das Problem zeigt sich erst zur Laufzeit."
-      ]
+      ],
+      "hinweis": "Aus welchen Einzelschritten besteht `++zaehler`, und was passiert, wenn zwei Threads sie verschränkt ausführen?"
     },
     {
       "typ": "erklaerung",
@@ -62,13 +71,13 @@
       },
       "optionen": [
         "`zaehler` als `std::atomic<int>` deklarieren oder die Zugriffe mit einem `std::mutex` schützen",
-        "`zaehler` als `volatile int` deklarieren",
-        "Den zweiten Thread mit `sleep_for` etwas später starten"
+        "`zaehler` als `volatile int` deklarieren, damit jeder Zugriff wirklich im Speicher landet",
+        "Den zweiten Thread mit `sleep_for` etwas später starten, damit sich die Schleifen nicht überlappen"
       ],
       "korrekt": 0,
       "erklaerung": "`std::atomic<int>` macht `++zaehler` zu einer unteilbaren Operation. Ein Mutex schützt ganze Abschnitte. Beides schafft die Ordnung, die TSan vermisst. Noch besser ist oft, gar nicht zu teilen: Jeder Thread zählt lokal, am Ende wird addiert. Mehr dazu in Phase 5.",
       "begruendungen": [
-        "Richtig.",
+        "Beides schafft die Ordnung zwischen den Zugriffen, die TSan vermisst. `std::atomic<int>` macht `++zaehler` unteilbar.",
         "Ein verbreiteter Irrtum: `volatile` verhindert nur bestimmte Optimierungen. Es macht nichts atomar und synchronisiert keine Threads.",
         "Das verschiebt das Problem nur und macht es seltener, also noch schwerer zu finden."
       ]
@@ -90,14 +99,14 @@
         ]
       },
       "optionen": [
-        "In `pruefe.cpp` Zeile 6 hängt eine Entscheidung (z. B. ein `if`) von einem nicht initialisierten Wert ab",
-        "In Zeile 6 wird Speicher freigegeben, der nicht reserviert wurde",
-        "Das Programm hat ein Speicherleck in `main`"
+        "In `pruefe.cpp` Zeile 6 hängt eine Entscheidung von einem nicht initialisierten Wert ab",
+        "In `pruefe.cpp` Zeile 6 wird Speicher freigegeben, der vorher nie reserviert wurde",
+        "`main` hat ein Speicherleck, das beim Aufruf von `pruefe` in Zeile 6 entstanden ist"
       ],
       "korrekt": 0,
       "erklaerung": "Valgrind meldet nicht initialisierte Werte erst dann, wenn sie das Verhalten beeinflussen, also bei einem Sprung oder einer Ausgabe. Den Ursprung zeigt die Option `--track-origins=yes`: Dann nennt Valgrind die Stelle, an der der Wert entstanden ist, oft eine Variable ohne Initialisierung.",
       "begruendungen": [
-        "Richtig.",
+        "*Conditional jump … depends on uninitialised value* heisst: Ein `if` oder Vergleich in Zeile 6 nutzt einen nie gesetzten Wert. `--track-origins=yes` zeigt, woher er kommt.",
         "Das wäre `Invalid free()`.",
         "Lecks meldet Valgrind am Ende mit `definitely lost`."
       ]
@@ -129,17 +138,31 @@
       "typ": "multiple-choice",
       "frage": "Wie richtest du die CI sinnvoll ein?",
       "optionen": [
-        "Getrennte Jobs: ein normaler Build, ein Build mit ASan und UBSan, ein Build mit TSan",
-        "Ein einziger Build mit ASan und TSan zusammen",
-        "Sanitizer nur lokal, die CI baut nur Release"
+        "Getrennte Jobs: normaler Build, ein Build mit ASan und UBSan, einer mit TSan",
+        "Ein einziger Build mit ASan und TSan zusammen, damit die CI schnell bleibt",
+        "Sanitizer nur lokal laufen lassen, die CI baut und testet nur den Release-Build"
       ],
       "korrekt": 0,
       "erklaerung": "ASan und TSan schliessen sich aus, deshalb braucht es zwei instrumentierte Builds. Die Jobs laufen parallel, die Gesamtzeit steigt also kaum. Wichtig: Fehler der Sanitizer müssen den Job scheitern lassen (`halt_on_error=1`, `-fno-sanitize-recover=all`).",
       "begruendungen": [
-        "Richtig.",
+        "ASan und TSan schliessen sich aus, deshalb braucht es zwei instrumentierte Builds. Parallel laufend verlängern sie die Gesamtzeit kaum.",
         "Die Kombination wird von den Compilern abgelehnt.",
         "Lokal vergisst man es. Die CI sorgt dafür, dass es immer passiert."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "volatile-ist-keine-synchronisation",
+      "frage": "Ein Thread schreibt `daten = 42;` und setzt danach `fertig = true;`, ein anderer wartet mit `while (!fertig) {}` und liest dann `daten`. Ein Kollege behebt ein gemeldetes Data Race, indem er `bool fertig` zu `volatile bool fertig` macht. Warum ist das keine Lösung?",
+      "kernpunkte": [
+        "`volatile` verhindert nur, dass der Compiler Zugriffe wegoptimiert",
+        "`volatile` macht nichts atomar und ordnet Zugriffe zwischen Threads nicht",
+        "Es bleibt ein Data Race, auch auf `daten`, also undefiniertes Verhalten",
+        "Richtig: `std::atomic<bool>` oder ein Mutex"
+      ],
+      "musterantwort": "`volatile` sorgt nur dafür, dass der Compiler die Zugriffe auf `fertig` nicht wegoptimiert. Es macht sie weder atomar noch legt es eine Reihenfolge zwischen den Threads fest. Der Leser kann `fertig == true` sehen, aber noch den alten Wert von `daten`. Es bleiben Data Races auf beiden Variablen, also undefiniertes Verhalten. Richtig ist `std::atomic<bool> fertig` oder ein Mutex, das ordnet auch den Zugriff auf `daten`.",
+      "erklaerung": "TSan meldet die `volatile`-Variante weiterhin als Data Race. `std::atomic` mit der Standardordnung (`memory_order_seq_cst`) sorgt dafür, dass alles, was vor dem Setzen von `fertig` geschrieben wurde, nach dem Lesen von `true` sichtbar ist. Phase 5 vertieft das.",
+      "hinweis": "Wofür wurde `volatile` ursprünglich gemacht, und was sagt es über die Reihenfolge zwischen Threads?"
     }
   ],
   "praxis": "Bei nebenläufigem Code ist ein TSan-Job in der CI fast Pflicht. Data Races zeigen sich sonst erst unter Last beim Kunden. Und wenn du im Review `volatile` für die Kommunikation zwischen Threads siehst, ist das ein klarer Befund: Gemeint ist fast immer `std::atomic`. Ausnahme: Speicherzugriffe auf Hardware-Register, dort ist `volatile` richtig.",

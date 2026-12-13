@@ -231,7 +231,7 @@
         "Mit `bt` und `frame 1` den Aufrufer finden und dort korrigieren"
       ],
       "musterantwort": "`this=0x0` zeigt, dass jemand `wert()` über einen Nullzeiger aufgerufen hat. Das ist bereits undefiniertes Verhalten, bevor `wert()` überhaupt beginnt. Der Compiler darf deshalb annehmen, dass `this` nie null ist, und die Prüfung wegoptimieren. Statt das Symptom zu verstecken, gehe ich mit `bt` und `frame 1` zum Aufrufer und finde heraus, warum er einen Nullzeiger hat.",
-      "erklaerung": "GCC entfernt solche Prüfungen tatsächlich ab `-O2` (Option `-fdelete-null-pointer-checks`, standardmässig aktiv). Mit UBSan meldet `-fsanitize=null` den Aufruf über einen Nullzeiger schon an der Aufrufstelle.",
+      "erklaerung": "GCC entfernt solche Prüfungen in optimierten Builds tatsächlich (Option `-fdelete-null-pointer-checks`, auf den meisten Zielplattformen standardmässig aktiv). Mit UBSan meldet `-fsanitize=null` den Aufruf über einen Nullzeiger schon an der Aufrufstelle.",
       "hinweis": "Wo ist der Nullzeiger entstanden, und was darf der Compiler über `this` annehmen?"
     }
   ],
