@@ -9,19 +9,27 @@
     "Gute Commits und Commit-Nachrichten schreiben"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Die Historie eines Projekts ist ein Werkzeug: Mit `git bisect` sucht man den Commit, der einen Fehler eingeführt hat, mit `git blame` die Begründung einer Zeile, mit Cherry-Picks überträgt man Fixes. Das funktioniert nur mit sauberen Commits, und beim Aufräumen kann man fremde Arbeit zerstören.",
+    "kern": "Der Hash eines Commits ergibt sich aus Inhalt, Metadaten **und** Vorgänger. Das erklärt die Varianten des Zusammenführens:\n\n- **Merge** verbindet zwei Verläufe mit einem neuen Commit und schreibt nichts um. **Fast-Forward** rückt nur einen Zeiger vor.\n- **Rebase** spielt eigene Commits auf einer neuen Basis ab. Neuer Vorgänger heisst neuer Hash: Es entstehen **neue** Commits.\n- **Squash** fasst mehrere Commits zu einem zusammen.\n\nDaraus folgt die goldene Regel: Commits, auf denen andere aufbauen, schreibt man nicht um. Den eigenen Branch darf man aufräumen, muss ihn danach aber erzwungen pushen, und zwar so, dass fremde Änderungen nicht still überschrieben werden.\n\nEin guter Commit enthält eine logische Änderung, baut für sich und erklärt in der Nachricht das **Warum**.",
+    "merksatz": "Neuer Vorgänger, neuer Hash: Umschreiben nur, was niemand sonst benutzt.",
+    "spickzettel": [
+      "pipeline-stufen"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Was macht `git rebase main` auf deinem Feature-Branch?",
       "optionen": [
-        "Es setzt deine Commits neu auf den aktuellen Stand von `main` auf. Dabei entstehen neue Commits mit neuen Hashes",
-        "Es führt `main` per Merge-Commit in deinen Branch zusammen",
-        "Es löscht deinen Branch und erstellt ihn aus `main` neu"
+        "Es setzt deine Commits neu auf `main` auf, als neue Commits mit neuen Hashes",
+        "Es führt `main` mit einem Merge-Commit in deinen Branch zusammen",
+        "Es löscht deinen Branch und erstellt ihn aus dem Stand von `main` neu"
       ],
       "korrekt": 0,
       "erklaerung": "Rebase spielt deine Änderungen eine nach der anderen auf einer neuen Basis ab. Das Ergebnis sieht aus, als hättest du erst heute angefangen: eine gerade Historie ohne Merge-Commit. Weil sich die Basis ändert, ändern sich auch die Hashes. Das ist wichtig, sobald andere deinen Branch benutzen.",
       "begruendungen": [
-        "Richtig.",
+        "Rebase spielt deine Änderungen einzeln auf der neuen Basis ab. Weil sich der Vorgänger ändert, ändern sich auch die Hashes. Das ist wichtig, sobald andere den Branch benutzen.",
         "Das wäre `git merge main`.",
         "Deine Commits bleiben erhalten, nur neu angeordnet."
       ]
@@ -65,7 +73,7 @@
       "korrekt": 0,
       "erklaerung": "`--force-with-lease` überschreibt den Remote-Branch nur, wenn er noch auf dem Stand ist, den du zuletzt gesehen hast. Hat jemand anderes inzwischen dort gepusht, bricht der Befehl ab, statt dessen Arbeit zu vernichten. `--force` überschreibt ohne Rückfrage.",
       "begruendungen": [
-        "Richtig.",
+        "`--force-with-lease` überschreibt nur, wenn der Remote-Branch noch auf dem Stand ist, den du zuletzt gesehen hast. Sonst bricht der Befehl ab, statt fremde Arbeit zu löschen.",
         "Funktioniert, kann aber Commits anderer still löschen.",
         "Umständlich, schliesst offene Pull Requests und hat dasselbe Risiko wie `--force`."
       ]
@@ -79,19 +87,18 @@
       "typ": "multiple-choice",
       "frage": "Welche Commit-Nachricht ist am hilfreichsten?",
       "optionen": [
-        "„Verhindere Überlauf im CRC-Puffer bei Nachrichten über 255 Byte“, darunter ein Absatz zur Ursache und zum Ticket",
-        "„Fix“",
-        "„Änderungen von heute“",
-        "„WIP“"
+        "„Verhindere Überlauf im CRC-Puffer“, darunter Ursache und Ticket",
+        "„Fix“, darunter die vollständige Liste aller geänderten Dateien",
+        "„Änderungen vom 14. März“, darunter ein Link zum Pull Request",
+        "„WIP: CRC-Puffer“, darunter der Hinweis, dass Tests noch fehlen"
       ],
       "korrekt": 0,
-      "fest": true,
-      "erklaerung": "In zwei Jahren liest jemand diese Nachricht über `git blame`, vielleicht du selbst. Nur die erste sagt, was das Problem war und warum der Code so aussieht. Zwischenstände mit „WIP“ räumt man vor dem Pull Request auf.",
+      "erklaerung": "In zwei Jahren liest jemand diese Nachricht über `git blame`, vielleicht du selbst. Nur die Nachricht zum CRC-Puffer sagt, was das Problem war und warum der Code so aussieht. Zwischenstände mit „WIP“ räumt man vor dem Pull Request auf.",
       "begruendungen": [
-        "Richtig.",
-        "Was wurde gefixt, und warum?",
-        "Beschreibt den Zeitpunkt, nicht den Inhalt.",
-        "Ein Zwischenstand gehört nicht in die geteilte Historie."
+        "Der Betreff sagt im Imperativ, was die Änderung bewirkt, der Text erklärt das Warum. In zwei Jahren findet man so über `git blame` die Ursache.",
+        "Welche Dateien sich geändert haben, zeigt der Diff ohnehin. „Fix“ sagt nicht, was gefixt wurde und warum.",
+        "Datum und Link beschreiben Zeitpunkt und Ort, nicht den Inhalt.",
+        "Ein Zwischenstand gehört nicht in die geteilte Historie. Vor dem Pull Request räumt man ihn auf."
       ]
     },
     {
@@ -122,7 +129,8 @@
         "amend",
         "squash"
       ],
-      "erklaerung": "`--fixup` erzeugt einen Commit mit dem Betreff `fixup! …`. `--autosquash` ordnet ihn beim interaktiven Rebase automatisch hinter den Ziel-Commit ein und verschmilzt beide. So bleibt jeder Commit in sich korrekt. `--amend` würde nur den **letzten** Commit ändern."
+      "erklaerung": "`--fixup` erzeugt einen Commit mit dem Betreff `fixup! …`. `--autosquash` ordnet ihn beim interaktiven Rebase automatisch hinter den Ziel-Commit ein und verschmilzt beide. So bleibt jeder Commit in sich korrekt. `--amend` würde nur den **letzten** Commit ändern.",
+      "hinweis": "Der erste Schritt markiert einen Korrektur-Commit, der zweite sortiert ihn beim Rebase automatisch ein."
     },
     {
       "typ": "terminal-deuten",
@@ -138,17 +146,31 @@
         ]
       },
       "optionen": [
-        "Der aktuelle Branch hat `5`, `feature/retry` hat `3`. Du entscheidest, was richtig ist, entfernst die Markierungen und markierst die Datei mit `git add` als gelöst",
-        "Git hat beide Werte übernommen, der Compiler nimmt den ersten",
-        "Die Datei ist beschädigt und muss aus dem Backup geholt werden"
+        "`HEAD` hat `5`, `feature/retry` hat `3`; du entscheidest und löst mit `git add`",
+        "Git hat beide Werte übernommen, und der Compiler verwendet den ersten",
+        "Die Datei ist beschädigt und muss aus dem letzten Backup geholt werden"
       ],
       "korrekt": 0,
       "erklaerung": "Zwischen `<<<<<<<` und `=======` steht deine Seite (`HEAD`), danach die andere. Git kann nicht wissen, welcher Wert fachlich richtig ist. Oft ist es eine Kombination. Frag im Zweifel die Person, die die andere Änderung gemacht hat. Danach: bauen, testen, `git add`, `git commit` (bzw. `git rebase --continue`).",
       "begruendungen": [
-        "Richtig.",
+        "Zwischen `<<<<<<<` und `=======` steht die eigene Seite, danach die andere. Git kann nicht wissen, was fachlich richtig ist: entscheiden, Markierungen entfernen, `git add`.",
         "Mit den Markierungen kompiliert die Datei gar nicht.",
         "Konfliktmarkierungen sind normal und gewollt."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "force-push-geteilt-erklaeren",
+      "frage": "Kim und Luca arbeiten gemeinsam auf `feature/can`. Kim rebased den Branch auf `main` und pusht mit `git push --force`. Kurz darauf fehlen Lucas Commits von heute Morgen auf dem Remote. Erkläre, was passiert ist und wie es zu vermeiden gewesen wäre.",
+      "kernpunkte": [
+        "Rebase erzeugt neue Commits, der Remote-Branch muss überschrieben werden",
+        "`--force` überschreibt ohne Prüfung, auch inzwischen gepushte Commits von Luca",
+        "`--force-with-lease` hätte abgebrochen, weil der Remote sich verändert hatte",
+        "Geteilte Branches nicht rebasen, sondern `main` hineinmergen oder sich absprechen"
+      ],
+      "musterantwort": "Der Rebase hat neue Commits erzeugt, deshalb musste Kim den Remote-Branch überschreiben. `--force` prüft dabei nichts und hat auch Lucas Commits entfernt, die inzwischen gepusht waren. `--force-with-lease` hätte abgebrochen, weil der Remote nicht mehr auf dem Stand war, den Kim kannte. Grundsätzlich rebased man geteilte Branches nicht, sondern mergt `main` hinein oder spricht sich vorher ab.",
+      "erklaerung": "Verloren ist die Arbeit meist nicht: Luca hat die Commits noch lokal, und `git reflog` zeigt frühere Stände. Der Aufwand und das Risiko entstehen trotzdem, und bei einem gemeinsamen Branch ist das Vertrauen schnell weg.",
+      "hinweis": "Was prüft `--force` vor dem Überschreiben, und was prüft `--force-with-lease`?"
     }
   ],
   "praxis": "Eine saubere Historie ist ein Werkzeug, kein Selbstzweck: Sie macht `git bisect`, `git blame` und Cherry-Picks auf Release-Branches erst brauchbar. Im Review schaust du deshalb auch auf die Commits: Ist jeder in sich lauffähig? Erklären die Nachrichten das Warum? Und bei Konflikten gilt: lieber kurz mit der anderen Person sprechen, als zu raten.",
