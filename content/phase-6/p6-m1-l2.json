@@ -9,6 +9,11 @@
     "Fallen bei Lese-Ändere-Schreibe-Zugriffen auf Register erkennen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Ein Mikrocontroller hat keine Befehle wie „sende Byte über UART“. Hardware wird gesteuert, indem die CPU an bestimmte Adressen schreibt oder von ihnen liest. Der Compiler hält diese Adressen aber für gewöhnlichen Speicher und optimiert entsprechend.",
+    "kern": "Bei **Memory-mapped I/O** liegen die Register jeder Peripherie an festen Adressen. Zugriffe darauf haben **Seiteneffekte**: Die Hardware ändert Statusbits von selbst, Lesen kann ein Flag löschen, Schreiben startet eine Übertragung.\n\nFür den Optimierer ist Speicher nur, was das Programm selbst schreibt. Ändert sich ein Wert „von aussen“, darf er ihn trotzdem einmal lesen und wiederverwenden.\n\n`volatile` verbietet das: Jeder Zugriff auf ein `volatile`-Objekt ist beobachtbar und findet genau so oft und in der Reihenfolge statt, wie er im Code steht, relativ zu anderen `volatile`-Zugriffen.\n\nWas `volatile` **nicht** tut: Es macht nichts unteilbar und synchronisiert keine Threads. `reg |= bit` bleibt Lesen, Ändern, Schreiben, und ein Interrupt kann dazwischenkommen. Für geteilte Daten gibt es `std::atomic`, für Bits viele Chips Set- und Reset-Register.",
+    "merksatz": "`volatile` erzwingt jeden einzelnen Zugriff auf ein Register, macht aber keinen Zugriff unteilbar."
+  },
   "schritte": [
     {
       "typ": "code-lesen",
@@ -23,17 +28,18 @@
         ]
       },
       "optionen": [
-        "Das Register nur einmal lesen und bei 0 für immer in der Schleife bleiben",
-        "Bei jedem Durchlauf neu lesen, wie geschrieben",
-        "Die Schleife gar nicht übersetzen, weil Zeiger auf feste Adressen verboten sind"
+        "Das Register nur einmal lesen und dann eventuell endlos warten",
+        "Das Register bei jedem Durchlauf neu lesen, genau wie geschrieben",
+        "Einen Fehler melden: Zeiger auf feste Adressen sind verboten"
       ],
       "korrekt": 0,
       "erklaerung": "Für den Compiler ist `*status` normaler Speicher, den in der Schleife niemand ändert. Also darf er den Wert einmal lesen und das Ergebnis wiederverwenden. Dass die **Hardware** den Wert ändert, weiss er nicht. Genau dafür gibt es `volatile`.",
       "begruendungen": [
-        "Richtig. Ein typischer Fehler, der nur mit Optimierung auftritt.",
+        "Für den Compiler ändert niemand `*status` in der Schleife. Er darf den Wert einmal lesen und wiederverwenden; ist das Bit dann 0, hängt die Schleife für immer.",
         "Das ist nur mit `volatile` garantiert.",
         "Zeiger auf feste Adressen sind in Embedded-Code normal."
-      ]
+      ],
+      "hinweis": "Woher soll der Compiler wissen, dass sich der Wert an dieser Adresse ohne Zutun des Programms ändert?"
     },
     {
       "typ": "erklaerung",
@@ -49,7 +55,8 @@
       },
       "luecken": [{ "loesungen": ["volatile"] }, { "loesungen": ["volatile"] }],
       "auswahl": ["volatile", "volatile", "const", "static"],
-      "erklaerung": "`volatile` gehört zum Typ, auf den gezeigt wird: `volatile std::uint32_t*`. Das `const` nach dem Stern macht den Zeiger selbst unveränderlich, die Adresse ist ja fest. In der Praxis benutzt man fertige Register-Definitionen des Herstellers (CMSIS), die genau so gebaut sind."
+      "erklaerung": "`volatile` gehört zum Typ, auf den gezeigt wird: `volatile std::uint32_t*`. Das `const` nach dem Stern macht den Zeiger selbst unveränderlich, die Adresse ist ja fest. In der Praxis benutzt man fertige Register-Definitionen des Herstellers (CMSIS), die genau so gebaut sind.",
+      "hinweis": "Welches Schlüsselwort verbietet dem Compiler, Zugriffe auf das Register wegzulassen oder zusammenzufassen, und zu welchem Typ gehört es?"
     },
     {
       "typ": "zuordnen",
@@ -66,15 +73,15 @@
       "typ": "multiple-choice",
       "frage": "`*odr |= (1u << 5);` setzt Pin 5 eines Ports. Gleichzeitig ändert eine Interrupt-Routine Pin 3 desselben Ports. Was kann schiefgehen?",
       "optionen": [
-        "Der Interrupt kommt zwischen Lesen und Schreiben. Danach überschreibt das Hauptprogramm die Änderung an Pin 3 mit dem alten Wert",
-        "Nichts, `|=` ist ein einziger Befehl",
-        "Der Pin wird doppelt gesetzt"
+        "Die Änderung der ISR an Pin 3 geht wieder verloren",
+        "Nichts, denn `|=` ist auf der CPU ein einziger Befehl",
+        "Pin 5 wird zweimal geschrieben und flackert dabei kurz auf"
       ],
       "korrekt": 0,
       "erklaerung": "`|=` ist auf Maschinenebene drei Schritte: lesen, ändern, schreiben. Ein Interrupt dazwischen geht verloren. Viele Mikrocontroller bieten deshalb Set- und Reset-Register wie `BSRR` beim STM32: Ein einziger Schreibzugriff setzt oder löscht genau die gewünschten Bits, ohne vorher zu lesen.",
       "begruendungen": [
-        "Richtig.",
-        "Im Quelltext ja, in der Hardware nicht.",
+        "`|=` liest, ändert und schreibt. Kommt der Interrupt zwischen Lesen und Schreiben, schreibt das Hauptprogramm den alten Wert von Pin 3 zurück.",
+        "Im Quelltext ja, in der Hardware nicht: Ein Cortex-M braucht Laden, Verknüpfen und Speichern.",
         "Das Problem ist nicht Pin 5, sondern der verlorene Wert von Pin 3."
       ]
     },
@@ -99,23 +106,37 @@
         ]
       },
       "fehlerZeile": 1,
-      "erklaerung": "Die Member der Struktur sind nicht `volatile`. Der Compiler darf `SR` deshalb einmal lesen und in einem Register behalten. Richtig: `struct UartRegs { volatile std::uint32_t SR; volatile std::uint32_t DR; };`, genau wie in den CMSIS-Headern der Hersteller. Zeile 5 ist nur der Ort, an dem sich der Fehler zeigt."
+      "erklaerung": "Die Member der Struktur sind nicht `volatile`. Der Compiler darf `SR` deshalb einmal lesen und in einem Register behalten. Richtig: `struct UartRegs { volatile std::uint32_t SR; volatile std::uint32_t DR; };`, genau wie in den CMSIS-Headern der Hersteller. Zeile 5 ist nur der Ort, an dem sich der Fehler zeigt.",
+      "hinweis": "Wo im Code erfährt der Compiler, dass sich `SR` ohne Zutun des Programms ändern kann?"
     },
     {
       "typ": "multiple-choice",
       "frage": "C++20 hat `reg++` und `reg += 1` auf `volatile`-Objekten als veraltet markiert. Warum?",
       "optionen": [
-        "Sie sehen wie ein Zugriff aus, sind aber ein Lesen und ein Schreiben. Das verschleiert Lese-Ändere-Schreibe-Probleme",
-        "Weil `volatile` in C++20 abgeschafft wurde",
-        "Weil diese Operatoren auf Mikrocontrollern zu langsam sind"
+        "Sie verbergen, dass Lesen und Schreiben getrennte Zugriffe sind",
+        "Weil `volatile` in C++20 abgeschafft und ersetzt wurde",
+        "Weil diese Operatoren auf Registern langsamer sind als `=`"
       ],
       "korrekt": 0,
       "erklaerung": "Die Absicht war, Code ehrlicher zu machen: `reg = reg + 1;` zeigt beide Zugriffe. Nach Rückmeldungen aus der Embedded-Welt hat C++23 die bitweisen Varianten `|=`, `&=` und `^=` wieder erlaubt, weil sie in Register-Code allgegenwärtig sind. `++` und `+=` auf `volatile` bleiben veraltet.",
       "begruendungen": [
-        "Richtig.",
+        "`reg += 1` sieht wie ein Zugriff aus, ist aber ein Lesen und ein Schreiben. Das verschleiert Lese-Ändere-Schreibe-Probleme bei Registern.",
         "`volatile` gibt es weiterhin, es ist für Register unverzichtbar.",
         "Die Geschwindigkeit ist gleich, es geht um Klarheit."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "volatile-nicht-atomar",
+      "frage": "Eine ISR schreibt einen Zeitstempel in `volatile std::uint64_t zeit;`, die Hauptschleife liest ihn. Auf einem Cortex-M4 sieht die Hauptschleife gelegentlich Werte, die Sekunden in der Zukunft oder Vergangenheit liegen. `volatile` ist doch gesetzt. Was passiert, und wie behebst du es?",
+      "kernpunkte": [
+        "`volatile` erzwingt jeden Zugriff, macht ihn aber nicht unteilbar",
+        "Ein 64-Bit-Wert ist auf dem 32-Bit-Kern nicht als ein unteilbarer Zugriff garantiert",
+        "Kommt die ISR zwischen den beiden Hälften, mischt die Hauptschleife alte und neue Hälfte",
+        "Abhilfe: beim Lesen Interrupts kurz sperren, oder zweimal lesen, bis beide Werte gleich sind"
+      ],
+      "musterantwort": "`volatile` sorgt nur dafür, dass jeder Zugriff tatsächlich stattfindet, nicht dafür, dass er unteilbar ist. Den 64-Bit-Wert liest der 32-Bit-Kern in zwei Hälften. Schreibt die ISR genau dazwischen, setzt die Hauptschleife eine alte und eine neue Hälfte zusammen, und bei einem Übertrag zwischen den Hälften liegt das Ergebnis weit daneben. Abhilfe: beim Lesen kurz die Interrupts sperren oder so lange zweimal lesen, bis beide Werte übereinstimmen.",
+      "hinweis": "Wie viele Speicherzugriffe braucht ein 32-Bit-Kern für einen 64-Bit-Wert, und was garantiert `volatile` darüber?"
     }
   ],
   "praxis": "Ein fehlendes `volatile` ist ein Klassiker: Im Debug-Build funktioniert alles, im Release-Build hängt das Gerät. Umgekehrt ist `volatile` für Variablen, die zwischen ISR und Hauptprogramm geteilt werden, oft nicht genug. Im Review fragst du deshalb bei jedem `volatile`: Ist das ein Hardware-Register? Wenn nicht, ist `std::atomic` oder ein kritischer Abschnitt meist die richtige Wahl.",
