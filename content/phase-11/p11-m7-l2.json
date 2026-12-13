@@ -9,6 +9,14 @@
     "Risiken, Kompromisse und Sensitivitätspunkte benennen"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "„Das System soll schnell und sicher sein“ hilft bei keiner Entscheidung, denn jedes System soll das. Erst wenn eine Qualität messbar beschrieben ist, kann man prüfen, ob eine Architektur sie erfüllt, und sehen, was sie kostet.",
+    "kern": "Ein **Qualitätsszenario** macht eine Qualität überprüfbar. Es hat sechs Teile: **Quelle**, **Stimulus**, **Umgebung**, **Artefakt**, **Reaktion** und **Mass**. Das Mass macht es testbar, etwa „innerhalb von 10 ms“ oder „in einem Tag“.\n\nMit solchen Szenarien bewertet die **ATAM** (*Architecture Tradeoff Analysis Method*) des SEI eine Architektur. Man priorisiert die Szenarien in einem **Qualitätsbaum** und spielt die wichtigsten gegen den Entwurf durch. Festgehalten werden:\n\n- **Risiken**: Entscheidungen, die ein Szenario gefährden\n- **Nicht-Risiken**: Entscheidungen, die nachweislich tragen\n- **Sensitivitätspunkte**: Eine Qualität hängt stark von einem Parameter ab\n- **Kompromisse** (*trade-offs*): Eine Entscheidung verbessert eine Qualität und verschlechtert eine andere",
+    "merksatz": "Ohne Mass ist eine Qualitätsanforderung nur ein Wunsch.",
+    "spickzettel": [
+      "architekturmuster"
+    ]
+  },
   "schritte": [
     {
       "typ": "zuordnen",
@@ -27,16 +35,16 @@
       "typ": "multiple-choice",
       "frage": "Welches ist ein gutes Szenario für **Änderbarkeit**?",
       "optionen": [
-        "Ein Entwickler ersetzt den Temperatursensor durch ein anderes Modell. Nur der Treiber wird geändert, die Änderung ist in einem Tag erledigt und getestet",
-        "Die Software soll leicht änderbar sein",
-        "Der Code hat eine zyklomatische Komplexität unter 10"
+        "Sensor durch anderes Modell ersetzen: Nur der Treiber ändert sich, in einem Tag erledigt und getestet",
+        "Die Software soll leicht änderbar, gut erweiterbar und für alle Entwickler im Team gut verständlich sein",
+        "Jede Funktion hat eine zyklomatische Komplexität unter 10, geprüft in der CI"
       ],
       "korrekt": 0,
       "erklaerung": "Das Szenario nennt eine konkrete, wahrscheinliche Änderung und wie gross ihr Aufwand sein darf. Daraus folgt eine Architekturentscheidung: ein Sensor-Interface mit HAL. Codemetriken wie Komplexität sind nützlich, sagen aber nichts darüber, ob die Struktur zu den erwarteten Änderungen passt.",
       "begruendungen": [
-        "Richtig.",
-        "Das ist ein Wunsch, kein überprüfbares Szenario.",
-        "Das ist eine Codemetrik, keine Qualitätsanforderung an die Architektur."
+        "Das Szenario nennt eine konkrete, wahrscheinliche Änderung und den erlaubten Aufwand. Daraus folgt eine Entscheidung, etwa ein Sensor-Interface mit HAL.",
+        "Das ist ein Wunsch ohne Stimulus und ohne Mass, also nicht überprüfbar.",
+        "Das ist eine Codemetrik. Sie sagt nicht, ob die Struktur zu den erwarteten Änderungen passt."
       ]
     },
     {
@@ -47,17 +55,18 @@
     {
       "typ": "multiple-choice",
       "frage": "Ein Event-Bus macht das System leicht erweiterbar, erhöht aber die Latenz und erschwert den Nachweis der Reaktionszeit für den Not-Halt. Wie nennt man das in ATAM?",
-      "optionen": ["Einen Kompromiss (*trade-off*)", "Einen Sensitivitätspunkt", "Ein Nicht-Risiko"],
+      "optionen": ["Einen Kompromiss", "Einen Sensitivitätspunkt", "Ein Nicht-Risiko"],
       "korrekt": 0,
       "erklaerung": "Eine Entscheidung verbessert eine Qualität (Erweiterbarkeit) und verschlechtert eine andere (Leistung, Nachweisbarkeit). Eine typische Lösung: Der Not-Halt wird nicht über den Bus geführt, sondern über einen direkten, hochpriorisierten Pfad oder sogar in Hardware. Der Bus bleibt für alles andere.",
       "begruendungen": [
-        "Richtig.",
-        "Ein Sensitivitätspunkt betrifft eine einzelne Qualität, hier sind es zwei gegenläufige.",
-        "Hier besteht gerade ein Spannungsfeld."
+        "Die Entscheidung verbessert eine Qualität (Erweiterbarkeit) und verschlechtert eine andere (Reaktionszeit). Das ist ein Kompromiss, englisch *trade-off*.",
+        "Ein Sensitivitätspunkt betrifft eine einzelne Qualität, hier wirken zwei gegeneinander.",
+        "Hier ist gerade eine wichtige Qualität gefährdet, das ist kein Nicht-Risiko."
       ]
     },
     {
       "typ": "fehler-finden",
+      "hinweis": "Prüfe bei jedem Eintrag, ob er im Fehlerfall hält, was die Einordnung verspricht. Denk an eine hängende Hauptschleife.",
       "frage": "In dieser Bewertung eines Firmware-Entwurfs ist ein Eintrag falsch eingeordnet. Welcher?",
       "code": {
         "sprache": "text",
@@ -83,6 +92,19 @@
         "Risiken, Kompromisse und Massnahmen festhalten und verfolgen"
       ],
       "erklaerung": "Der Nutzen liegt nicht im Dokument, sondern im gemeinsamen Verständnis und in den Massnahmen. Plane die Bewertung früh, wenn Änderungen noch günstig sind, und wiederhole sie bei grossen Änderungen."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "szenario-formulieren-erklaeren",
+      "frage": "Ein Produktmanager sagt: „Das Gerät muss zuverlässig sein.“ Mach daraus ein überprüfbares Qualitätsszenario und erkläre, warum diese Form besser ist.",
+      "kernpunkte": [
+        "Ein konkretes Szenario mit Stimulus, Umgebung, Artefakt, Reaktion und Mass",
+        "Das Mass macht die Anforderung testbar",
+        "Das Szenario führt zu einer konkreten Architekturentscheidung"
+      ],
+      "musterantwort": "Beispiel: Fällt während eines Firmware-Updates im Feldbetrieb der Strom aus, startet das Gerät mit der vorherigen Firmware, in 100 % der Fälle innerhalb von 30 s. Das Mass macht es testbar, denn man kann den Stromausfall nachstellen. Und es führt zu einer Entscheidung, hier zwei Firmware-Slots (A/B). „Zuverlässig“ allein lässt dagegen jede Architektur als passend erscheinen.",
+      "erklaerung": "Ein Wort wie „zuverlässig“ steht meist für mehrere Szenarien: Updates, Stromausfall, Sensorausfall, Dauerbetrieb. Jedes davon bekommt ein eigenes Szenario und eine Priorität im Qualitätsbaum.",
+      "hinweis": "Wähle eine konkrete Situation, in der Zuverlässigkeit zählt. Woran würde man messen, ob das Gerät sie besteht?"
     }
   ],
   "praxis": "Als Senior-Entwickler moderierst du solche Bewertungen oder bringst die richtigen Fragen ein: Was passiert, wenn …? Wie lange darf …? Was kostet es, wenn …? Qualitätsszenarien sind auch ein hervorragendes Werkzeug in Gesprächen mit Produktverantwortlichen: Sie machen sichtbar, dass jede Qualität ihren Preis hat und priorisiert werden muss.",
