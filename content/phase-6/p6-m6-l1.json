@@ -9,19 +9,24 @@
     "Abtastrate und einfache Filter sinnvoll wählen"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Sensoren für Temperatur, Strom oder Batteriespannung liefern eine Spannung, keine Zahl. Der ADC übersetzt sie, und jede Unachtsamkeit dabei, ob Überlauf, falsche Abtastrate oder Rauschen, wird direkt zum Messfehler.",
+    "kern": "Ein ADC mit *n* Bit teilt den Bereich von 0 bis zur **Referenzspannung** Vref in 2ⁿ Stufen. Der Rohwert sagt, in welcher Stufe die Eingangsspannung liegt:\n\n`U ≈ Rohwert · Vref / 2ⁿ`\n\nAuf Mikrocontrollern rechnet man das oft ganzzahlig in Millivolt. Dann gilt: **zuerst multiplizieren, dann teilen**, und das Produkt in einem Typ rechnen, der breit genug ist. Ein `int` hat nicht überall 32 Bit.\n\nDie meisten Mikrocontroller-ADCs laden vor der Wandlung einen kleinen Kondensator auf die Eingangsspannung (Sample and Hold). Bei hochohmigen Quellen braucht das mehr **Abtastzeit**.\n\nNach dem **Abtasttheorem** muss man mehr als doppelt so schnell abtasten wie die höchste Frequenz im Signal. Sonst erscheinen hohe Frequenzen als falsche tiefe (**Aliasing**), und das lässt sich danach nicht mehr korrigieren. Gegen Rauschen in den letzten Bits hilft ein digitales Filter.",
+    "merksatz": "Rohwert · Vref / 2ⁿ, ganzzahlig erst multiplizieren und dann teilen, und schneller als doppelt so schnell wie das Signal abtasten."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Ein 12-Bit-ADC mit einer Referenzspannung von 3,3 V liefert den Rohwert `2048`. Welche Spannung liegt etwa am Eingang?",
-      "optionen": ["etwa 1,65 V", "etwa 2,05 V", "etwa 3,3 V", "etwa 0,8 V"],
-      "korrekt": 0,
+      "optionen": ["etwa 0,8 V", "etwa 1,65 V", "etwa 2,05 V", "etwa 3,3 V"],
+      "korrekt": 1,
       "fest": true,
       "erklaerung": "Ein 12-Bit-ADC teilt den Bereich von 0 bis Vref in 4096 Stufen. Spannung = Rohwert · Vref / 4096 = 2048 · 3,3 V / 4096 = 1,65 V. Eine Stufe (*LSB*) entspricht hier etwa 0,8 mV.",
       "begruendungen": [
-        "Richtig.",
+        "Das ist etwa ein Viertel des Bereichs.",
+        "Ein 12-Bit-ADC teilt 0 bis Vref in 4096 Stufen: 2048 · 3,3 V / 4096 = 1,65 V, also genau die Hälfte.",
         "Der Rohwert ist keine Millivolt-Angabe.",
-        "Das wäre der Vollausschlag bei 4095.",
-        "Das ist etwa ein Viertel des Bereichs."
+        "Das wäre der Vollausschlag bei 4095."
       ]
     },
     {
@@ -41,16 +46,17 @@
           "}"
         ]
       },
-      "optionen": ["`3299`", "`3300`", "`0`", "`4095`"],
-      "korrekt": 0,
+      "optionen": ["`4095`", "`3300`", "`3299`", "`0`"],
+      "korrekt": 2,
       "fest": true,
       "erklaerung": "4095 · 3300 = 13 513 500, geteilt durch 4096 ergibt 3299,2, ganzzahlig also 3299. Wichtig ist die Reihenfolge: zuerst multiplizieren, dann teilen. Umgekehrt (`roh / 4096 * 3300`) ergäbe der Ausdruck für jeden Rohwert 0.",
       "begruendungen": [
-        "Richtig.",
+        "Das ist der Rohwert selbst.",
         "Der Vollausschlag ist 4095 von 4096 Stufen, also knapp darunter.",
-        "Das passiert nur, wenn man zuerst teilt.",
-        "Das ist der Rohwert selbst."
-      ]
+        "4095 · 3300 = 13 513 500, geteilt durch 4096 ergibt 3299,2. Die Ganzzahldivision schneidet ab: 3299.",
+        "Das passiert nur, wenn man zuerst teilt."
+      ],
+      "hinweis": "Rechne 4095 · 3300 aus und teile ganzzahlig durch 4096."
     },
     {
       "typ": "fehler-finden",
@@ -66,7 +72,8 @@
         ]
       },
       "fehlerZeile": 3,
-      "erklaerung": "`roh * mv_pro_1024` wird in `unsigned int` gerechnet, also in 16 Bit. Schon bei `roh = 14` übersteigt das Produkt 65 535 und läuft über. Dass das Ergebnis danach einem `uint32_t` zugewiesen wird, hilft nicht mehr. Richtig: `uint32_t{roh} * mv_pro_1024 / 1024`. Auf einem 32-Bit-Cortex-M tritt der Fehler nicht auf. Gerade deshalb fällt er bei einer Portierung auf."
+      "erklaerung": "`roh * mv_pro_1024` wird in `unsigned int` gerechnet, also in 16 Bit. Schon bei `roh = 14` übersteigt das Produkt 65 535 und läuft über. Dass das Ergebnis danach einem `uint32_t` zugewiesen wird, hilft nicht mehr. Richtig: `uint32_t{roh} * mv_pro_1024 / 1024`. Auf einem 32-Bit-Cortex-M tritt der Fehler nicht auf. Gerade deshalb fällt er bei einer Portierung auf.",
+      "hinweis": "In welchem Typ und mit wie vielen Bits wird `roh * mv_pro_1024` auf dem AVR gerechnet?"
     },
     {
       "typ": "erklaerung",
@@ -77,14 +84,14 @@
       "typ": "multiple-choice",
       "frage": "Ein Vibrationssensor liefert Anteile bis 800 Hz. Welche Abtastrate ist mindestens nötig, um diese Anteile korrekt zu erfassen?",
       "optionen": [
-        "Mehr als 1600 Hz, in der Praxis eher 4 bis 10 kHz",
-        "800 Hz",
-        "400 Hz, wegen des Mittelwerts"
+        "Mehr als 1600 Hz",
+        "800 Hz, also die Signalfrequenz selbst",
+        "400 Hz, mit einem Mittelwertfilter danach"
       ],
       "korrekt": 0,
       "erklaerung": "Nach Nyquist braucht es mehr als die doppelte Signalfrequenz. Weil reale Filter nicht perfekt sind, wählt man deutlich mehr. Mit 800 Hz würde ein 800-Hz-Anteil als Gleichspannung erscheinen.",
       "begruendungen": [
-        "Richtig.",
+        "Nach dem Abtasttheorem braucht es mehr als die doppelte höchste Signalfrequenz. Weil reale Filter nicht perfekt sind, wählt man in der Praxis eher 4 bis 10 kHz.",
         "Damit würde man jede Schwingung nur einmal treffen, und das Signal erschiene konstant.",
         "Zu tiefe Abtastung erzeugt Aliasing, ein Mittelwert macht das nicht rückgängig."
       ]
@@ -105,25 +112,39 @@
         ]
       },
       "optionen": [
-        "Sie glättet es: Jeder neue Wert fliesst nur zu 1/16 ein, der interne Zustand wird mit 4 zusätzlichen Nachkommabits geführt",
-        "Sie bildet den Mittelwert der letzten 16 Werte exakt",
-        "Sie verstärkt das Signal um den Faktor 16"
+        "Sie glättet es: Jeder neue Wert zählt nur zu 1/16",
+        "Sie bildet den exakten Mittelwert der letzten 16 Werte",
+        "Sie verstärkt das Signal samt Rauschen um Faktor 16"
       ],
       "korrekt": 0,
       "erklaerung": "Das ist der exponentielle Mittelwert in Festkomma. Die Skalierung mit 16 verhindert, dass kleine Änderungen durch die Ganzzahldivision verloren gehen. Ein echter gleitender Mittelwert über 16 Werte bräuchte einen Puffer mit 16 Einträgen.",
       "begruendungen": [
-        "Richtig.",
+        "Jeder neue Wert fliesst nur zu 1/16 ein, ältere wirken abklingend nach. Der Zustand wird mit 4 zusätzlichen Nachkommabits geführt.",
         "Ältere Werte wirken hier immer schwächer nach, verschwinden aber nie ganz. Das ist kein Fenster über 16 Werte.",
         "Die Skalierung wird beim Auslesen wieder herausgerechnet."
-      ]
+      ],
+      "hinweis": "Welcher Anteil der Differenz zwischen neuem Wert und bisherigem Zustand kommt pro Aufruf dazu?"
     },
     {
       "typ": "lueckentext",
       "frage": "Ergänze.",
       "text": "Ein 12-Bit-ADC unterscheidet {{?}} Stufen. Wer zu langsam abtastet, erhält {{?}}.",
-      "luecken": [{ "loesungen": ["4096"] }, { "loesungen": ["Aliasing"] }],
+      "luecken": [{"loesungen": ["4096"]}, {"loesungen": ["Aliasing", "Alias-Effekte", "Alias-Effekt"]}],
       "auswahl": ["4096", "Aliasing", "1024", "Jitter"],
-      "erklaerung": "2¹² = 4096. Aliasing lässt sich nach der Abtastung nicht mehr korrigieren, nur davor verhindern."
+      "erklaerung": "2¹² = 4096. Aliasing lässt sich nach der Abtastung nicht mehr korrigieren, nur davor verhindern.",
+      "hinweis": "Die erste Lücke ist 2 hoch die Bitzahl, die zweite der Fachbegriff für falsche tiefe Frequenzen."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "adc-hochohmig",
+      "frage": "Eine Batteriespannung wird über einen Spannungsteiler aus zwei 1-MΩ-Widerständen gemessen, damit er wenig Strom zieht. Der ADC liefert zu tiefe und unruhige Werte, obwohl die Batterie ruhig ist. Was ist die wahrscheinliche Ursache, und was änderst du?",
+      "kernpunkte": [
+        "Die Quelle ist hochohmig, der Sample-Kondensator lädt sich in der Abtastzeit nicht voll auf",
+        "Abhilfe: längere Abtastzeit einstellen oder einen Kondensator direkt am ADC-Eingang",
+        "Das Rauschen der letzten Bits glättet ein digitales Filter wie der exponentielle Mittelwert"
+      ],
+      "musterantwort": "Vor jeder Wandlung muss der ADC seinen Sample-Kondensator über den Eingang aufladen. Durch 1 MΩ fliesst dafür nur wenig Strom, und in der eingestellten Abtastzeit wird der Kondensator nicht voll geladen: Die Werte sind zu tief und schwanken. Abhilfe ist eine längere Abtastzeit im ADC oder ein Kondensator direkt am Eingang, der als Ladungsreserve dient. Das übliche Rauschen der letzten Bits glätte ich danach mit einem exponentiellen Mittelwert.",
+      "hinweis": "Was muss vor jeder Wandlung über den Eingangswiderstand geschehen, und wie lange dauert das bei 1 MΩ?"
     }
   ],
   "praxis": "Messwerte sind in fast jedem Embedded-Produkt zentral: Batteriespannung, Temperatur, Strom im Motor. Typische Review-Punkte: Wird die Referenzspannung kalibriert (viele STM32 haben dafür einen Werkskalibrierwert im Flash)? Reicht die Abtastzeit für die Quellimpedanz? Gibt es einen Überlauf in der Umrechnung? Ist das Filter so träge, dass Schutzabschaltungen zu spät kommen?",
