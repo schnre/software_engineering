@@ -9,20 +9,28 @@
     "Pipeline-Jobs von Freestyle-Jobs unterscheiden"
   ],
   "dauerMinuten": 5,
+  "theorie": {
+    "warum": "Ein einzelner Build-Server stösst schnell an Grenzen: Linux, Windows und ARM-Firmware brauchen verschiedene Toolchains, ein Prüfstand hängt an einem bestimmten Rechner, und jeder Build führt fremden Code aus. Jenkins trennt deshalb die Steuerung von der Ausführung.",
+    "kern": "Der **Controller** ist die Zentrale: Er kennt alle Jobs, speichert Konfiguration und Zugangsdaten und entscheidet, wo ein Build läuft. Gebaut wird auf **Agents**, also Rechnern oder Containern mit passender Ausstattung. Jeder Agent hat eine Zahl von **Executors**, also gleichzeitigen Build-Plätzen.\n\nWelcher Agent passt, beschreiben **Labels** wie `linux` oder `hil-bench`. Eine Pipeline verlangt Labels, und Jenkins sucht einen freien Agent, der sie erfüllt.\n\nDaraus folgt eine Sicherheitsregel: Ein Build führt beliebigen Code aus dem Repository aus. Läuft er auf dem Controller, hat dieser Code Zugriff auf alles, was dort gespeichert ist.\n\nDie Pipeline selbst steht heute als Code im Repository (`Jenkinsfile`). Eine **Multibranch Pipeline** erzeugt daraus für jeden Branch einen eigenen Job.",
+    "merksatz": "Der Controller plant und verwahrt die Geheimnisse, die Agents bauen.",
+    "spickzettel": [
+      "pipeline-stufen"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Eine Firma baut Linux- und Windows-Software und Firmware für ARM-Mikrocontroller, die auf einem Hardware-Prüfstand getestet wird. Wo laufen in Jenkins die Builds?",
       "optionen": [
-        "Auf **Agents** mit passender Ausstattung. Der Controller verteilt nur die Arbeit",
-        "Alle auf dem Jenkins-Server selbst",
+        "Auf Agents mit passender Ausstattung, der Controller verteilt nur die Arbeit",
+        "Alle auf dem Jenkins-Server selbst, der dafür alle Toolchains installiert hat",
         "Auf den Rechnern der Entwickler, die den Build ausgelöst haben"
       ],
       "korrekt": 0,
       "erklaerung": "Jenkins trennt Steuerung und Ausführung. Der **Controller** verwaltet Jobs und verteilt sie. Die **Agents** führen die Builds aus: ein Linux-Agent mit GCC, ein Windows-Agent mit MSVC, ein Rechner, an dem der Prüfstand hängt.",
       "begruendungen": [
-        "Richtig.",
-        "Das wäre langsam, unsicher und könnte die verschiedenen Plattformen gar nicht abdecken.",
+        "Jenkins trennt Steuerung und Ausführung: Ein Linux-Agent mit GCC, ein Windows-Agent mit MSVC und ein Rechner am Prüfstand führen die Builds aus.",
+        "Das wäre langsam und unsicher, und ein Prüfstand oder Windows-Werkzeuge liessen sich so kaum abdecken.",
         "Dann hinge der Build von der Umgebung einzelner Personen ab."
       ]
     },
@@ -62,14 +70,14 @@
       "typ": "multiple-choice",
       "frage": "Warum sollte man auf dem Controller selbst keine Builds ausführen (Anzahl Executors dort: 0)?",
       "optionen": [
-        "Builds führen beliebigen Code aus dem Repository aus. Auf dem Controller hätte dieser Zugriff auf alle Zugangsdaten und die gesamte Konfiguration",
-        "Weil der Controller keinen Compiler installieren kann",
-        "Weil Jenkins dann keine Weboberfläche mehr anzeigt"
+        "Builds führen Code aus dem Repository aus, der dort an alle Zugangsdaten käme",
+        "Weil auf dem Controller kein Compiler installiert werden kann",
+        "Weil Jenkins sonst die Weboberfläche nicht mehr anzeigen kann"
       ],
       "korrekt": 0,
       "erklaerung": "Ein manipuliertes Build-Skript in einem Pull Request könnte auf dem Controller alle gespeicherten Passwörter auslesen. Ausserdem würde ein schwerer Build die Oberfläche und Planung für alle verlangsamen. Die Jenkins-Dokumentation empfiehlt deshalb ausdrücklich, auf dem Controller nicht zu bauen.",
       "begruendungen": [
-        "Richtig. Sicherheit ist der Hauptgrund, Last der zweite.",
+        "Ein manipuliertes Build-Skript in einem Pull Request könnte auf dem Controller gespeicherte Zugangsdaten und die Konfiguration auslesen. Sicherheit ist der Hauptgrund, Last der zweite.",
         "Installieren könnte man ihn schon.",
         "Die Oberfläche läuft unabhängig davon."
       ]
@@ -92,17 +100,18 @@
         ]
       },
       "optionen": [
-        "Auf einem Agent, der **beide** Labels `linux` und `arm-toolchain` hat",
-        "Auf irgendeinem Agent mit dem Label `linux` **oder** `arm-toolchain`",
-        "Auf dem Controller"
+        "Auf einem Agent, der beide Labels `linux` und `arm-toolchain` hat",
+        "Auf einem Agent mit dem Label `linux` oder dem Label `arm-toolchain`",
+        "Auf dem Controller, weil kein eigener Agent-Block für die Stage steht"
       ],
       "korrekt": 0,
       "erklaerung": "Label-Ausdrücke unterstützen `&&`, `||` und `!`. Ist kein passender Agent frei, wartet der Build in der Warteschlange. Mit `agent any` darf jeder Agent den Build übernehmen. Das ist für C++ mit speziellen Toolchains selten sinnvoll.",
       "begruendungen": [
-        "Richtig.",
+        "`&&` verknüpft die Labels: Nur ein Agent mit beiden kommt infrage. Ist keiner frei, wartet der Build in der Warteschlange.",
         "Dafür müsste dort `||` stehen.",
-        "Der Controller sollte keine Executors haben."
-      ]
+        "`agent` auf oberster Ebene gilt für alle Stages, und der Controller sollte keine Executors haben."
+      ],
+      "hinweis": "Was bedeutet `&&` in einem Label-Ausdruck?"
     },
     {
       "typ": "erklaerung",
@@ -113,17 +122,31 @@
       "typ": "multiple-choice",
       "frage": "In einer Multibranch Pipeline pusht jemand einen neuen Branch `feature/can-treiber` mit einem `Jenkinsfile`. Was passiert?",
       "optionen": [
-        "Jenkins erkennt den Branch beim nächsten Scan oder per Webhook und legt automatisch einen Job dafür an, der sofort baut",
-        "Ein Admin muss den Job von Hand anlegen",
-        "Nichts, Jenkins baut nur `main`"
+        "Jenkins findet den Branch per Webhook oder Scan und legt automatisch einen Job an",
+        "Ein Admin muss für den neuen Branch von Hand einen Job anlegen",
+        "Nichts, eine Multibranch Pipeline baut ausschliesslich `main`"
       ],
       "korrekt": 0,
       "erklaerung": "Damit Jenkins sofort reagiert, sendet der Git-Server bei jedem Push einen **Webhook**. Wird der Branch gelöscht, entfernt Jenkins auch den Job, je nach Einstellung nach einer Wartezeit.",
       "begruendungen": [
-        "Richtig.",
+        "Die Multibranch Pipeline legt für jeden Branch mit `Jenkinsfile` einen eigenen Job an, und dieser baut sofort.",
         "Genau diesen Aufwand nimmt die Multibranch Pipeline ab.",
         "Gebaut wird jeder Branch mit `Jenkinsfile`, sofern kein Filter etwas anderes festlegt."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "pruefstand-am-controller-erklaeren",
+      "frage": "Ein Team will einen Hardware-Prüfstand an Jenkins anbinden. Ein Kollege schlägt vor, ihn direkt an den Jenkins-Controller zu hängen und dort zu testen, „dann brauchen wir keinen zusätzlichen Rechner“. Was spricht dagegen, und wie bindest du den Prüfstand stattdessen an?",
+      "kernpunkte": [
+        "Builds auf dem Controller führen Repository-Code mit Zugriff auf alle Zugangsdaten aus",
+        "Lange Prüfstandtests würden Controller und Oberfläche für alle bremsen",
+        "Besser: ein eigener Agent am Prüfstand mit einem Label wie `hil-bench`",
+        "Pipelines wählen den Prüfstand über dieses Label"
+      ],
+      "musterantwort": "Ein Test auf dem Controller führt Code aus dem Repository aus, und dieser hätte Zugriff auf alle dort gespeicherten Zugangsdaten und die Konfiguration. Ausserdem würden lange Prüfstandtests den Controller und damit die Planung und Oberfläche für alle bremsen. Besser ist ein eigener Agent, an dem der Prüfstand hängt, mit einem Label wie `hil-bench`. Pipelines, die den Prüfstand brauchen, verlangen dieses Label.",
+      "erklaerung": "Ein Agent pro Prüfstand mit einem Executor sorgt ausserdem dafür, dass nie zwei Builds gleichzeitig dieselbe Hardware benutzen.",
+      "hinweis": "Was darf Code, der auf dem Controller läuft, alles sehen?"
     }
   ],
   "praxis": "In vielen Firmen, besonders in Embedded und Industrie, ist Jenkins der Standard, weil sich eigene Hardware wie Prüfstände, Debugger und Flash-Programmer einfach als Agents anbinden lassen. Wenn du ein Jenkins-Setup übernimmst, fragst du zuerst: Laufen noch Freestyle-Jobs? Baut der Controller selbst? Sind die Agents reproduzierbar aufgesetzt, z. B. als Container-Image?",

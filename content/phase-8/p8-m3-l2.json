@@ -9,6 +9,14 @@
     "Zugangsdaten sicher verwenden"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "In der Weboberfläche zusammengeklickte Jobs sind nicht versioniert, nicht reviewbar und gehen beim Umzug verloren. Ein `Jenkinsfile` legt die Pipeline als Code ins Repository. Dafür muss man seine Struktur kennen und die Regeln, nach denen Stages laufen oder übersprungen werden.",
+    "kern": "Eine Declarative Pipeline ist ein fester Rahmen: `pipeline` → `agent` → `stages` → `stage` → `steps`. Daneben stehen `options`, `environment`, `post` und `when`.\n\nDer Ablauf folgt wenigen Regeln:\n\n- Stages laufen nacheinander. Schlägt ein Schritt fehl (Exit-Code ungleich 0), bricht die Stage ab, und die folgenden werden **übersprungen**.\n- `post` läuft am Ende **immer** und wählt nach dem Ergebnis aus, welche seiner Blöcke ausgeführt werden. Dort gehören Testergebnisse, Meldungen und Aufräumen hin.\n- `when` wird **vor** einer Stage geprüft. Ist die Bedingung falsch, wird die Stage ausgelassen, ohne dass etwas fehlschlägt.\n- `parallel` führt unabhängige Stages gleichzeitig aus.\n\nZwei Dinge gehören in jede Pipeline: ein Timeout, damit ein hängender Build keinen Agent blockiert, und Zugangsdaten aus dem Credentials-Speicher statt im Code.",
+    "merksatz": "Ein Fehler überspringt den Rest, `post` läuft trotzdem, und `when` entscheidet vorher.",
+    "spickzettel": [
+      "pipeline-stufen"
+    ]
+  },
   "schritte": [
     {
       "typ": "code-lesen",
@@ -38,17 +46,18 @@
         ]
       },
       "optionen": [
-        "`Test` wird übersprungen, danach laufen `always` und `failure` aus dem `post`-Block",
-        "`Test` läuft trotzdem, danach `always`",
-        "Die Pipeline bricht sofort ab, `post` läuft nicht"
+        "`Test` wird übersprungen, danach laufen `always` und `failure`",
+        "`Test` läuft trotzdem, danach laufen `always` und `failure`",
+        "Die Pipeline bricht sofort ab, und der `post`-Block läuft nicht"
       ],
       "korrekt": 0,
       "erklaerung": "Schlägt ein `sh`-Schritt fehl (Exit-Code ungleich 0), bricht die Stage ab, und alle folgenden Stages werden übersprungen. Der `post`-Block läuft aber immer am Ende und wählt die passenden Bedingungen aus, hier `always` und `failure`.",
       "begruendungen": [
-        "Richtig.",
+        "Ein `sh`-Schritt mit Exit-Code ungleich 0 bricht die Stage ab, und alle folgenden Stages werden übersprungen. Der `post`-Block läuft trotzdem und wählt die passenden Bedingungen.",
         "Nach einem Fehlschlag laufen die folgenden Stages nicht.",
         "Genau dafür gibt es `post`: Es läuft auch nach Fehlern."
-      ]
+      ],
+      "hinweis": "Was passiert mit den Stages nach einer fehlgeschlagenen, und wann läuft `post`?"
     },
     {
       "typ": "erklaerung",
@@ -90,7 +99,8 @@
         "success",
         "script"
       ],
-      "erklaerung": "Testergebnisse sollen auch dann eingelesen werden, wenn Tests fehlschlagen. Gerade dann will man sie sehen. Deshalb `always` statt `success`. Der Schritt `junit` macht aus der XML-Datei eine Übersicht der Tests in Jenkins."
+      "erklaerung": "Testergebnisse sollen auch dann eingelesen werden, wenn Tests fehlschlagen. Gerade dann will man sie sehen. Deshalb `always` statt `success`. Der Schritt `junit` macht aus der XML-Datei eine Übersicht der Tests in Jenkins.",
+      "hinweis": "Testergebnisse will man gerade dann sehen, wenn Tests fehlschlagen."
     },
     {
       "typ": "zuordnen",
@@ -162,17 +172,18 @@
         ]
       },
       "optionen": [
-        "Sie wird übersprungen und in der Übersicht als ausgelassen angezeigt",
-        "Sie läuft und schlägt fehl",
+        "Sie wird übersprungen, und die Pipeline bleibt grün",
+        "Sie läuft, schlägt aber fehl, weil der Branch nicht passt",
         "Die ganze Pipeline bricht mit einem Fehler ab"
       ],
       "korrekt": 0,
       "erklaerung": "`when` wertet die Bedingung vor der Stage aus. Ist sie falsch, wird die Stage übersprungen, und die Pipeline bleibt grün. So kann dieselbe Pipeline für Pull Requests und `main` dienen.",
       "begruendungen": [
-        "Richtig.",
+        "`when` wird vor der Stage ausgewertet. Ist die Bedingung falsch, laufen die Schritte gar nicht, und die Stage erscheint als ausgelassen.",
         "Die Schritte werden gar nicht erst ausgeführt.",
-        "Eine falsche `when`-Bedingung ist kein Fehler."
-      ]
+        "Eine nicht erfüllte `when`-Bedingung ist kein Fehler."
+      ],
+      "hinweis": "Wann wird `when` ausgewertet: vor oder nach den Schritten der Stage?"
     },
     {
       "typ": "fehler-finden",
@@ -188,23 +199,38 @@
         ]
       },
       "fehlerZeile": 3,
-      "erklaerung": "Das Passwort steht im Repository, in der Git-Historie und im Build-Log. Zugangsdaten gehören in den Credentials-Speicher von Jenkins und werden mit `withCredentials` eingebunden: `withCredentials([usernamePassword(credentialsId: 'artefakte', usernameVariable: 'U', passwordVariable: 'P')]) { sh 'curl -u \"$U:$P\" -T build/app.tar.gz https://artefakte.firma.ch/' }`. Jenkins maskiert die Werte dann im Log. Ein geleaktes Passwort muss sofort geändert werden, auch wenn der Commit rückgängig gemacht wird."
+      "erklaerung": "Das Passwort steht im Repository, in der Git-Historie und im Build-Log. Zugangsdaten gehören in den Credentials-Speicher von Jenkins und werden mit `withCredentials` eingebunden: `withCredentials([usernamePassword(credentialsId: 'artefakte', usernameVariable: 'U', passwordVariable: 'P')]) { sh 'curl -u \"$U:$P\" -T build/app.tar.gz https://artefakte.firma.ch/' }`. Jenkins maskiert die Werte dann im Log. Ein geleaktes Passwort muss sofort geändert werden, auch wenn der Commit rückgängig gemacht wird.",
+      "hinweis": "Wer kann alles lesen, was im Jenkinsfile und im Build-Log steht?"
     },
     {
       "typ": "multiple-choice",
       "frage": "Wozu dient `options { timeout(time: 30, unit: 'MINUTES') }`?",
       "optionen": [
-        "Ein hängender Build wird nach 30 Minuten abgebrochen, statt einen Agent unbegrenzt zu blockieren",
-        "Jede Stage darf höchstens 30 Minuten warten, bis ein Agent frei ist",
-        "Die Pipeline startet erst nach 30 Minuten"
+        "Ein hängender Build wird nach 30 Minuten abgebrochen",
+        "Jede einzelne Stage darf höchstens 30 Minuten dauern",
+        "Die Pipeline wartet nach dem Auslösen 30 Minuten bis zum Start"
       ],
       "korrekt": 0,
       "erklaerung": "Ein Test, der in einem Deadlock hängt, würde den Agent sonst für immer belegen. Bald stauen sich dann alle anderen Builds. Ein Timeout gehört deshalb in jede Pipeline, gewählt mit Puffer über der normalen Laufzeit.",
       "begruendungen": [
-        "Richtig.",
-        "Ein Timeout auf Pipeline-Ebene umfasst die ganze Laufzeit, auch das Warten.",
+        "So blockiert ein Test, der etwa in einem Deadlock hängt, den Agent nicht unbegrenzt, und andere Builds stauen sich nicht.",
+        "In `options` auf Pipeline-Ebene gilt das Timeout für den ganzen Lauf, nicht für jede Stage einzeln.",
         "Für Verzögerungen gibt es andere Mittel, etwa `quietPeriod`."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "junit-nur-bei-erfolg-erklaeren",
+      "frage": "Ein Kollege schreibt im `post`-Block `success { junit 'build/test-results.xml' }`. Seitdem sieht das Team in Jenkins nie eine Übersicht fehlgeschlagener Tests. Erkläre, warum, und was richtig wäre.",
+      "kernpunkte": [
+        "`success` läuft nur, wenn die Pipeline erfolgreich war",
+        "Bei fehlgeschlagenen Tests ist die Pipeline nicht erfolgreich, `junit` läuft also nicht",
+        "Gerade bei Fehlern braucht man die Testübersicht",
+        "Richtig ist `always`, damit die Ergebnisse in jedem Fall eingelesen werden"
+      ],
+      "musterantwort": "Ein `success`-Block läuft nur, wenn die Pipeline erfolgreich war. Schlagen Tests fehl, liefert `ctest` einen Fehlercode, die Pipeline schlägt fehl, und `junit` wird nie ausgeführt. Gerade dann bräuchte man aber die Übersicht, welche Tests fehlschlagen. Richtig ist `always { junit … }`, damit die Ergebnisse in jedem Fall eingelesen werden.",
+      "erklaerung": "Mit `allowEmptyResults: true` scheitert `junit` auch dann nicht, wenn der Build schon vor den Tests abbricht und keine XML-Datei entstanden ist.",
+      "hinweis": "Wann läuft ein `success`-Block, und wann will man die Testergebnisse am dringendsten sehen?"
     }
   ],
   "praxis": "Ein Jenkinsfile ist Code und wird genauso reviewt: Gibt es ein Timeout? Werden Testergebnisse auch bei Fehlern eingelesen? Liegen Zugangsdaten im Credentials-Speicher? Läuft das Deploy nur von `main`? Wird der Workspace aufgeräumt? Und: Steht die eigentliche Logik in Skripten, die man auch lokal ausführen kann, statt in langen Groovy-Blöcken?",
