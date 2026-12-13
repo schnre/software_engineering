@@ -9,19 +9,27 @@
     "Eine Library versioniert in ein Jenkinsfile einbinden"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "In grösseren Firmen haben Dutzende Repositories fast identische Jenkinsfiles. Jede Änderung, etwa neue Compiler-Optionen oder ein zusätzlicher Sanitizer-Job, braucht dann Dutzende Pull Requests, und die Kopien laufen trotzdem auseinander.",
+    "kern": "Eine **Shared Library** ist ein eigenes Git-Repository mit Groovy-Code, das Jenkins in Pipelines laden kann. Gemeinsames steht dort genau einmal, wie in einer Bibliothek im Produktcode.\n\nDer Aufbau ist fest:\n\n- `vars/`: Jede Datei wird ein globaler Schritt mit ihrem Namen. Jenkins ruft deren Methode `call` auf.\n- `src/`: Groovy-Klassen für komplexere Logik.\n- `resources/`: Dateien wie Konfigurationen oder Skripte, die ein Schritt laden kann.\n\nEin Jenkinsfile lädt die Library mit `@Library` und kann eine **Version** angeben, also einen Tag oder Branch. Damit wird die Library zu einer Abhängigkeit wie jede andere: Ohne feste Version wirkt jede Änderung an der Library sofort auf alle Pipelines, die sie laden.",
+    "merksatz": "Eine Shared Library ist eine Abhängigkeit: einmal schreiben, versioniert einbinden, bewusst aktualisieren.",
+    "spickzettel": [
+      "pipeline-stufen"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "40 Repositories haben fast identische Jenkinsfiles mit je 120 Zeilen. Eine Änderung der Compiler-Optionen braucht 40 Pull Requests. Was ist die Lösung in Jenkins?",
       "optionen": [
-        "Eine **Shared Library** mit gemeinsamen Pipeline-Bausteinen, die alle Jenkinsfiles einbinden",
+        "Eine Shared Library mit gemeinsamen Bausteinen, die alle Jenkinsfiles einbinden",
         "Ein Skript, das die 40 Jenkinsfiles automatisch per Suchen und Ersetzen ändert",
-        "Ein einziges grosses Repository für alle 40 Projekte"
+        "Ein einziges grosses Repository, in dem alle 40 Projekte liegen"
       ],
       "korrekt": 0,
       "erklaerung": "Eine **Shared Library** ist ein eigenes Git-Repository mit Groovy-Code, das Jenkins in Pipelines laden kann. Die gemeinsamen Teile stehen dort genau einmal. Jedes Jenkinsfile schrumpft auf wenige Zeilen.",
       "begruendungen": [
-        "Richtig. Das ist das DRY-Prinzip für Pipelines.",
+        "Die gemeinsamen Teile stehen genau einmal in der Library, jedes Jenkinsfile schrumpft auf wenige Zeilen. Das ist das DRY-Prinzip für Pipelines.",
         "Das behandelt das Symptom, nicht die Ursache. Beim nächsten Mal sind es wieder 40 Änderungen.",
         "Ein Monorepo kann sinnvoll sein, ist aber eine viel grössere Entscheidung als die Pipeline-Frage."
       ]
@@ -89,10 +97,11 @@
       "korrekt": 0,
       "erklaerung": "Benannte Argumente landen in einer Map. `cfg.get('buildType', 'Release')` liefert den übergebenen Wert oder den Standardwert. In doppelten Anführungszeichen ersetzt Groovy `${typ}` vor dem Aufruf von `sh`. In einfachen Anführungszeichen würde dagegen die Shell eine Variable `typ` suchen.",
       "begruendungen": [
-        "Richtig.",
+        "`cfg.get('buildType', 'Release')` liefert den übergebenen Wert `Debug`, und Groovy setzt ihn in doppelten Anführungszeichen vor dem Aufruf ein.",
         "`Release` ist nur der Standardwert, wenn nichts übergeben wird.",
         "Groovy ersetzt den Platzhalter in doppelten Anführungszeichen vor dem Aufruf."
-      ]
+      ],
+      "hinweis": "Welcher Wert steht nach Zeile 2 in `typ`, und wer ersetzt `${typ}` in doppelten Anführungszeichen?"
     },
     {
       "typ": "lueckentext",
@@ -131,28 +140,43 @@
         "import",
         "call"
       ],
-      "erklaerung": "Das Jenkinsfile enthält jetzt nur noch, was dieses Projekt besonders macht. Wie gebaut wird, steht an einer zentralen Stelle."
+      "erklaerung": "Das Jenkinsfile enthält jetzt nur noch, was dieses Projekt besonders macht. Wie gebaut wird, steht an einer zentralen Stelle.",
+      "hinweis": "Die erste Lücke ist eine Groovy-Annotation, die zweite der Name einer Datei in `vars/`."
     },
     {
       "typ": "multiple-choice",
       "frage": "Warum lädt man `firma-pipeline@v2.3.0` statt einfach den aktuellen Stand des Hauptbranches der Library?",
       "optionen": [
-        "Damit eine Änderung an der Library nicht alle Pipelines gleichzeitig und ungeprüft verändert, und damit alte Builds reproduzierbar bleiben",
-        "Weil Jenkins ohne Version keine Library laden kann",
-        "Weil Versionen schneller geladen werden"
+        "Damit Library-Änderungen nicht alle Pipelines ungeprüft treffen und alte Builds reproduzierbar bleiben",
+        "Weil Jenkins eine Library ohne ausdrückliche Versionsangabe gar nicht laden kann",
+        "Weil ein Tag sicherstellt, dass die Library vor dem Laden getestet wurde"
       ],
       "korrekt": 0,
       "erklaerung": "Eine Library ist eine Abhängigkeit wie jede andere. Ein Fehler im Hauptbranch würde sonst sofort 40 Pipelines brechen. Mit festen Versionen entscheidet jedes Team, wann es aktualisiert, und ein alter Commit baut auch in einem Jahr noch mit derselben Pipeline-Logik.",
       "begruendungen": [
-        "Richtig.",
+        "Eine Library ist eine Abhängigkeit wie jede andere: Mit fester Version entscheidet jedes Team, wann es aktualisiert, und ein alter Commit baut weiter mit derselben Pipeline-Logik.",
         "Ohne Angabe nimmt Jenkins die konfigurierte Standardversion.",
-        "Die Ladezeit ist praktisch gleich."
+        "Ein Tag legt nur fest, welcher Stand geladen wird. Ob er getestet wurde, hängt vom Freigabeprozess der Library ab."
       ]
     },
     {
       "typ": "erklaerung",
       "titel": "Bausteine oder ganze Pipeline?",
       "text": "Es gibt zwei Stile:\n\n- **Bausteine**: Die Library bietet Schritte wie `cmakeBuild`, `runSanitizerTests`, `publishArtifact`. Jedes Jenkinsfile setzt sie zusammen. Das ist flexibel.\n- **Vorlage**: Die Library enthält eine komplette Pipeline, z. B. `standardCppPipeline(produkt: 'sensor-fw')`. Das Jenkinsfile ist eine Zeile lang. Das schafft maximale Einheitlichkeit, Sonderwünsche brauchen aber Parameter oder Erweiterungspunkte.\n\nViele Firmen kombinieren beides: eine Standard-Pipeline für 90 % der Projekte, Bausteine für den Rest."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "library-ohne-version-erklaeren",
+      "frage": "Die Plattform-Gruppe pflegt eine Shared Library, die 40 Teams mit `@Library('firma-pipeline') _` laden, also ohne Version. Ein fehlerhafter Commit auf dem Hauptbranch der Library macht an einem Morgen alle 40 Pipelines rot. Erkläre, wie es dazu kam und was du änderst.",
+      "kernpunkte": [
+        "Ohne Version lädt jede Pipeline die konfigurierte Standardversion, hier den Hauptbranch",
+        "Jeder Commit auf dem Hauptbranch wirkt damit sofort und ungeprüft auf alle Teams",
+        "Ändern: Releases taggen und in den Jenkinsfiles feste Versionen angeben",
+        "Neue Versionen vorher in einer Test-Pipeline prüfen, Teams aktualisieren bewusst"
+      ],
+      "musterantwort": "Ohne Versionsangabe lädt jede Pipeline die in Jenkins konfigurierte Standardversion, hier den Hauptbranch. Jeder Commit dort wirkt deshalb sofort und ungeprüft auf alle 40 Teams. Ich würde Releases der Library taggen und in den Jenkinsfiles feste Versionen wie `@v2.3.0` angeben. Neue Versionen werden vorher in einer Test-Pipeline geprüft, und jedes Team aktualisiert bewusst.",
+      "erklaerung": "Das ist dieselbe Überlegung wie bei jeder anderen Abhängigkeit: Man pinnt Versionen und aktualisiert sie gezielt, statt immer den neuesten Stand zu laden. Eine Shared Library hat zusätzlich besonders viele Abnehmer, ein Fehler trifft also besonders viele.",
+      "hinweis": "Welchen Stand der Library lädt eine Pipeline, die keine Version angibt?"
     }
   ],
   "praxis": "Shared Libraries sind in grösseren Firmen der Ort, an dem Wissen über Build, Test und Auslieferung gebündelt wird. Wer sie pflegt, hat grossen Einfluss auf Qualität und Geschwindigkeit aller Teams. Das ist eine typische Senior- oder Plattform-Aufgabe. Behandle die Library wie ein Produkt: mit Versionen, Changelog, Dokumentation und Tests.",
