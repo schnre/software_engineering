@@ -9,25 +9,34 @@
     "Den Zweck von MISRA C++ und vergleichbaren Richtlinien verstehen"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Viele Fehler in sicherheitskritischem Code entstehen nicht durch falsche Algorithmen, sondern durch stille Annahmen: ein Wert, der angeblich nie grösser als 255 ist, eine Umwandlung, die angeblich nichts abschneidet.",
+    "kern": "**Defensive Programmierung** macht Annahmen explizit, an den richtigen Stellen: an Modulgrenzen, bei Eingaben von aussen, vor gefährlichen Aktionen.\n\nDabei sind zwei Arten von Fehlern zu trennen. **Erwartbare Fehler** gehören zum normalen Verhalten (ein Sensor antwortet nicht) und werden als Ergebnis zurückgegeben, etwa mit `std::expected`. Eine **verletzte Vorbedingung** zeigt dagegen einen Programmierfehler des Aufrufers. Im Safety-Kontext braucht sie eine definierte Reaktion, nicht stilles Weiterrechnen. C++26 bringt dafür **Contracts** mit `pre`, `post` und `contract_assert`.\n\n**Codierrichtlinien** wie MISRA C++:2023 schränken Sprachmittel ein, die häufig zu Fehlern führen oder schwer zu analysieren sind. Werkzeuge prüfen die Regeln. Abweichungen sind erlaubt, aber nur begründet und dokumentiert.",
+    "merksatz": "Jede Annahme, die nirgends steht, ist ein Fehler, der noch nicht passiert ist.",
+    "spickzettel": [
+      "safety-security"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Was ist der Unterschied zwischen einer **Vorbedingung** und einer normalen Fehlerbehandlung?",
       "optionen": [
-        "Eine verletzte Vorbedingung ist ein Programmierfehler des Aufrufers. Ein erwartbarer Fehler (Sensor antwortet nicht) ist Teil des normalen Verhaltens und wird als Ergebnis zurückgegeben",
-        "Es gibt keinen Unterschied",
-        "Vorbedingungen werden nur in Tests geprüft"
+        "Eine verletzte Vorbedingung ist ein Bug des Aufrufers, ein erwartbarer Fehler ist normales Verhalten",
+        "Vorbedingungen prüft man nur in Debug-Builds, Fehler behandelt man auch im Produkt",
+        "Beides ist dasselbe; eine Vorbedingung ist nur ein anderer Name für eine Fehlerprüfung"
       ],
       "korrekt": 0,
       "erklaerung": "Die Unterscheidung ist zentral (Modul 2.7): Erwartbare Fehler behandelt man mit `std::expected` oder Fehlercodes. Verletzte Verträge zeigen einen Bug. Im Safety-Kontext führt das zu einer definierten Reaktion, etwa einem sicheren Zustand und einem Fehlereintrag, nicht zum stillen Weiterrechnen mit falschen Werten.",
       "begruendungen": [
-        "Richtig.",
-        "Die Reaktion auf beide ist grundverschieden.",
-        "In sicherheitskritischem Code bleiben Prüfungen oft auch im Produkt aktiv."
+        "Ein Sensor, der nicht antwortet, gehört zum Betrieb und wird als Ergebnis gemeldet. Eine verletzte Vorbedingung zeigt einen Programmierfehler und braucht eine definierte Reaktion.",
+        "In sicherheitskritischem Code bleiben Prüfungen oft auch im Produkt aktiv, mit definierter Reaktion.",
+        "Die Reaktion ist grundverschieden: Erwartbare Fehler behandelt der Aufrufer, verletzte Verträge zeigen einen Bug."
       ]
     },
     {
       "typ": "code-lesen",
+      "hinweis": "Was bedeuten `pre`, `post` und `contract_assert`, und wer entscheidet, ob sie zur Laufzeit geprüft werden?",
       "frage": "Was bedeuten diese Zeilen (C++26)?",
       "code": {
         "sprache": "cpp",
@@ -43,16 +52,16 @@
         ]
       },
       "optionen": [
-        "Vor- und Nachbedingungen als Teil der Deklaration. Je nach gewählter Auswertungssemantik werden sie ignoriert, beobachtet oder erzwungen",
-        "Kommentare ohne Wirkung",
-        "Templates für Ganzzahlen"
+        "Vor- und Nachbedingungen in der Deklaration; ob sie geprüft werden, wählt man beim Übersetzen",
+        "Annotationen, die nur Werkzeuge der statischen Analyse lesen; der Compiler ignoriert sie immer",
+        "Prüfungen, die bei einer Verletzung immer eine Exception werfen, die der Aufrufer fangen muss"
       ],
       "korrekt": 0,
       "erklaerung": "**Contracts** (P2900) machen Verträge sichtbar für Leser, Werkzeuge und Compiler. Die Semantik wählt man beim Übersetzen: `ignore`, `observe` (melden und weiterlaufen), `enforce` (melden und beenden) oder `quick_enforce`. Ein eigener Handler kann bei Verletzung zum Beispiel einen Fehler speichern und in den sicheren Zustand gehen. Bis die Compiler es unterstützen, erfüllen Makros wie `EXPECTS`/`ENSURES` aus der GSL denselben Zweck.",
       "begruendungen": [
-        "Richtig.",
-        "Es ist echte Syntax mit Wirkung.",
-        "Mit Templates hat das nichts zu tun."
+        "`pre` und `post` gehören zur Deklaration, `contract_assert` steht im Körper. Die Auswertung (ignore, observe, enforce, quick_enforce) wählt man beim Übersetzen.",
+        "Contracts sind echte Sprachmittel. Je nach gewählter Semantik prüft das Programm sie zur Laufzeit.",
+        "Was bei einer Verletzung geschieht, bestimmen die gewählte Semantik und der Handler, nicht eine feste Exception."
       ]
     },
     {
@@ -62,6 +71,7 @@
     },
     {
       "typ": "fehler-finden",
+      "hinweis": "Vergleiche den Typ von `soll` mit dem Rückgabetyp der Funktion. Was wird aus 300?",
       "frage": "Welche Zeile verstösst gegen typische Regeln für sicherheitskritischen Code und ist zugleich ein echter Fehler?",
       "code": {
         "sprache": "cpp",
@@ -96,17 +106,31 @@
       "typ": "multiple-choice",
       "frage": "Ein Kollege findet die Codierrichtlinie lästig und deaktiviert eine Regel für die ganze Datei. Was ist der richtige Umgang?",
       "optionen": [
-        "Abweichungen einzeln, lokal und mit Begründung dokumentieren und im Review bestätigen lassen. Wenn eine Regel im Projekt generell nicht passt, eine projektweite Abweichung mit Begründung beschliessen",
-        "Regeln dürfen nie verletzt werden",
-        "Jeder entscheidet selbst, welche Regeln er befolgt"
+        "Abweichungen einzeln, lokal und mit Begründung dokumentieren und im Review bestätigen lassen",
+        "Die Regel nie verletzen und den Code notfalls umständlich umschreiben, bis der Checker schweigt",
+        "Das Abschalten ist in Ordnung, solange der Code alle Tests besteht"
       ],
       "korrekt": 0,
       "erklaerung": "Richtlinien sind Werkzeuge, kein Selbstzweck. Eine begründete Abweichung ist legitim und üblich. Eine pauschale Deaktivierung entzieht den Code der Prüfung, ohne dass jemand es merkt. Der Assessor fragt in jedem Fall nach der Begründung.",
       "begruendungen": [
-        "Richtig.",
-        "Begründete Abweichungen sind ausdrücklich vorgesehen.",
-        "Dann verliert die Richtlinie ihren Wert."
+        "Begründete Abweichungen sind vorgesehen. Lokal dokumentiert bleibt der Rest geprüft, und der Assessor sieht die Begründung. Passt eine Regel nirgends im Projekt, beschliesst man eine projektweite Abweichung.",
+        "Begründete Abweichungen sind ausdrücklich vorgesehen. Verdrehter Code nur für den Checker ist oft schlechter lesbar als eine dokumentierte Abweichung.",
+        "Tests zeigen nicht, was die Regel verhindern soll. Die pauschale Deaktivierung entzieht die ganze Datei unbemerkt der Prüfung."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "vertrag-vs-fehler-erklaeren",
+      "frage": "Eine Funktion liest einen Sensor über einen Kanal aus. Warum sollte sie einen Timeout als Ergebnis zurückgeben, eine ungültige Kanalnummer vom Aufrufer aber als Vertragsverletzung behandeln?",
+      "kernpunkte": [
+        "Ein Timeout ist ein erwartbarer Fehler im normalen Betrieb",
+        "Der Aufrufer muss ihn behandeln, darum gehört er ins Ergebnis, z. B. `std::expected`",
+        "Eine ungültige Kanalnummer ist ein Programmierfehler des Aufrufers",
+        "Dafür braucht es eine definierte Reaktion wie Fehlereintrag und sicheren Zustand"
+      ],
+      "musterantwort": "Ein Timeout kann auch in einem fehlerfreien Programm passieren, etwa wenn ein Kabel locker ist. Er gehört zum normalen Verhalten, also gibt die Funktion ihn zurück, z. B. mit `std::expected`, und der Aufrufer entscheidet über die Reaktion. Eine ungültige Kanalnummer kann nur durch einen Programmierfehler entstehen. Als verletzte Vorbedingung führt sie zu einer definierten Reaktion wie Fehlereintrag und sicherem Zustand, statt still weiterzurechnen.",
+      "erklaerung": "Würde man auch Programmierfehler als normales Ergebnis zurückgeben, müsste jeder Aufrufer einen Fall behandeln, der nie vorkommen dürfte, und Bugs gingen in der Fehlerbehandlung unter.",
+      "hinweis": "Welcher der beiden Fälle kann in einem korrekt programmierten System vorkommen?"
     }
   ],
   "praxis": "Defensive Programmierung heisst nicht, überall alles zu prüfen, sondern Verträge an den richtigen Stellen explizit zu machen: an Modulgrenzen, bei Eingaben von aussen, vor gefährlichen Aktionen. Prüfungen innerhalb eines Moduls, die nie fehlschlagen können, verschleiern den Code. Eine Codierrichtlinie mit Werkzeugprüfung in der CI ist auch ausserhalb von Safety-Projekten ein grosser Gewinn.",
