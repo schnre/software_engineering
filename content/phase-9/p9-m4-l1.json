@@ -9,20 +9,28 @@
     "Bei Schnittstellenänderungen die richtigen Fragen stellen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Ein Review ist oft die letzte Gelegenheit, bevor eine falsche Abhängigkeit oder eine unklare Schnittstelle jahrelang im System bleibt. Wer dabei vor allem Formatierung kommentiert, übersieht das Teure.",
+    "kern": "Im Review zählt, was Werkzeuge nicht können. Einrückung und Stil prüfen clang-format und clang-tidy. Ein Mensch prüft, ob die Lösung fachlich stimmt, an die richtige Stelle gehört und langfristig wartbar bleibt.\n\nEine bewährte Reihenfolge geht vom Teuren zum Billigen: zuerst das **Problem** (das richtige?), dann der **Platz** (richtiges Modul, richtige Schicht?), dann **Schnittstellen und Abhängigkeiten** (Richtung, öffentliche Header, API und ABI), dann **Korrektheit** (Ownership, Lebenszeit, Fehler, Threads), **Tests** und zuletzt **Lesbarkeit**. Wer oben ein grundlegendes Problem findet, muss unten nicht ins Detail.\n\nBesonders aufmerksam liest man Änderungen an öffentlichen Headern und an `CMakeLists.txt`: Ein kleiner Diff dort betrifft alle Nutzer. Und die Grösse zählt: Je grösser ein Pull Request, desto weniger findet ein Review darin.",
+    "merksatz": "Im Review prüft der Mensch, was kein Werkzeug sieht: richtiges Problem, richtiger Platz, richtige Abhängigkeiten.",
+    "spickzettel": [
+      "prinzipien"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Worauf sollte sich ein Code-Review vor allem konzentrieren?",
       "optionen": [
-        "Ob das richtige Problem korrekt gelöst ist und ob Struktur, Schnittstellen und Tests stimmen",
-        "Ob Einrückung, Klammern und Leerzeilen dem Stil entsprechen",
-        "Ob der Autor genau so vorgegangen ist, wie man es selbst getan hätte"
+        "Ob das richtige Problem gelöst ist und Struktur und Tests stimmen",
+        "Ob Einrückung, Klammern und Leerzeilen dem Stil des Teams entsprechen",
+        "Ob der Autor so vorgegangen ist, wie man es selbst getan hätte"
       ],
       "korrekt": 0,
       "erklaerung": "Formatfragen erledigen Werkzeuge (Modul 4.5). Die wertvolle Arbeit eines Menschen im Review ist das, was Werkzeuge nicht können: Verstehen, ob die Lösung fachlich stimmt, an die richtige Stelle gehört und langfristig wartbar ist.",
       "begruendungen": [
-        "Richtig.",
-        "Das sollte clang-format automatisch prüfen.",
+        "Fachliche Richtigkeit, den Platz im System und die Tests kann kein Werkzeug beurteilen. Dafür braucht es einen Menschen.",
+        "Das sollte clang-format automatisch prüfen, dafür ist die Zeit eines Menschen zu schade.",
         "Es gibt oft mehrere gute Lösungen. „Anders als ich“ ist kein Fehler."
       ]
     },
@@ -49,7 +57,8 @@
         ]
       },
       "fehlerZeile": 3,
-      "erklaerung": "Ein Treiber auf der untersten Schicht bindet einen Header der Oberfläche ein. Damit zeigt die Abhängigkeit von unten nach oben, und der Treiber ist ohne UI weder baubar noch testbar. Besser: Der Treiber meldet Fehler über einen Callback oder eine Schnittstelle (Dependency Inversion), und die Oberfläche entscheidet, was sie anzeigt."
+      "erklaerung": "Ein Treiber auf der untersten Schicht bindet einen Header der Oberfläche ein. Damit zeigt die Abhängigkeit von unten nach oben, und der Treiber ist ohne UI weder baubar noch testbar. Besser: Der Treiber meldet Fehler über einen Callback oder eine Schnittstelle (Dependency Inversion), und die Oberfläche entscheidet, was sie anzeigt.",
+      "hinweis": "Auf welcher Schicht liegt ein CAN-Treiber, und auf welcher die Statusleiste?"
     },
     {
       "typ": "zuordnen",
@@ -78,16 +87,16 @@
       "typ": "multiple-choice",
       "frage": "Du bekommst einen Pull Request mit 1500 geänderten Zeilen in 40 Dateien zum Review. Wie gehst du am besten vor?",
       "optionen": [
-        "Erst die Struktur ansehen und mit der Autorin besprechen, ob sich der PR in kleinere, einzeln prüfbare Schritte zerlegen lässt",
-        "Alles Zeile für Zeile durchgehen, egal wie lange es dauert",
-        "Mit „sieht gut aus“ freigeben, so viel kann man ohnehin nicht prüfen"
+        "Zuerst die Struktur ansehen und eine Zerlegung in kleinere PRs besprechen",
+        "Alles Zeile für Zeile durchgehen, egal wie lange es am Ende dauert",
+        "Mit „sieht gut aus“ freigeben, so viel kann ohnehin niemand prüfen"
       ],
       "korrekt": 0,
       "erklaerung": "Ein so grosser PR lässt sich kaum gründlich prüfen, und genau das ist das Problem. Ein kurzes Gespräch über die Struktur und eine Zerlegung bringen oft mehr als drei Stunden Detailarbeit. Ein blindes „sieht gut aus“ ist das Schlechteste: Es gibt eine Sicherheit vor, die es nicht gibt.",
       "begruendungen": [
-        "Richtig.",
-        "Möglich, aber die Qualität eines Reviews nimmt mit der Grösse stark ab.",
-        "Damit wird das Review-Gate wertlos."
+        "Die Qualität eines Reviews nimmt mit der Grösse stark ab. Ein Gespräch über die Struktur und kleinere Schritte bringen mehr als Stunden Detailarbeit.",
+        "Möglich, aber nach einigen hundert Zeilen lässt die Aufmerksamkeit nach, und wichtige Befunde gehen unter.",
+        "Damit wird das Review-Gate wertlos: Es täuscht eine Sicherheit vor, die es nicht gibt."
       ]
     },
     {
@@ -107,17 +116,32 @@
         ]
       },
       "optionen": [
-        "Ob die Änderung für alle Nutzer abgestimmt ist, warum `p` jetzt als Wert übergeben wird und ob alle Aufrufer den neuen Rückgabewert prüfen (`[[nodiscard]]`)",
-        "Nichts, es ist nur eine kleine Änderung",
-        "Ob die Einrückung stimmt"
+        "Ob alle Nutzer abgestimmt sind und Aufrufer den neuen Rückgabewert prüfen",
+        "Nichts Besonderes, der Diff ist ja nur eine einzige geänderte Zeile",
+        "Nur ob die Übergabe als Wert schneller ist als die bisherige `const&`-Referenz"
       ],
       "korrekt": 0,
       "erklaerung": "Zwei Zeichen Diff, aber eine Änderung am Vertrag: Alle Aufrufer müssen neu kompiliert werden, bei einer Shared Library ist die ABI gebrochen. Ohne `[[nodiscard]]` ignorieren alle bestehenden Aufrufer den neuen Fehlerwert still. Die Übergabe als Wert kann sinnvoll sein, wenn `sende` das Paket intern speichert, sollte aber begründet sein.",
       "begruendungen": [
-        "Richtig.",
-        "Kleine Diffs in öffentlichen Headern haben oft grosse Wirkung.",
-        "Das prüft clang-format."
-      ]
+        "Die Änderung betrifft den Vertrag: Alle Aufrufer werden neu kompiliert, und ohne `[[nodiscard]]` ignorieren bestehende Aufrufer den neuen Fehlerwert still.",
+        "Kleine Diffs in öffentlichen Headern haben oft grosse Wirkung, hier auf alle Module, die `sende` benutzen.",
+        "Die Geschwindigkeit ist zweitrangig. Wichtiger ist, ob die Vertragsänderung begründet und mit allen Nutzern abgestimmt ist."
+      ],
+      "hinweis": "Wer ruft `sende` heute auf, und was bekommen diese Aufrufer nach der Änderung zurück?"
+    },
+    {
+      "typ": "erklaeren",
+      "id": "review-platz-erklaeren",
+      "frage": "Ein Kollege fragt, warum du seinen sauber formatierten Pull Request nicht freigibst. Die neue Klasse `Diagnose` liegt im Modul `drivers/can` und schreibt dort direkt in die Datenbank. Erkläre ihm deinen Befund.",
+      "kernpunkte": [
+        "Der Code steht am falschen Platz: Diagnose ist Fachlogik, kein Treiber",
+        "Der Treiber hängt von der Datenbank ab: Die Abhängigkeit zeigt in die falsche Richtung",
+        "Der Treiber wäre ohne Datenbank nicht mehr baubar und testbar",
+        "Vorschlag: eigenes Modul für Diagnose, das den Treiber benutzt"
+      ],
+      "musterantwort": "Das Format ist in Ordnung, aber die Klasse steht am falschen Platz. Diagnose ist Fachlogik, kein Treiber. Im Modul `drivers/can` würde der Treiber von der Datenbank abhängen, die Abhängigkeit zeigt also von unten nach oben. Dann lässt sich der Treiber ohne Datenbank weder bauen noch testen. Besser ist ein eigenes Modul `diagnose`, das den Treiber benutzt und über eine Schnittstelle speichert.",
+      "erklaerung": "Befunde zu Platz und Abhängigkeiten sind teuer, wenn sie spät kommen. Deshalb lohnt es sich, grössere Änderungen vorher kurz zu besprechen, etwa mit einem Entwurf, der nur die Schnittstellen zeigt.",
+      "hinweis": "Geh die Review-Reihenfolge von oben durch: Bei welcher Stufe bleibst du hängen?"
     }
   ],
   "praxis": "Gute Reviewer sind im Team sehr gefragt. Sie finden nicht die meisten Tippfehler, sondern die Stellen, an denen ein System über die nächsten Jahre schlechter würde: falsche Abhängigkeiten, unklare Ownership, Schnittstellen ohne Vertrag. Achte beim Review besonders auf Änderungen in öffentlichen Headern, `CMakeLists.txt` (neue Abhängigkeiten!) und überall dort, wo Threads beteiligt sind.",

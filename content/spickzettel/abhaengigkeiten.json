@@ -1,0 +1,614 @@
+{
+  "$schema": "../../schema/spickzettel.schema.json",
+  "id": "abhaengigkeiten",
+  "titel": "Abhängigkeiten, Zyklen, API/ABI",
+  "untertitel": "Symptome und Gegenmittel",
+  "phasen": [
+    9,
+    10
+  ],
+  "einleitung": "Fast jedes Problem in grossen C++-Projekten zeigt sich zuerst als **Symptom**: lange Builds, Kompilierfehler nach harmlosen Änderungen, Abstürze nach einem Bibliotheksupdate, Module, die sich nicht getrennt testen lassen. Dahinter steckt fast immer eine Abhängigkeit, die zu weit reicht oder in die falsche Richtung zeigt.\n\nStarte bei der Entscheidungshilfe mit dem Symptom. Jeder Eintrag erklärt das Gegenmittel, zeigt ein kurzes Beispiel und nennt den Preis.",
+  "entscheidung": {
+    "frage": "Welches Symptom siehst du?",
+    "zeilen": [
+      {
+        "wenn": "eine kleine Header-Änderung das halbe Projekt neu baut",
+        "dann": "Vorwärtsdeklaration statt Include",
+        "eintrag": "vorwaertsdeklaration"
+      },
+      {
+        "wenn": "nach dem Entfernen eines Includes anderswo Code nicht mehr kompiliert",
+        "dann": "Include what you use",
+        "eintrag": "include-what-you-use"
+      },
+      {
+        "wenn": "grosse, stabile Header bei jedem Build die meiste Zeit kosten",
+        "dann": "Vorkompilierte Header",
+        "eintrag": "vorkompilierte-header"
+      },
+      {
+        "wenn": "Module mit `../` in fremde `src/`-Ordner greifen",
+        "dann": "Öffentliche und interne Header trennen",
+        "eintrag": "interne-header"
+      },
+      {
+        "wenn": "zwei Module sich gegenseitig brauchen",
+        "dann": "Zyklus mit Dependency Inversion auflösen",
+        "eintrag": "zyklus-aufloesen"
+      },
+      {
+        "wenn": "der Link `--start-group` oder doppelte Bibliotheken braucht",
+        "dann": "Zyklus suchen und auflösen",
+        "eintrag": "zyklus-aufloesen"
+      },
+      {
+        "wenn": "Schichtregeln immer wieder verletzt werden",
+        "dann": "Abhängigkeitsgraph in der CI prüfen",
+        "eintrag": "abhaengigkeitsgraph"
+      },
+      {
+        "wenn": "alte Programme nach einem Bibliotheksupdate abstürzen",
+        "dann": "ABI-Brüche erkennen",
+        "eintrag": "abi-stabil"
+      },
+      {
+        "wenn": "private Member ändern willst, ohne dass Nutzer neu bauen",
+        "dann": "PIMPL als Brandmauer",
+        "eintrag": "kompilier-firewall"
+      },
+      {
+        "wenn": "ein Fix in der Bibliothek bei Nutzern nicht ankommt",
+        "dann": "Code aus dem Header in die Bibliothek verlegen",
+        "eintrag": "inline-im-header"
+      },
+      {
+        "wenn": "derselbe Commit plötzlich anders baut, ohne eigene Änderung",
+        "dann": "Versionen festhalten",
+        "eintrag": "versionen-festhalten"
+      },
+      {
+        "wenn": "jemand eine neue Bibliothek einbinden möchte",
+        "dann": "Neue Abhängigkeit bewerten",
+        "eintrag": "neue-abhaengigkeit-bewerten"
+      },
+      {
+        "wenn": "eine Klasse sich Datenbank, Uhr oder Konfiguration global holt",
+        "dann": "Versteckte Abhängigkeit sichtbar machen",
+        "eintrag": "versteckte-abhaengigkeit"
+      }
+    ]
+  },
+  "eintraege": [
+    {
+      "id": "vorwaertsdeklaration",
+      "name": "Vorwärtsdeklaration statt Include",
+      "kategorie": "Header",
+      "kurz": "Braucht ein Header einen Typ nur als Zeiger oder Referenz, genügt `class Sensor;`. Das Include wandert in die `.cpp`.",
+      "problem": "`anzeige.h` bindet `sensor.h` ein, obwohl es `Sensor` nur als Referenz benutzt. Jede Änderung an `sensor.h` baut alle Nutzer von `anzeige.h` neu.",
+      "wann": [
+        "Ein Typ kommt im Header nur als `T&`, `T*` oder in Funktionsdeklarationen vor",
+        "Ein Header wird von sehr vielen Dateien eingebunden",
+        "Zwei Header würden sich sonst gegenseitig einbinden"
+      ],
+      "nichtWann": [
+        "Der Typ ist ein Member als Wert oder eine Basisklasse: Dann braucht der Compiler die Definition",
+        "Typen der Standardbibliothek: Sie darf man nicht selbst vorwärts deklarieren"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "anzeige.h",
+        "zeilen": [
+          "#pragma once",
+          "class Sensor;            // reicht für & und *",
+          "",
+          "class Anzeige {",
+          "public:",
+          "    void zeige(const Sensor& s);",
+          "private:",
+          "    const Sensor* aktiv_ = nullptr;",
+          "};"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 2,
+            "text": "Der Name ist bekannt, die Grösse nicht. Das reicht für Zeiger, Referenzen und Deklarationen."
+          },
+          {
+            "zeile": 8,
+            "text": "Ein Zeiger hat immer dieselbe Grösse. Als Member `Sensor aktiv_;` bräuchte es dagegen `#include \"sensor.h\"`."
+          }
+        ]
+      },
+      "kosten": "Wer `Sensor` wirklich benutzt, muss `sensor.h` selbst einbinden. Vorwärtsdeklarationen fremder Bibliotheken brechen, wenn diese ihre Typen umbauen.",
+      "verwandt": [
+        "include-what-you-use",
+        "kompilier-firewall"
+      ],
+      "lektionen": [
+        "p9-m2-l1",
+        "p9-m2-l3"
+      ]
+    },
+    {
+      "id": "include-what-you-use",
+      "name": "Include what you use",
+      "kategorie": "Header",
+      "kurz": "Jede Datei bindet genau die Header ein, deren Inhalte sie selbst benutzt. Sie verlässt sich nie darauf, dass ein anderer Header etwas mitbringt.",
+      "problem": "Jemand entfernt in `sensor.h` ein unnötiges `#include <vector>`, und drei andere Dateien kompilieren nicht mehr.",
+      "wann": [
+        "Vor dem Aufräumen von Headern",
+        "Wenn Sammelheader wie `common.h` fast alles einbinden",
+        "Als Regel im Review und mit dem Werkzeug include-what-you-use in der CI"
+      ],
+      "nichtWann": [
+        "Als Vorwand, in öffentlichen Headern alles einzubinden, was Nutzer vielleicht brauchen"
+      ],
+      "code": {
+        "sprache": "cmake",
+        "datei": "CMakeLists.txt",
+        "zeilen": [
+          "set(CMAKE_CXX_INCLUDE_WHAT_YOU_USE include-what-you-use)",
+          "",
+          "# g++ -H main.cpp   zeigt den Include-Baum einer Datei"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "CMake ruft das Werkzeug für jede Übersetzungseinheit auf. Es meldet fehlende und überflüssige Includes."
+          },
+          {
+            "zeile": 3,
+            "text": "`-H` gibt jeden eingebundenen Header mit seiner Tiefe aus. So sieht man, was transitiv mitkommt."
+          }
+        ]
+      },
+      "kosten": "Etwas mehr Include-Zeilen pro Datei. Das Werkzeug schlägt manchmal Unsinniges vor und braucht eine Mapping-Datei.",
+      "verwandt": [
+        "vorwaertsdeklaration",
+        "vorkompilierte-header"
+      ],
+      "lektionen": [
+        "p9-m2-l3",
+        "p9-m2-l1"
+      ]
+    },
+    {
+      "id": "interne-header",
+      "name": "Öffentliche und interne Header trennen",
+      "kategorie": "Modulgrenzen",
+      "kurz": "Ein Modul ist ein CMake-Target. Nur `include/<modul>/` ist `PUBLIC`, interne Header liegen in `src/` und sind für andere Module unsichtbar.",
+      "problem": "Die Oberfläche bindet `../../drivers/can/src/register.h` ein und hängt damit von Registerdetails des Treibers ab.",
+      "wann": [
+        "Für jedes Modul, das von anderen benutzt wird",
+        "Wenn relative Includes wie `../` in fremde Ordner auftauchen",
+        "Wenn Abhängigkeiten im Review sichtbar sein sollen"
+      ],
+      "nichtWann": [
+        "Für ein kleines Programm aus wenigen Dateien ohne Modulgrenzen"
+      ],
+      "code": {
+        "sprache": "cmake",
+        "datei": "telemetrie/CMakeLists.txt",
+        "zeilen": [
+          "add_library(telemetrie src/telemetrie.cpp src/kodierung.cpp)",
+          "target_include_directories(telemetrie",
+          "    PUBLIC  include",
+          "    PRIVATE src)",
+          "target_link_libraries(telemetrie PRIVATE can_treiber)"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 3,
+            "text": "Nutzer sehen nur `include/`. Sie schreiben `#include <telemetrie/telemetrie.h>`."
+          },
+          {
+            "zeile": 4,
+            "text": "`src/` gilt nur beim Bauen des Moduls selbst. `kodierung.h` kann niemand sonst einbinden."
+          },
+          {
+            "zeile": 5,
+            "text": "`PRIVATE`: Der Treiber ist ein Implementierungsdetail und wird nicht an Nutzer weitergegeben."
+          }
+        ]
+      },
+      "kosten": "Etwas mehr Struktur in Ordnern und CMake. Relative Pfade können die Grenze weiterhin umgehen, deshalb zusätzlich im Review oder per Skript prüfen.",
+      "verwandt": [
+        "abhaengigkeitsgraph",
+        "zyklus-aufloesen"
+      ],
+      "lektionen": [
+        "p9-m1-l2"
+      ]
+    },
+    {
+      "id": "zyklus-aufloesen",
+      "name": "Zyklen mit Dependency Inversion auflösen",
+      "kategorie": "Modulgrenzen",
+      "kurz": "Muss ein unteres Modul etwas im oberen auslösen, definiert es selbst eine kleine Schnittstelle. Das obere implementiert sie. Der Aufruf geht nach oben, die Abhängigkeit nicht.",
+      "problem": "`protokoll` bindet `ui/hauptfenster.h` ein, um Fehler anzuzeigen, und `ui` benutzt `protokoll`. Keines lässt sich mehr allein bauen oder testen.",
+      "wann": [
+        "Zwei Module hängen gegenseitig voneinander ab",
+        "Der Link braucht `--start-group` oder Bibliotheken doppelt",
+        "Ein Basis-Modul wie `logging` hängt von etwas Höherem ab"
+      ],
+      "nichtWann": [
+        "Beide Teile gehören fachlich zusammen: Dann besser zu einem Modul zusammenlegen",
+        "Beide brauchen nur gemeinsame Typen: Dann diese in ein eigenes Modul auslagern"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "protokoll/fehler_melder.h",
+        "zeilen": [
+          "class IFehlerMelder {          // gehört zu protokoll",
+          "public:",
+          "    virtual ~IFehlerMelder() = default;",
+          "    virtual void melde(std::string_view text) = 0;",
+          "};",
+          "",
+          "// ui implementiert IFehlerMelder, main verbindet beide"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Das untere Modul besitzt die Schnittstelle. Es kennt `ui` nicht mehr."
+          },
+          {
+            "zeile": 7,
+            "text": "Jetzt hängt nur noch `ui` von `protokoll` ab. Die Composition Root steckt die Teile zusammen."
+          }
+        ]
+      },
+      "kosten": "Eine Schnittstelle und ein indirekter Aufruf mehr. Statt einer Schnittstelle genügt oft ein Callback (`std::function`).",
+      "verwandt": [
+        "abhaengigkeitsgraph",
+        "versteckte-abhaengigkeit"
+      ],
+      "lektionen": [
+        "p9-m3-l2",
+        "p10-m2-l1"
+      ]
+    },
+    {
+      "id": "abhaengigkeitsgraph",
+      "name": "Abhängigkeitsgraph prüfen",
+      "kategorie": "Modulgrenzen",
+      "kurz": "Die Targets bilden einen gerichteten Graphen ohne Kreise. Ein Skript in der CI erzeugt ihn und schlägt bei Zyklen oder verbotenen Richtungen fehl.",
+      "problem": "Die Schichten existieren nur als Ordner. Unter Zeitdruck schleichen sich direkte Includes nach oben ein, und niemand merkt es.",
+      "wann": [
+        "Für jedes Projekt mit mehreren Modulen oder Schichten",
+        "Wenn Architekturregeln dauerhaft gelten sollen, nicht nur im Review",
+        "Vor einem grösseren Umbau, um den Ist-Zustand zu sehen"
+      ],
+      "nichtWann": [
+        "Als Ersatz für gute Modulgrenzen: Der Graph zeigt Probleme, er löst sie nicht"
+      ],
+      "code": {
+        "sprache": "bash",
+        "datei": "ci/abhaengigkeiten.sh",
+        "zeilen": [
+          "cmake -S . -B build --graphviz=build/deps.dot",
+          "grep -E '// drivers[^ ]* -> app' build/deps.dot && exit 1",
+          "exit 0"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "CMake schreibt den Graphen der Targets als Graphviz-Datei. Hinter jeder Kante steht ein Kommentar wie `// drivers -> app`."
+          },
+          {
+            "zeile": 2,
+            "text": "Eine verbotene Richtung lässt die Pipeline fehlschlagen. Für Zyklen eignet sich ein kleines Python-Skript mit networkx."
+          }
+        ]
+      },
+      "kosten": "Ein Skript, das gepflegt werden muss. CMake erlaubt Zyklen zwischen statischen Bibliotheken, deshalb muss man sie selbst prüfen.",
+      "verwandt": [
+        "zyklus-aufloesen",
+        "interne-header"
+      ],
+      "lektionen": [
+        "p9-m3-l2",
+        "p10-m2-l1"
+      ]
+    },
+    {
+      "id": "abi-stabil",
+      "name": "ABI-Brüche erkennen",
+      "kategorie": "API und ABI",
+      "kurz": "Die API fragt „Kompiliert es noch?“, die ABI fragt „Läuft das alte Binary noch?“. Grösse, Layout, vtable-Reihenfolge und Symbolnamen öffentlicher Typen gehören zur ABI.",
+      "problem": "Version 1.3 einer Shared Library bekommt ein privates Member. Programme, die gegen 1.2 gebaut wurden, stürzen ab.",
+      "wann": [
+        "Bibliothek und Nutzer werden getrennt gebaut und ausgeliefert: SDKs, Systembibliotheken, Plugins",
+        "Vor jedem Release einer Shared Library",
+        "Bei Änderungen an öffentlichen Klassen im Review"
+      ],
+      "nichtWann": [
+        "Alles wird aus einem Repository zusammen gebaut und statisch gelinkt: Dann zählt nur die API"
+      ],
+      "code": {
+        "sprache": "bash",
+        "datei": "release.sh",
+        "zeilen": [
+          "abidiff libsensor.so.1.2 libsensor.so.1.3",
+          "# type size changed from 64 to 96 (in bits)"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "`abidiff` aus libabigail vergleicht zwei Versionen einer Bibliothek und meldet ABI-Änderungen."
+          },
+          {
+            "zeile": 2,
+            "text": "Ein Grössenwechsel bricht alte Programme. Entweder ABI-neutral ändern oder den soname erhöhen, damit alle neu bauen."
+          }
+        ]
+      },
+      "kosten": "Ein Werkzeuglauf pro Release und Disziplin bei öffentlichen Klassen. Ein bewusster Bruch zwingt alle Nutzer zum Neubau.",
+      "verwandt": [
+        "kompilier-firewall",
+        "inline-im-header"
+      ],
+      "lektionen": [
+        "p9-m2-l2"
+      ]
+    },
+    {
+      "id": "kompilier-firewall",
+      "name": "PIMPL als Brandmauer",
+      "kategorie": "API und ABI",
+      "kurz": "Alle privaten Daten liegen in einer Klasse `Impl` in der `.cpp`. Der Header hält nur einen Zeiger. Neue Member und schwere Includes erreichen die Nutzer nicht mehr.",
+      "problem": "Jede Änderung an privaten Membern zwingt alle Nutzer zum Neubau und bricht die ABI einer Bibliothek.",
+      "wann": [
+        "Öffentliche Klassen einer Bibliothek mit stabiler ABI",
+        "Die Implementierung braucht schwere Header wie Hersteller-SDKs",
+        "Klassen an Modulgrenzen, die sich innen oft ändern"
+      ],
+      "nichtWann": [
+        "Kleine Werttypen, die oft kopiert oder in heissen Schleifen benutzt werden",
+        "Eine bestehende Klasse einer ausgelieferten Bibliothek: Die Umstellung bricht selbst einmal die ABI"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "sensor.h",
+        "zeilen": [
+          "class Sensor {",
+          "public:",
+          "    Sensor();",
+          "    ~Sensor();                       // Definition in der .cpp",
+          "    double lies();",
+          "private:",
+          "    struct Impl;",
+          "    std::unique_ptr<Impl> impl_;",
+          "};"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 4,
+            "text": "Der Destruktor muss in der `.cpp` stehen, wo `Impl` vollständig ist. Sonst verweigert `std::unique_ptr` das Löschen."
+          },
+          {
+            "zeile": 8,
+            "text": "Die Klasse ist immer genau einen Zeiger gross, egal was sich in `Impl` ändert."
+          }
+        ]
+      },
+      "kosten": "Eine Heap-Allokation pro Objekt, eine Indirektion pro Zugriff und mehr Boilerplate. Mehr dazu im Spickzettel Architekturmuster.",
+      "verwandt": [
+        "abi-stabil",
+        "vorwaertsdeklaration"
+      ],
+      "lektionen": [
+        "p10-m6-l1",
+        "p9-m2-l2"
+      ]
+    },
+    {
+      "id": "inline-im-header",
+      "name": "Code im Header landet beim Nutzer",
+      "kategorie": "API und ABI",
+      "kurz": "`inline`-Funktionen und Templates im öffentlichen Header werden in die Programme der Nutzer hineinkompiliert. Ein Update der Bibliothek erreicht diesen Code nicht.",
+      "problem": "Ein Fehler in einer `inline`-Funktion wird in Version 1.3 behoben. Programme, die gegen 1.2 gebaut wurden, rechnen weiter falsch.",
+      "wann": [
+        "Beim Entwurf öffentlicher Header von Shared Libraries",
+        "Wenn eine Korrektur bei Nutzern ankommen muss, ohne dass sie neu bauen"
+      ],
+      "nichtWann": [
+        "Header-only-Bibliotheken, die ohnehin immer mit dem Nutzer zusammen gebaut werden",
+        "Kleine, stabile Hilfsfunktionen, bei denen Inlining wirklich zählt"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "filter.h",
+        "zeilen": [
+          "// im Header: steckt nach dem Bauen im Programm des Nutzers",
+          "inline double glaette(double alt, double neu) { return 0.9 * alt + 0.1 * neu; }",
+          "",
+          "// besser für stabile Schnittstellen: nur deklarieren",
+          "double glaette(double alt, double neu);"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 2,
+            "text": "Diese Formel wird beim Nutzer einkompiliert. Ändert die Bibliothek sie, bemerken alte Programme nichts davon."
+          },
+          {
+            "zeile": 5,
+            "text": "Nur deklariert: Der Code steht in der Bibliothek, und ein Update wirkt bei allen Nutzern."
+          }
+        ]
+      },
+      "kosten": "Ohne Inlining kostet jeder Aufruf einen echten Funktionsaufruf. Bei Templates geht es oft nicht anders.",
+      "verwandt": [
+        "abi-stabil"
+      ],
+      "lektionen": [
+        "p9-m2-l2"
+      ]
+    },
+    {
+      "id": "versionen-festhalten",
+      "name": "Versionen externer Bibliotheken festhalten",
+      "kategorie": "Externe Abhängigkeiten",
+      "kurz": "Ein Paketmanager wie vcpkg oder Conan verwaltet Bibliotheken samt ihren eigenen Abhängigkeiten. Reproduzierbar wird es erst mit fester Baseline oder Lockfile im Repository.",
+      "problem": "Derselbe Commit baut heute mit einer anderen Bibliotheksversion als letzten Monat und verhält sich anders.",
+      "wann": [
+        "Für jede externe Bibliothek, die nicht aus der eigenen Codebasis stammt",
+        "Wenn lokale Builds und CI dieselben Versionen verwenden sollen",
+        "Bei Cross-Kompilierung mit Paketen für die Zielplattform (vcpkg-Triplets, Conan-Profile)"
+      ],
+      "nichtWann": [
+        "FetchContent mit einem Branch-Namen wie `master`: Das ist ein beweglicher Stand, besser ein Commit-Hash"
+      ],
+      "code": {
+        "sprache": "json",
+        "datei": "vcpkg.json",
+        "zeilen": [
+          "{",
+          "  \"name\": \"sensor-app\",",
+          "  \"dependencies\": [\"fmt\", \"spdlog\"],",
+          "  \"builtin-baseline\": \"<Commit-Hash des vcpkg-Repositorys>\"",
+          "}"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 3,
+            "text": "Die direkten Abhängigkeiten. Ihre eigenen Abhängigkeiten löst vcpkg selbst auf."
+          },
+          {
+            "zeile": 4,
+            "text": "Die Baseline legt fest, welche Versionen gelten. Updates passieren bewusst in einem eigenen Pull Request."
+          }
+        ]
+      },
+      "kosten": "Ein Werkzeug mehr im Build und eine Datei, die gepflegt werden muss. Updates bleiben Arbeit, sie werden nur sichtbar.",
+      "verwandt": [
+        "neue-abhaengigkeit-bewerten"
+      ],
+      "lektionen": [
+        "p9-m3-l3"
+      ]
+    },
+    {
+      "id": "neue-abhaengigkeit-bewerten",
+      "name": "Neue Abhängigkeit bewerten",
+      "kategorie": "Externe Abhängigkeiten",
+      "kurz": "Jede externe Bibliothek ist eine langfristige Verpflichtung. Vor dem Einbinden prüft man Lizenz, Pflege, Sicherheitslücken und alles, was sie selbst mitbringt.",
+      "problem": "Eine kleine Hilfsbibliothek bringt 40 eigene Abhängigkeiten und eine GPL-Lizenz mit. Beides fällt erst bei der Auslieferung auf.",
+      "wann": [
+        "Bevor eine neue Bibliothek ins Projekt kommt",
+        "Bei grossen Bibliotheken, die viele Module betreffen: Ergebnis als ADR festhalten"
+      ],
+      "nichtWann": [
+        "Als Vorwand, alles selbst zu schreiben: Eine gepflegte Bibliothek ist oft sicherer als eigener Code"
+      ],
+      "code": {
+        "sprache": "text",
+        "datei": "checkliste.txt",
+        "zeilen": [
+          "Lizenz:       vereinbar mit unserem Produkt?",
+          "Pflege:       aktive Releases, Sicherheitsfixes?",
+          "Umfang:       eigene Abhängigkeiten, Grösse, Kompilierzeit?",
+          "Kapselung:    hinter einer eigenen Schnittstelle (Adapter)?"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Eine GPL-Bibliothek kann verlangen, dass das ganze ausgelieferte Produkt unter GPL steht."
+          },
+          {
+            "zeile": 4,
+            "text": "Hinter einem Adapter betrifft ein späterer Wechsel nur eine Stelle."
+          }
+        ]
+      },
+      "kosten": "Etwas Zeit vor der Entscheidung. Sie ist fast immer billiger als ein späterer Ausbau.",
+      "verwandt": [
+        "versionen-festhalten"
+      ],
+      "lektionen": [
+        "p9-m3-l3",
+        "p10-m4-l3"
+      ]
+    },
+    {
+      "id": "versteckte-abhaengigkeit",
+      "name": "Versteckte Abhängigkeiten sichtbar machen",
+      "kategorie": "Testbarkeit",
+      "kurz": "Was eine Klasse braucht, gehört in ihren Konstruktor. Globale Zugriffe wie Singletons, `now()` oder `rand()` mitten in der Logik verstecken Abhängigkeiten.",
+      "problem": "`Bericht::erstelle()` holt sich `Datenbank::instanz()`. Jeder Test spricht mit der echten Datenbank, und Tests beeinflussen sich gegenseitig.",
+      "wann": [
+        "Eine Klasse lässt sich nicht ohne Hardware, Datenbank, Netz oder echte Zeit testen",
+        "Tests schlagen nur in bestimmter Reihenfolge oder zu bestimmten Zeiten fehl",
+        "Ein Konstruktor sieht leer aus, die Klasse braucht aber vieles"
+      ],
+      "nichtWann": [
+        "Reine Werttypen und die Standardbibliothek: Sie muss man nicht injizieren"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "bericht.h",
+        "zeilen": [
+          "class Bericht {",
+          "public:",
+          "    Bericht(IMesswertQuelle& quelle, IUhr& uhr);",
+          "};"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 3,
+            "text": "Beide Abhängigkeiten stehen in der Signatur. Im Test kommen Fakes hinein, in `main` die echten Objekte."
+          }
+        ]
+      },
+      "kosten": "Längere Konstruktoren und eine Composition Root, die alles verdrahtet. Sehr viele Parameter sind ein Hinweis auf zu viele Aufgaben.",
+      "verwandt": [
+        "zyklus-aufloesen"
+      ],
+      "lektionen": [
+        "p9-m3-l1",
+        "p10-m4-l4",
+        "p10-m3-l2"
+      ]
+    },
+    {
+      "id": "vorkompilierte-header",
+      "name": "Vorkompilierte Header",
+      "kategorie": "Header",
+      "kurz": "Grosse, selten geänderte Header wie die Standardbibliothek werden einmal geparst und dann wiederverwendet. Das senkt die Kompilierzeit, beseitigt aber keine Abhängigkeiten.",
+      "problem": "Jede Übersetzungseinheit parst dieselben grossen Header neu, ein Build dauert 20 Minuten.",
+      "wann": [
+        "Viele Dateien binden dieselben grossen, stabilen Header ein",
+        "Nachdem Includes schon aufgeräumt sind und `-ftime-trace` die teuren Header zeigt"
+      ],
+      "nichtWann": [
+        "Für eigene Header, die sich oft ändern: Jede Änderung baut alles neu, was den vorkompilierten Header nutzt",
+        "Als Ersatz für Include what you use"
+      ],
+      "code": {
+        "sprache": "cmake",
+        "datei": "CMakeLists.txt",
+        "zeilen": [
+          "target_precompile_headers(app PRIVATE",
+          "    <vector> <string> <map> <fmt/format.h>)"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "CMake erzeugt den vorkompilierten Header und bindet ihn in jede Übersetzungseinheit des Targets ein."
+          },
+          {
+            "zeile": 2,
+            "text": "Nur stabile Header. Eigene, oft geänderte Header gehören nicht hinein."
+          }
+        ]
+      },
+      "kosten": "Versteckt fehlende Includes, weil alles schon da ist. Eine Änderung an einem Header im PCH baut das ganze Target neu.",
+      "verwandt": [
+        "include-what-you-use"
+      ],
+      "lektionen": [
+        "p9-m2-l3"
+      ]
+    }
+  ]
+}

@@ -9,6 +9,14 @@
     "Eine Schleife mit `compare_exchange` lesen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Für einen einzelnen Zähler oder ein Flag ist ein Mutex viel Aufwand. Ein gewöhnlicher `int` reicht aber nicht, und `volatile` auch nicht: Schreiben mehrere Threads gleichzeitig, ist beides ein Data Race, und Erhöhungen gehen verloren.",
+    "kern": "`x++` besteht eigentlich aus drei Schritten: lesen, ändern, schreiben. Machen zwei Threads das gleichzeitig, können beide denselben alten Wert lesen.\n\nEine Operation auf `std::atomic<T>` ist **unteilbar** (atomic): Kein Thread kann sie halb fertig sehen. Auch zusammengesetzte Operationen wie `++`, `fetch_add` oder `compare_exchange` laufen als ein Schritt. Für kleine Typen nutzt der Compiler dafür spezielle CPU-Befehle, ganz ohne Sperre (*lock-free*).\n\nDie Grenze: Ein Atomic schützt **eine** Variable. Gehören zwei Werte zu einer Invariante, kann ein anderer Thread zwischen zwei atomaren Operationen lesen. Dann braucht es einen Mutex, oder man speichert nur einen der Werte.\n\nUnd: Lock-free heisst nicht kostenlos. Schreiben viele Kerne auf dieselbe Variable, muss ihre Cache-Zeile ständig zwischen den Kernen wandern.",
+    "merksatz": "Ein Atomic macht eine einzelne Operation auf einer einzelnen Variable unteilbar, mehr nicht.",
+    "spickzettel": [
+      "synchronisation"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
@@ -16,14 +24,14 @@
       "optionen": [
         "`std::atomic<long> anfragen;`",
         "`volatile long anfragen;`",
-        "`long anfragen;` mit einem Kommentar „nur von einem Thread schreiben“"
+        "`thread_local long anfragen;`"
       ],
       "korrekt": 0,
       "erklaerung": "Eine Operation auf einem `std::atomic` ist **unteilbar**: Kein anderer Thread kann einen halb fertigen Zustand sehen, und `++anfragen` geht nie verloren. Für einen einfachen Zähler ist das billiger und einfacher als ein Mutex.",
       "begruendungen": [
-        "Richtig.",
+        "`++` auf einem `std::atomic` ist ein unteilbarer Lese-Ändere-Schreibe-Vorgang. Keine Erhöhung geht verloren, und es gibt kein Data Race.",
         "`volatile` macht nichts atomar und synchronisiert keine Threads.",
-        "Kommentare verhindern keine Data Races."
+        "Jeder Thread bekäme seinen eigenen Zähler. Das ist thread-sicher, aber niemand sieht die Gesamtzahl, ohne die Zähler einzusammeln."
       ]
     },
     {
@@ -46,18 +54,19 @@
         ]
       },
       "optionen": [
-        "Immer `200000`",
         "Meist weniger als `200000`",
+        "Immer `200000`",
         "Undefined Behavior"
       ],
-      "korrekt": 0,
+      "korrekt": 1,
       "fest": true,
       "erklaerung": "`a++` auf einem `std::atomic<int>` ist ein einziger unteilbarer Lese-Ändere-Schreibe-Vorgang, auf x86 z. B. `lock xadd`. Keine Erhöhung geht verloren, und es gibt kein Data Race.",
       "begruendungen": [
-        "Richtig.",
         "Das wäre bei `int` ohne `atomic` so.",
+        "`a++` auf einem `std::atomic<int>` ist ein einziger unteilbarer Vorgang. Keine der 200 000 Erhöhungen geht verloren.",
         "Zugriffe auf Atomics sind nie ein Data Race."
-      ]
+      ],
+      "hinweis": "Was unterscheidet `a++` auf einem `std::atomic<int>` von `a++` auf einem gewöhnlichen `int`?"
     },
     {
       "typ": "code-lesen",
@@ -75,17 +84,18 @@
         ]
       },
       "optionen": [
-        "Jede Operation ist atomar, die beiden zusammen aber nicht: Dazwischen kann ein anderer Thread lesen",
-        "`std::atomic` ist bei mehreren Variablen fehlerhaft",
-        "Der Compiler vertauscht die beiden Zeilen"
+        "Zwischen den beiden Operationen kann ein Thread lesen",
+        "`frei--` ist nicht atomar, nur `belegt++`",
+        "Der Compiler vertauscht die beiden Zeilen zur Optimierung"
       ],
       "korrekt": 0,
       "erklaerung": "Atomics schützen **einzelne** Variablen. Gehören mehrere Werte zu einer Invariante, braucht es einen Mutex, der beide Änderungen zu einem kritischen Abschnitt zusammenfasst. Oder man speichert nur einen Wert: Hier reicht `belegt`, denn `frei` ist immer `100 - belegt`.",
       "begruendungen": [
-        "Richtig.",
-        "Jedes Atomic tut genau, was es verspricht.",
+        "Jede Operation für sich ist atomar, die beiden zusammen aber nicht. Liest ein Thread nach `belegt++` und vor `frei--`, sieht er 101.",
+        "Auch `--` ist auf einem `std::atomic<int>` unteilbar (wie `fetch_sub`). Jede Operation für sich ist korrekt.",
         "Mit der Standard-Speicherordnung bleibt die Reihenfolge erhalten. Das Problem ist das Fenster zwischen den beiden Operationen."
-      ]
+      ],
+      "hinweis": "Was sieht ein Thread, der genau zwischen Zeile 5 und Zeile 6 beide Werte liest?"
     },
     {
       "typ": "lueckentext",
@@ -104,7 +114,8 @@
       "luecken": [
         {
           "loesungen": [
-            "compare_exchange_weak"
+            "compare_exchange_weak",
+            "compare_exchange_strong"
           ]
         }
       ],
@@ -114,7 +125,8 @@
         "store",
         "exchange"
       ],
-      "erklaerung": "`compare_exchange_weak(erwartet, neu)` setzt `neu` nur, wenn der aktuelle Wert noch `erwartet` ist. Sonst schreibt es den aktuellen Wert nach `erwartet` und liefert `false`. Die Schleife versucht es, bis entweder der eigene Wert drin ist oder ein anderer Thread schon einen grösseren geschrieben hat. Die `weak`-Variante darf gelegentlich ohne Grund scheitern, ist in Schleifen aber auf manchen CPUs schneller."
+      "erklaerung": "`compare_exchange_weak(erwartet, neu)` setzt `neu` nur, wenn der aktuelle Wert noch `erwartet` ist. Sonst schreibt es den aktuellen Wert nach `erwartet` und liefert `false`. Die Schleife versucht es, bis entweder der eigene Wert drin ist oder ein anderer Thread schon einen grösseren geschrieben hat. Die `weak`-Variante darf gelegentlich ohne Grund scheitern, ist in Schleifen aber auf manchen CPUs schneller.",
+      "hinweis": "Gesucht ist die Operation, die nur schreibt, wenn der Wert noch dem erwarteten entspricht."
     },
     {
       "typ": "erklaerung",
@@ -147,6 +159,19 @@
         }
       ],
       "erklaerung": "`exchange` ist praktisch für Flags, die genau einmal ausgewertet werden sollen: `if (!bereitsGestartet.exchange(true)) starte();` startet garantiert nur einmal, auch wenn viele Threads gleichzeitig ankommen."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "atomic-contention",
+      "frage": "16 Threads erhöhen in einer engen Schleife denselben `std::atomic<long>`-Zähler. Das Programm ist mit 16 Threads langsamer als mit einem. Warum, obwohl Atomics lock-free sind, und wie würdest du stattdessen zählen?",
+      "kernpunkte": [
+        "Alle Kerne schreiben in dieselbe Cache-Zeile, die ständig zwischen den Kernen wandert",
+        "Jede atomare Erhöhung wartet, bis ihr Kern die Zeile exklusiv hat",
+        "Besser: Jeder Thread zählt lokal und addiert am Ende einmal in den gemeinsamen Zähler"
+      ],
+      "musterantwort": "Lock-free heisst nur, dass kein Mutex nötig ist. Für jede atomare Erhöhung muss der Kern die Cache-Zeile mit dem Zähler exklusiv besitzen. Bei 16 schreibenden Kernen wandert die Zeile ständig hin und her, und die Kerne warten mehr, als sie rechnen. Besser zählt jeder Thread in einer lokalen Variable und addiert sein Ergebnis am Ende einmal in den gemeinsamen Zähler.",
+      "erklaerung": "Liegen lokale Zähler als Array nebeneinander im Speicher, teilen sie sich womöglich eine Cache-Zeile, und das Problem kehrt zurück (False Sharing, Modul 5.4). Lokale Variablen auf dem Stack jedes Threads oder ein Abstand von `std::hardware_destructive_interference_size` vermeiden das.",
+      "hinweis": "Wo liegt der Zähler im Speicher, und was muss ein Kern tun, bevor er ihn verändern darf?"
     }
   ],
   "praxis": "Typische, gute Einsatzorte für Atomics: Zähler und Statistiken, ein Flag zum Beenden (`std::atomic<bool> laufen`), ein Zeiger, der einmal gesetzt und dann nur gelesen wird. Im Review bist du skeptisch, sobald jemand mehrere Atomics zu einer eigenen lock-freien Struktur kombiniert: Hier ist die Gefahr subtiler Fehler sehr gross, und ein Mutex ist fast immer schnell genug.",

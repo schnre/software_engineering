@@ -9,24 +9,29 @@
     "Als Autorin oder Autor konstruktiv mit Kritik umgehen"
   ],
   "dauerMinuten": 5,
+  "theorie": {
+    "warum": "Ein Review-Kommentar kann einen Fehler verhindern oder einen Kollegen verärgern, oft beides zugleich. Wie Feedback formuliert ist, entscheidet, ob es umgesetzt, verstanden oder nur verteidigt wird.",
+    "kern": "Gutes Feedback ist **konkret** (Ort, Problem, Folge), **begründet** (warum ist das ein Problem?) und **vorschlagend** (eine Alternative, gern als Frage). Es spricht über den Code, nicht über die Person: Wer sich angegriffen fühlt, verteidigt sich, statt nachzudenken.\n\nGleich wichtig ist die **Gewichtung**. Ohne sie wirkt jeder Kommentar gleich dringend. Präfixe wie „Blockierend:“, „Nit:“ oder „Frage:“ machen klar, was den Merge aufhält und was nicht. Viele Kleinigkeiten überdecken sonst das eine wichtige Problem, und wiederkehrende Stilfragen gehören ohnehin in ein Werkzeug.\n\nAuch für Autorinnen und Autoren gilt: Ein Review ist ein Gespräch. Wer anderer Meinung ist, erklärt seine Gründe und fragt nach denen des anderen. Nach mehreren Runden ist ein kurzes persönliches Gespräch meist schneller, das Ergebnis gehört danach in den Pull Request.",
+    "merksatz": "Ein guter Kommentar sagt wo, was, warum und wie es besser ginge, und wie wichtig es ist."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Welcher Review-Kommentar ist am hilfreichsten?",
       "optionen": [
-        "„Hier kann `messwerte` leer sein, dann teilt Zeile 42 durch null. Wie wäre ein früher Return mit einer Fehlermeldung?“",
-        "„Das ist falsch.“",
-        "„Warum hast du das nicht einfach richtig gemacht?“",
-        "„LGTM“"
+        "„Bei leerem `messwerte` teilt Zeile 42 durch null. Früher Return?“",
+        "„Das ist falsch, bitte nochmals gründlich überarbeiten.“",
+        "„Warum hast du den leeren Fall hier nicht einfach richtig behandelt?“",
+        "„LGTM, sieht gut aus, kleinere Dinge kannst du später machen.“"
       ],
       "korrekt": 0,
-      "fest": true,
+      "fest": false,
       "erklaerung": "Der gute Kommentar sagt **wo**, **was** das Problem ist, **warum** es eines ist und schlägt eine Lösung vor, als Frage formuliert. So kann die Autorin ihn sofort verstehen und umsetzen oder begründet widersprechen.",
       "begruendungen": [
-        "Richtig.",
-        "Ohne Begründung und Ort ist das kaum zu verwerten.",
-        "Der Kommentar richtet sich gegen die Person, nicht gegen den Code.",
-        "Ein „Looks good to me“ ohne Inhalt ist nur bei wirklich trivialen Änderungen in Ordnung."
+        "Der Kommentar nennt Ort, Problem und Folge und schlägt eine Lösung als Frage vor. Die Autorin kann ihn sofort umsetzen oder begründet widersprechen.",
+        "Ohne Ort und Begründung weiss die Autorin nicht, was sie ändern soll.",
+        "Der Kommentar richtet sich gegen die Person, nicht gegen den Code, und nennt weder Ort noch Folge.",
+        "Ein „Looks good to me“ übersieht hier eine Division durch null. Ohne Inhalt ist es nur bei wirklich trivialen Änderungen in Ordnung."
       ]
     },
     {
@@ -61,14 +66,14 @@
       "typ": "multiple-choice",
       "frage": "Du bist Autor eines Pull Requests. Ein Reviewer verlangt eine Änderung, die du für falsch hältst. Was tust du?",
       "optionen": [
-        "Deine Gründe sachlich erklären und nach seinen fragen. Wird es lang, kurz persönlich sprechen und das Ergebnis im PR festhalten",
-        "Die Änderung umsetzen, um Konflikte zu vermeiden",
-        "Den Kommentar ignorieren und einen anderen Reviewer suchen"
+        "Die eigenen Gründe sachlich erklären und nach seinen fragen",
+        "Die Änderung trotzdem umsetzen, um einen Konflikt im Team zu vermeiden",
+        "Den Kommentar übergehen und einfach einen anderen Reviewer anfragen"
       ],
       "korrekt": 0,
       "erklaerung": "Reviews sind Gespräche, keine Befehle. Oft hat einer der beiden eine Information, die der andere nicht hat. Nach drei Runden hin und her in Kommentaren ist ein kurzes Gespräch fast immer schneller. Danach gehört das Ergebnis in den PR, damit andere es nachvollziehen können.",
       "begruendungen": [
-        "Richtig.",
+        "Reviews sind Gespräche, keine Befehle. Oft hat einer der beiden eine Information, die dem anderen fehlt. Wird es lang, hilft ein kurzes Gespräch, dessen Ergebnis in den PR gehört.",
         "Dann setzt du womöglich etwas Falsches um, und das Team lernt nichts.",
         "Das untergräbt das Vertrauen im Team."
       ]
@@ -82,14 +87,14 @@
       "typ": "multiple-choice",
       "frage": "Im Pull Request einer Junior-Entwicklerin findest du 20 kleine Stilfragen und ein echtes Designproblem. Wie gehst du vor?",
       "optionen": [
-        "Das Designproblem ausführlich und freundlich erklären, die Stilfragen in einem zusammenfassenden Kommentar oder über ein Werkzeug lösen",
-        "Alle 21 Punkte einzeln kommentieren, damit nichts verloren geht",
-        "Nur die Stilfragen ansprechen, das Design kann sie später lernen"
+        "Das Designproblem ausführlich erklären, Stilfragen gesammelt erwähnen",
+        "Alle 21 Punkte einzeln kommentieren, damit garantiert nichts verloren geht",
+        "Nur die Stilfragen ansprechen, Design lernt sie später von selbst"
       ],
       "korrekt": 0,
       "erklaerung": "21 Kommentare erschlagen, und das Wichtige geht unter. Gerade bei Juniors ist ein Review eine Lerngelegenheit: Erkläre den einen Punkt, an dem sie am meisten lernt, gern auch im Gespräch. Wiederkehrende Stilfragen sind ein Zeichen, dass clang-format oder clang-tidy fehlen.",
       "begruendungen": [
-        "Richtig.",
+        "So bleibt das Wichtige sichtbar, und die Entwicklerin lernt am Punkt mit der grössten Wirkung. Wiederkehrende Stilfragen gehören in clang-format oder clang-tidy.",
         "Viele kleine Kommentare überdecken das eine Wichtige.",
         "Das Designproblem ist genau das, wobei ein Review am meisten hilft."
       ]
@@ -101,12 +106,16 @@
       "luecken": [
         {
           "loesungen": [
-            "Code"
+            "Code",
+            "Quellcode"
           ]
         },
         {
           "loesungen": [
-            "Person"
+            "Person",
+            "Personen",
+            "Autorin",
+            "Autor"
           ]
         }
       ],
@@ -116,7 +125,22 @@
         "Prozess",
         "Zeit"
       ],
-      "erklaerung": "„Diese Funktion behandelt den leeren Fall nicht“ statt „Du hast den leeren Fall vergessen“. Inhaltlich gleich, aber die erste Formulierung lädt zur gemeinsamen Lösung ein, die zweite zur Verteidigung."
+      "erklaerung": "„Diese Funktion behandelt den leeren Fall nicht“ statt „Du hast den leeren Fall vergessen“. Inhaltlich gleich, aber die erste Formulierung lädt zur gemeinsamen Lösung ein, die zweite zur Verteidigung.",
+      "hinweis": "Worüber spricht „Diese Funktion behandelt den leeren Fall nicht“, und worüber „Du hast den leeren Fall vergessen“?"
+    },
+    {
+      "typ": "erklaeren",
+      "id": "kommentar-umschreiben-erklaeren",
+      "frage": "Unter einem Pull Request steht nur der Kommentar „Das ist ineffizient.“ Schreib ihn so um, dass er hilfreich ist, und erkläre, was du geändert hast.",
+      "kernpunkte": [
+        "Nennt den Ort: Datei, Zeile oder Funktion",
+        "Beschreibt das konkrete Problem und seine Folge",
+        "Schlägt eine Alternative vor, gern als Frage",
+        "Macht die Gewichtung klar, etwa mit einem Präfix"
+      ],
+      "musterantwort": "Zum Beispiel: „Vorschlag: In `filtere()` (Zeile 30) wird der Vektor in jeder Schleifenrunde kopiert. Bei 10 000 Messwerten kostet das spürbar Zeit. Wie wäre eine Übergabe als `const&`?“ Der Kommentar nennt jetzt Ort, Problem und Folge, schlägt eine Lösung als Frage vor und sagt mit dem Präfix, dass er den Merge nicht blockiert.",
+      "erklaerung": "Ein Kommentar wie „Das ist ineffizient“ zwingt die Autorin zum Raten: Wo? Wie schlimm? Was stattdessen? Jede Rückfrage kostet eine Runde und oft einen Tag.",
+      "hinweis": "Was müsste die Autorin wissen, um den Kommentar sofort umzusetzen oder begründet abzulehnen?"
     }
   ],
   "praxis": "Wie jemand Reviews schreibt, prägt die Kultur eines Teams stärker als fast alles andere. Seniors setzen hier den Ton: freundlich, konkret, gewichtet und schnell. Wenn du merkst, dass in deinem Team Reviews lange liegen bleiben oder harsch sind, ist das ein guter Anlass für eine gemeinsame Vereinbarung, z. B. über Präfixe, Antwortzeiten und die maximale Grösse von Pull Requests.",

@@ -5,6 +5,8 @@ export const XP_FEHLERFREI = 5;
 export const XP_LEKTION_WIEDERHOLT = 4;
 export const XP_PRO_RICHTIGER_WIEDERHOLUNG = 1;
 export const XP_WIEDERHOLUNG_ABGESCHLOSSEN = 3;
+/** Einmaliger Bonus, wenn ein Modul im Modul-Check zum ersten Mal gefestigt ist (ADR 0012). */
+export const XP_MODUL_GEFESTIGT = 10;
 
 export interface Level {
   name: string;

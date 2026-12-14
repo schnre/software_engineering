@@ -9,21 +9,26 @@
     "Einschätzen, was Code-Coverage aussagt und was nicht"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Tests kosten Laufzeit und Pflege. Setzt ein Team vor allem auf langsame Tests über die ganze Oberfläche, kommt die Rückmeldung spät und unzuverlässig, und bei einem Fehler weiss niemand, wo er liegt.",
+    "kern": "Tests unterscheiden sich darin, wie viel sie auf einmal prüfen. Je mehr echte Teile ein Test einbezieht, desto realistischer ist er, aber auch langsamer, empfindlicher und schwerer einzugrenzen. Daraus folgt die **Testpyramide** (test pyramid): viele kleine, schnelle Tests unten, wenige grosse oben.\n\nEin **flaky Test** ist mal grün, mal rot, ohne dass sich der Code geändert hat. Er hängt von etwas ab, das er nicht kontrolliert: Zeit, Thread-Scheduling, Reihenfolge, geteilter Zustand, Netz. Gefährlich ist er, weil das Team lernt, rote Builds zu ignorieren. Abhilfe: das Unkontrollierte kontrollierbar machen, etwa eine Uhr injizieren, die der Test selbst vorstellt.\n\n**Code-Coverage** misst, welcher Code beim Testen **ausgeführt** wurde, nicht, ob dabei etwas geprüft wurde. Nützlich ist sie, um ungetestete Stellen zu finden.",
+    "merksatz": "Viele schnelle Tests unten, wenige grosse oben. Ein Test muss alles kontrollieren, wovon sein Ergebnis abhängt."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Ein Team hat 20 End-to-End-Tests über die Oberfläche. Sie dauern 40 Minuten und scheitern gelegentlich ohne Grund. Unit-Tests gibt es kaum. Was ist das Hauptproblem?",
       "optionen": [
-        "Rückmeldungen kommen spät, sind unzuverlässig, und bei einem Fehler ist unklar, wo er liegt",
-        "Es gibt zu wenige End-to-End-Tests",
-        "Kein Problem, End-to-End-Tests sind die realistischsten"
+        "Rückmeldungen kommen spät und unzuverlässig, und bei einem Fehler ist unklar, wo er liegt",
+        "Es gibt zu wenige End-to-End-Tests, um wirklich alle Abläufe der Oberfläche abzudecken",
+        "Kein Problem: End-to-End-Tests sind die realistischsten Tests und deshalb die wertvollsten"
       ],
       "korrekt": 0,
       "erklaerung": "End-to-End-Tests sind wertvoll, aber teuer: langsam, empfindlich und schlecht im Eingrenzen. Wer sich vor allem auf sie verlässt, bekommt Rückmeldung erst nach 40 Minuten und dann oft nur „irgendwo ist etwas kaputt“.",
       "begruendungen": [
-        "Richtig. Man spricht von einer umgedrehten Pyramide oder einem Eiscreme-Hörnchen.",
-        "Mehr davon würde alles noch langsamer machen.",
-        "Realistisch ja, aber als Hauptstrategie zu langsam und unzuverlässig."
+        "Langsame, empfindliche Tests ganz oben und kaum Unit-Tests: Man spricht von einer umgedrehten Pyramide oder einem Eiscreme-Hörnchen.",
+        "Mehr davon würde alles noch langsamer und unzuverlässiger machen.",
+        "Realistisch ja, aber als Hauptstrategie zu langsam und zu unzuverlässig."
       ]
     },
     {
@@ -85,32 +90,33 @@
         ]
       },
       "optionen": [
-        "Auf einem ausgelasteten CI-Rechner kann der Timer-Thread später als 110 ms laufen. Ausserdem ist der Zugriff auf `ausgeloest` ein Data Race",
-        "`sleep_for` ist in Tests verboten",
-        "Der Test ist stabil, die CI ist kaputt"
+        "Der Timer kann auf einer ausgelasteten CI später als 110 ms laufen, und `ausgeloest` ist ein Data Race",
+        "`sleep_for` schläft unter Linux grundsätzlich kürzer als angegeben, wenn Signale eintreffen",
+        "Der Test selbst ist stabil, die CI-Rechner haben nur eine falsch gestellte Systemuhr"
       ],
       "korrekt": 0,
       "erklaerung": "Zehn Millisekunden Puffer reichen nicht, wenn der Rechner mit anderen Jobs beschäftigt ist. Und `bool` ohne Synchronisation zwischen zwei Threads ist Undefined Behavior. Die robuste Lösung: Eine **Uhr injizieren**, die der Test selbst vorstellt (`fakeClock.vorstellen(100ms)`). Dann läuft der Test deterministisch und ohne zu warten.",
       "begruendungen": [
-        "Richtig. Beides sind klassische Ursachen.",
-        "Verboten nicht, aber feste Wartezeiten sind fast immer ein Zeichen für ein Design-Problem.",
-        "Die CI deckt nur auf, was lokal zufällig gut geht."
-      ]
+        "Zehn Millisekunden Puffer reichen auf einem ausgelasteten Rechner nicht, und ein `bool` ohne Synchronisation zwischen zwei Threads ist undefiniertes Verhalten.",
+        "`sleep_for` blockiert mindestens die angegebene Dauer. Das Problem ist, dass der Timer-Thread später drankommen kann.",
+        "Für relative Wartezeiten spielt die eingestellte Uhrzeit keine Rolle. Die CI deckt nur auf, was lokal zufällig gut geht."
+      ],
+      "hinweis": "Was garantiert `sleep_for(110ms)` darüber, wann der Timer-Thread tatsächlich drankommt?"
     },
     {
       "typ": "multiple-choice",
       "frage": "Ein Modul hat 90 % **Code-Coverage**. Was heisst das?",
       "optionen": [
-        "90 % der Zeilen wurden von Tests ausgeführt. Ob dabei auch das Richtige geprüft wurde, sagt die Zahl nicht",
-        "90 % der möglichen Fehler sind ausgeschlossen",
-        "Das Modul ist ausreichend getestet"
+        "90 % der Zeilen liefen in Tests; ob dabei das Richtige geprüft wurde, sagt die Zahl nicht",
+        "90 % der möglichen Fehler im Modul sind durch die vorhandenen Tests sicher ausgeschlossen",
+        "Das Modul ist ausreichend getestet, weil die üblichen 80 % übertroffen sind"
       ],
       "korrekt": 0,
       "erklaerung": "Ein Test ohne einzige Prüfung erreicht dieselbe Coverage wie ein guter Test. Coverage ist nützlich, um **ungetestete** Stellen zu finden. Als Ziel an sich verleitet sie zu wertlosen Tests. Viele Safety-Normen verlangen zusätzlich Branch-Coverage oder MC/DC, die jede Bedingung einzeln prüfen.",
       "begruendungen": [
-        "Richtig.",
+        "Coverage misst Ausführung. Ein Test ohne eine einzige Prüfung erreicht dieselbe Zahl wie ein guter Test.",
         "Coverage misst Ausführung, nicht Fehlerfreiheit.",
-        "Ob es reicht, hängt davon ab, was geprüft wird und welche 10 % fehlen."
+        "Ob es reicht, hängt davon ab, was geprüft wird und welche 10 % fehlen. Eine allgemeingültige Schwelle gibt es nicht."
       ]
     },
     {
@@ -125,7 +131,10 @@
         },
         {
           "loesungen": [
-            "Testabdeckung"
+            "Testabdeckung",
+            "Codeabdeckung",
+            "Code-Coverage",
+            "Coverage"
           ]
         }
       ],
@@ -135,7 +144,22 @@
         "Laufzeit",
         "Komplexität"
       ],
-      "erklaerung": "Testabdeckung heisst auf Englisch *code coverage*. Werkzeuge dafür sind z. B. `gcov`/`lcov` oder `llvm-cov`, aktiviert mit `--coverage`."
+      "erklaerung": "Testabdeckung heisst auf Englisch *code coverage*. Werkzeuge dafür sind z. B. `gcov`/`lcov` oder `llvm-cov`, aktiviert mit `--coverage`.",
+      "hinweis": "Wie nennt man einen unzuverlässigen Test auf Englisch? Und wie heisst code coverage auf Deutsch?"
+    },
+    {
+      "typ": "erklaeren",
+      "id": "flaky-nicht-wiederholen",
+      "frage": "Ein Team will rote Tests in der CI automatisch bis zu dreimal wiederholen, damit flaky Tests den Build nicht mehr blockieren. Warum ist das gefährlich, und was wäre besser?",
+      "kernpunkte": [
+        "Ein flaky Test kann einen echten Fehler wie ein Data Race anzeigen",
+        "Wiederholen versteckt den Fehler, statt ihn zu beheben",
+        "Das Team gewöhnt sich daran, rote Ergebnisse nicht ernst zu nehmen",
+        "Besser: Ursache suchen, den Test bis dahin in Quarantäne nehmen"
+      ],
+      "musterantwort": "Hinter einem Test, der nur manchmal scheitert, kann ein echter Fehler stecken, etwa ein Data Race, das beim Kunden genauso selten auftritt. Automatisches Wiederholen macht den Build grün und versteckt genau diesen Fehler. Ausserdem lernt das Team, dass Rot nichts bedeutet. Besser ist es, die Ursache zu suchen und den Test bis dahin sichtbar in Quarantäne zu nehmen, mit Ticket und Verantwortlichem.",
+      "erklaerung": "Zum Aufspüren eignen sich `--gtest_repeat=1000` und `--gtest_shuffle`, für Data Races der ThreadSanitizer (Modul 4.4). Oft ist die Ursache im Test selbst, etwa eine feste Wartezeit statt einer injizierten Uhr.",
+      "hinweis": "Was kann hinter einem Test stecken, der nur manchmal scheitert?"
     }
   ],
   "praxis": "Als Senior gestaltest du die Teststrategie mit: Welche Fehler fängt welche Ebene? Wie lange darf die CI dauern? Wo lohnt Hardware-in-the-Loop? Ein guter Richtwert: Unit-Tests eines Moduls laufen in Sekunden lokal vor jedem Commit, Integrationstests in der CI bei jedem Pull Request, lange Systemtests nachts. Flaky Tests behandelst du sichtbar, z. B. mit einem Ticket und einer Quarantäne-Liste.",

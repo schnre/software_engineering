@@ -9,19 +9,24 @@
     "Fehler rund um statische Initialisierung erkennen"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Auf einem PC richtet das Betriebssystem alles ein, bevor `main` läuft. Auf einem Mikrocontroller macht das ein kleiner Startcode, und Fehler darin oder in globalen Objekten lassen die Firmware schon vor der ersten Zeile von `main` abstürzen.",
+    "kern": "Nach dem Reset liest ein Cortex-M die ersten beiden Wörter der **Vektortabelle**: den Startwert des Stackpointers und die Adresse des **Reset-Handlers**. Dieser Startcode stellt her, was C++ voraussetzt:\n\n1. **`.data` kopieren**: Globale Variablen mit Startwert brauchen diesen im RAM. Das RAM ist nach dem Einschalten zufällig, also liegen die Werte im Flash und werden kopiert.\n2. **`.bss` nullen**: Globale Variablen ohne Startwert werden 0.\n3. Takt einrichten, dann die **Konstruktoren globaler Objekte** aufrufen, dann `main`.\n\nDie Adressen dafür liefert das Linkerskript als Symbole.\n\nZwei Folgen: Konstante Tabellen (`const`, `constexpr`) bleiben in `.rodata` im Flash und kosten kein RAM. Und die Reihenfolge der Konstruktoren aus **verschiedenen** Übersetzungseinheiten ist nicht festgelegt. `constinit` (C++20) erzwingt, dass ein Objekt schon beim Kompilieren initialisiert wird.",
+    "merksatz": "Vor `main` kopiert der Startcode `.data`, nullt `.bss` und ruft globale Konstruktoren in unbestimmter Reihenfolge auf."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Ein Cortex-M kommt aus dem Reset. Was liest er als Allererstes?",
       "optionen": [
-        "Die ersten zwei Wörter der Vektortabelle: den Startwert des Stackpointers und die Adresse des Reset-Handlers",
-        "Die Funktion `main`",
-        "Den Bootloader aus dem RAM"
+        "Den Startwert des Stackpointers und den Reset-Vektor",
+        "Die erste Anweisung von `main`, die der Linker an Adresse 0 legt",
+        "Den Bootloader, den der Hersteller fest ins RAM geschrieben hat"
       ],
       "korrekt": 0,
       "erklaerung": "An Adresse 0 (oder an der per Boot-Pins gewählten Stelle, meist auf den Flash-Anfang gespiegelt) steht die **Vektortabelle**. Wort 0 ist der initiale Stackpointer, Wort 1 die Adresse von `Reset_Handler`. Die Hardware lädt beides und springt los. Bis `main` passiert danach noch einiges.",
       "begruendungen": [
-        "Richtig.",
+        "Wort 0 der Vektortabelle ist der initiale Stackpointer, Wort 1 die Adresse von `Reset_Handler`. Die Hardware lädt beides und springt los.",
         "`main` ruft erst der Startcode auf.",
         "Das RAM ist nach dem Reset nicht initialisiert."
       ]
@@ -59,17 +64,18 @@
         ]
       },
       "optionen": [
-        "Sie kopiert die Startwerte initialisierter globaler Variablen vom Flash ins RAM",
-        "Sie löscht das RAM",
-        "Sie kopiert das ganze Programm ins RAM"
+        "Sie kopiert die Startwerte globaler Variablen ins RAM",
+        "Sie setzt alle globalen Variablen vor dem Start auf null",
+        "Sie kopiert das ganze Programm vom Flash ins RAM"
       ],
       "korrekt": 0,
       "erklaerung": "Eine Variable wie `int zaehler = 42;` braucht im RAM den Wert 42. Das RAM ist nach dem Einschalten zufällig, also liegt die 42 im Flash und wird hier kopiert. Die Symbole sind keine Variablen, sondern Adressen, die der Linker festlegt. Darum wird immer ihre Adresse mit `&` verwendet.",
       "begruendungen": [
-        "Richtig.",
-        "Das Nullen ist die zweite Schleife für `.bss`.",
+        "Initialisierte globale Variablen brauchen ihre Startwerte im RAM. Die Werte liegen im Flash ab `_sidata` und werden nach `_sdata` bis `_edata` kopiert.",
+        "Das Nullen ist die zweite Schleife, für `.bss`.",
         "Nur der `.data`-Abschnitt wird kopiert, der Code läuft direkt aus dem Flash."
-      ]
+      ],
+      "hinweis": "Wo liegt `_sidata`, wo `_sdata`, und was steht jeweils dort?"
     },
     {
       "typ": "zuordnen",
@@ -96,20 +102,21 @@
         ]
       },
       "fehlerZeile": 5,
-      "erklaerung": "Das ist das **Static Initialization Order Fiasco**: Die Reihenfolge der Konstruktoren globaler Objekte aus verschiedenen Übersetzungseinheiten ist nicht festgelegt. Läuft `sensor` vor `logger`, benutzt er ein noch nicht konstruiertes Objekt. Abhilfe: keine Abhängigkeiten zwischen globalen Konstruktoren, `constinit`/`constexpr`-Konstruktoren oder eine Funktion mit lokalem statischen Objekt. Noch besser auf Mikrocontrollern: Objekte in `main` erzeugen und explizit verdrahten."
+      "erklaerung": "Das ist das **Static Initialization Order Fiasco**: Die Reihenfolge der Konstruktoren globaler Objekte aus verschiedenen Übersetzungseinheiten ist nicht festgelegt. Läuft `sensor` vor `logger`, benutzt er ein noch nicht konstruiertes Objekt. Abhilfe: keine Abhängigkeiten zwischen globalen Konstruktoren, `constinit`/`constexpr`-Konstruktoren oder eine Funktion mit lokalem statischen Objekt. Noch besser auf Mikrocontrollern: Objekte in `main` erzeugen und explizit verdrahten.",
+      "hinweis": "In welcher Reihenfolge laufen Konstruktoren globaler Objekte aus verschiedenen `.cpp`-Dateien?"
     },
     {
       "typ": "multiple-choice",
       "frage": "Warum markiert man ein globales Objekt in Embedded-Code gern als `constinit`?",
       "optionen": [
-        "Der Compiler garantiert dann, dass es zur Übersetzungszeit initialisiert wird. Es braucht keinen Konstruktoraufruf beim Start und kann nicht in das Reihenfolge-Problem geraten",
-        "Damit es im Flash statt im RAM landet",
+        "Es wird garantiert schon beim Kompilieren initialisiert",
+        "Damit der Linker es im Flash statt im RAM ablegt",
         "Damit es nach dem Start nicht mehr geändert werden kann"
       ],
       "korrekt": 0,
       "erklaerung": "`constinit` (C++20) erzwingt konstante Initialisierung, das Objekt liegt dann einfach mit seinem Startwert in `.data` oder `.bss`. Anders als `const` bleibt es veränderbar. Ist die Initialisierung nicht konstant möglich, meldet der Compiler einen Fehler.",
       "begruendungen": [
-        "Richtig.",
+        "`constinit` erzwingt konstante Initialisierung. Es braucht keinen Konstruktoraufruf beim Start, also gerät das Objekt nicht in das Reihenfolge-Problem.",
         "Das bewirkt `const` bzw. `constexpr`, nicht `constinit`.",
         "`constinit`-Objekte bleiben veränderbar."
       ]
@@ -125,17 +132,30 @@
         ]
       },
       "optionen": [
-        "812 + 9340 = 10 152 Byte, ohne Stack und Heap",
-        "48 212 Byte",
-        "58 364 Byte"
+        "`data` + `bss` = 10 152 Byte",
+        "`text` + `data` = 49 024 Byte",
+        "`dec` = 58 364 Byte"
       ],
       "korrekt": 0,
       "erklaerung": "Im RAM liegen `.data` und `.bss`. Der Flash-Bedarf ist `text + data` = 49 024 Byte, weil die Startwerte von `.data` auch im Flash stehen. Stack und Heap kommen im RAM noch dazu.",
       "begruendungen": [
-        "Richtig.",
-        "Das ist der Code im Flash.",
+        "Im RAM liegen `.data` (812 Byte) und `.bss` (9340 Byte), zusammen 10 152 Byte. Stack und Heap kommen noch dazu.",
+        "Das ist der Flash-Bedarf: Code plus die Startwerte von `.data`.",
         "Die Summe mischt Flash und RAM und ist so nicht aussagekräftig."
-      ]
+      ],
+      "hinweis": "Welche der Abschnitte belegen zur Laufzeit RAM?"
+    },
+    {
+      "typ": "erklaeren",
+      "id": "tabelle-ins-flash",
+      "frage": "Eine Firmware hat die globale Tabelle `std::array<std::uint16_t, 4096> sinus = { … };`. `arm-none-eabi-size` zeigt einen grossen `data`-Wert, und das RAM wird knapp. Wo liegt die Tabelle, und was ändert sich, wenn du sie `constexpr` machst?",
+      "kernpunkte": [
+        "Ohne `const` liegt sie in `.data`: Startwerte im Flash, Arbeitskopie im RAM",
+        "Der Startcode kopiert die 8 KB beim Start ins RAM",
+        "Mit `constexpr` landet sie in `.rodata` im Flash und belegt kein RAM"
+      ],
+      "musterantwort": "Als veränderliche Variable mit Startwert gehört die Tabelle zu `.data`. Ihre 4096 · 2 = 8192 Byte Startwerte stehen im Flash, und der Startcode kopiert sie vor `main` ins RAM. Sie belegt also Flash und 8 KB RAM. Wird sie `constexpr`, kann sie sich nie ändern, landet in `.rodata` und wird direkt aus dem Flash gelesen. Der `data`-Wert sinkt um 8 KB.",
+      "hinweis": "Welche Abschnitte belegen Flash, welche RAM, und in welchen kommt eine Variable mit Startwert?"
     }
   ],
   "praxis": "Wer den Startablauf kennt, findet Fehler, die andere für Hexerei halten: Variablen, die nach einem Software-Reset nicht ihre Startwerte haben, globale Objekte, die je nach Linker-Reihenfolge funktionieren, ein HardFault vor `main`. In Projekten mit eigenem Board-Support gehören Startcode und Linkerskript zum Code, den man im Team verstehen und reviewen muss.",

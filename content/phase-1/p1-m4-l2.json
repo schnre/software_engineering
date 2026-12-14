@@ -9,6 +9,14 @@
     "Mit einem Map-File herausfinden, was Speicher belegt"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Auf einem Mikrocontroller gibt es kein Betriebssystem, das ein Programm lädt. Wer bestimmt, was im Flash und was im RAM liegt, und wer setzt globale Variablen auf ihre Startwerte? Ohne diese Antworten sind Meldungen wie `region FLASH overflowed` ein Rätsel.",
+    "kern": "Ein **Linker-Skript** (linker script) beschreibt die Speicherbereiche (`MEMORY`) und legt fest, welche Sektion wohin kommt (`SECTIONS`). Unter Linux nutzt der Linker unbemerkt ein Standardskript, auf Mikrocontrollern liefert es der Hersteller.\n\n- Code und Konstanten bleiben im **Flash**: Sie überleben das Ausschalten und werden nur gelesen.\n- `.bss` braucht nur **RAM**: Der Startup-Code füllt sie mit Nullen.\n- `.data` braucht **beides**: Die Startwerte liegen dauerhaft im Flash (Ladeadresse, LMA), gearbeitet wird im RAM (Laufzeitadresse, VMA). Der Startup-Code kopiert sie vor `main()` hinüber.\n\nDer Linker kennt die Grösse jedes Bereichs und bricht ab, wenn etwas nicht passt. Mit `-Wl,-Map=app.map` schreibt er ein **Map-File**: Es zeigt pro Sektion und Object-File Adresse und Grösse.",
+    "merksatz": "Flash bewahrt, RAM arbeitet: `.data` braucht deshalb beides, und das Map-File zeigt, wer wie viel belegt.",
+    "spickzettel": [
+      "build-fehler"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
@@ -21,7 +29,7 @@
       "korrekt": 0,
       "erklaerung": "Für `.data` gibt es zwei Adressen: die **Ladeadresse** (LMA) im Flash, wo die Startwerte dauerhaft liegen, und die **Laufzeitadresse** (VMA) im RAM, wo das Programm die Variable liest und schreibt. Der Startup-Code kopiert vor `main()` von der einen zur anderen und füllt `.bss` mit Nullen.",
       "begruendungen": [
-        "Richtig. Unter Linux erledigt das der Loader, auf Bare Metal der eigene Startup-Code.",
+        "Die Startwerte von `.data` liegen dauerhaft im Flash, weil der RAM nach dem Einschalten leer ist. Auf Bare Metal kopiert sie der Startup-Code vor `main()` in den RAM.",
         "RAM verliert seinen Inhalt ohne Strom.",
         "Das darf der Compiler nur, wenn die Variable nie verändert wird. `zaehler` ist aber veränderbar."
       ]
@@ -100,7 +108,8 @@
         "RAM",
         "STACK"
       ],
-      "erklaerung": "Code und Konstanten werden nur gelesen und bleiben im Flash. `.data` braucht beides: einen Platz im RAM zum Arbeiten und einen im Flash für die Startwerte. `.bss` nur RAM. Der Stack ist kein Speicherbereich im `MEMORY`-Block, sondern ein Stück RAM, das das Skript meist ans Ende legt."
+      "erklaerung": "Code und Konstanten werden nur gelesen und bleiben im Flash. `.data` braucht beides: einen Platz im RAM zum Arbeiten und einen im Flash für die Startwerte. `.bss` nur RAM. Der Stack ist kein Speicherbereich im `MEMORY`-Block, sondern ein Stück RAM, das das Skript meist ans Ende legt.",
+      "hinweis": "Frage dich für jede Sektion: Muss der Inhalt das Ausschalten überleben, muss er zur Laufzeit veränderbar sein, oder beides?"
     },
     {
       "typ": "erklaerung",
@@ -127,7 +136,7 @@
       "korrekt": 0,
       "erklaerung": "Die dritte Spalte ist die Grösse. Eine volle `printf`-Implementierung mit Gleitkomma-Formatierung ist auf Mikrocontrollern oft der grösste Einzelposten. Die Adresse sagt nur, wo etwas liegt, nicht wie gross es ist.",
       "begruendungen": [
-        "Richtig. `0x5b10` = 23 312 Byte, viel mehr als der Rest zusammen.",
+        "Die dritte Spalte ist die Grösse: `0x5b10` sind 23 312 Byte, mehr als alle anderen Teile zusammen.",
         "Die Position im Speicher sagt nichts über die Grösse.",
         "Die Reihenfolge ergibt sich aus der Link-Reihenfolge, nicht aus der Grösse."
       ]
@@ -144,14 +153,14 @@
         ]
       },
       "optionen": [
-        "Code, Konstanten und Startwerte sind zusammen 1424 Byte zu gross für den Flash",
-        "Der Stack läuft zur Laufzeit um 1424 Byte über",
-        "Der RAM ist um 1424 Byte zu klein"
+        "Der Inhalt für den Flash ist um 1424 Byte zu gross",
+        "Der Stack wird zur Laufzeit um 1424 Byte zu gross für den RAM",
+        "Der RAM reicht für `.data` und `.bss` um 1424 Byte nicht"
       ],
       "korrekt": 0,
       "erklaerung": "Der Linker kennt aus dem Linker-Skript die Grösse jedes Bereichs und bricht ab, wenn die Sektionen nicht hineinpassen. Diesen Fehler gibt es also beim Bauen, nicht erst auf dem Gerät. Stack-Überläufe dagegen sieht der Linker nicht.",
       "begruendungen": [
-        "Richtig. Zum Flash zählen `.text`, `.rodata` und die Startwerte von `.data`.",
+        "Die Meldung nennt die Region `FLASH`. Dorthin gehören `.text`, `.rodata` und die Startwerte von `.data`, zusammen sind sie 1424 Byte zu gross.",
         "Der Linker weiss nicht, wie tief der Stack zur Laufzeit wächst.",
         "Die Meldung nennt ausdrücklich die Region `FLASH`."
       ]
@@ -172,11 +181,25 @@
       ],
       "erklaerung": "`--gc-sections` entfernt ungenutzte Funktionen. Damit das fein genug klappt, muss jede Funktion in einer eigenen Sektion liegen, dafür sorgt `-ffunction-sections`. `-O0` erzeugt dagegen den grössten und langsamsten Code.",
       "begruendungen": [
-        "Richtig. `-Os` optimiert gezielt auf kleinen Code.",
-        "Richtig. Unbenutzter Code fliegt raus.",
-        "Richtig. Viele Embedded-C-Bibliotheken bieten dafür eine schlanke Variante (z. B. `nano.specs`).",
+        "`-Os` wählt Optimierungen, die den Code verkleinern, und verzichtet auf solche, die ihn für mehr Tempo aufblähen.",
+        "Jede Funktion bekommt eine eigene Sektion, und `--gc-sections` wirft beim Linken alle Sektionen weg, die niemand referenziert.",
+        "Gleitkomma-Formatierung ist ein grosser Teil von `printf`. Schlanke Varianten wie `nano.specs` lassen sie weg und sparen viele Kilobyte.",
         "`-O0` schaltet Optimierungen ab, der Code wird grösser."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "ram-overflow-mapfile-erklaeren",
+      "frage": "Nach dem Einbinden einer neuen Protokoll-Bibliothek meldet der Linker `region 'RAM' overflowed by 2048 bytes`. Der Flash ist noch halb leer. Wie findest du die Ursache, und welche Art von Daten kommt als Verursacher in Frage?",
+      "kernpunkte": [
+        "Den RAM belegen `.data` und `.bss` (und vom Skript reservierter Stack oder Heap)",
+        "Ein Map-File mit `-Wl,-Map=app.map` erzeugen",
+        "Im Map-File die Grössen pro Object-File in `.data` und `.bss` vergleichen",
+        "Typische Verursacher: grosse veränderbare Puffer oder Tabellen ohne `const`"
+      ],
+      "musterantwort": "Ins RAM kommen `.data` und `.bss`, dazu Stack und Heap, wenn das Linker-Skript sie reserviert. Code zählt nicht. Ich lasse mit `-Wl,-Map=app.map` ein Map-File schreiben und vergleiche dort pro Object-File die Grössen in `.data` und `.bss`. Wahrscheinlich bringt die Bibliothek grosse Empfangs- oder Sendepuffer mit. Abhilfe: Puffer verkleinern oder konfigurieren, und unveränderliche Tabellen mit `const` in den Flash verschieben.",
+      "erklaerung": "Der Linker meldet den Überlauf schon beim Bauen. Ein zu tiefer Stack zur Laufzeit fällt dagegen nicht auf; dafür braucht es Stack-Analyse (`-fstack-usage`) oder Messung auf dem Gerät.",
+      "hinweis": "Welche Sektionen landen im RAM, und welches Werkzeug des Linkers zeigt, aus welchem Object-File sie kommen?"
     }
   ],
   "praxis": "In Embedded-Projekten gehört ein Blick ins Map-File zu jedem Review, bei dem der Speicher knapp wird. Viele Teams lassen die CI aus dem Map-File eine Tabelle „Flash/RAM pro Modul“ erzeugen und schlagen Alarm, wenn ein Commit mehr als ein paar Kilobyte hinzufügt. Linker-Skripte änderst du, wenn z. B. ein Bootloader den Anfang des Flash belegt oder Daten in einen speziellen RAM-Bereich gehören.",

@@ -9,19 +9,24 @@
     "Die Laufzeit eines Batteriegeräts abschätzen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Ein Gerät im Feld kann niemand neu starten, wenn es hängt, und ein Batteriegerät soll Jahre laufen. Für beides hat der Mikrocontroller Hardware: den Watchdog und die Schlafmodi.",
+    "kern": "Ein **Watchdog** ist ein unabhängiger Zähler, der einen Reset auslöst, wenn die Software ihn nicht rechtzeitig zurücksetzt (*füttert*). Er ist nur so gut wie die Stelle, an der gefüttert wird: Sie muss beweisen, dass das System **wirklich arbeitet**. Ein Interrupt, der unabhängig vom Rest weiterläuft, beweist das nicht. Nach jedem Start liest man die **Reset-Ursache** aus, ein Watchdog-Reset ist ein Fehler, den man sehen will.\n\n**Schlafmodi** schalten schrittweise mehr ab: Im Sleep steht nur die CPU, im Stop auch der Haupttakt (das RAM bleibt erhalten), im Standby fast alles samt RAM. Je tiefer, desto weniger Strom und desto länger das Aufwachen. `__WFI()` (*wait for interrupt*) hält die CPU an, bis ein Interrupt kommt.\n\nDie Laufzeit eines Batteriegeräts bestimmt der **mittlere** Strom: Aktivstrom mal Anteil der aktiven Zeit plus Schlafstrom.",
+    "merksatz": "Den Watchdog nur dort füttern, wo das System beweisbar arbeitet, und die Batterielaufzeit mit dem mittleren Strom rechnen."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Wozu dient ein **Watchdog**?",
       "optionen": [
-        "Er löst einen Reset aus, wenn die Software ihn nicht regelmässig zurücksetzt, und befreit so ein hängendes System",
-        "Er misst, wie lange Funktionen laufen",
-        "Er überwacht die Versorgungsspannung"
+        "Er setzt ein hängendes System per Reset zurück",
+        "Er misst, wie lange einzelne Funktionen laufen",
+        "Er überwacht die Versorgungsspannung des Chips"
       ],
       "korrekt": 0,
       "erklaerung": "Ein Watchdog ist ein unabhängiger Zähler, der abläuft, wenn er nicht rechtzeitig „gefüttert“ wird (*kick*, *feed*). Bleibt die Software in einer Endlosschleife oder einem Deadlock hängen, startet das Gerät neu. Der **IWDG** des STM32 läuft mit eigenem Oszillator und funktioniert auch, wenn der Haupttakt ausfällt.",
       "begruendungen": [
-        "Richtig.",
+        "Wird der Watchdog nicht regelmässig von der Software zurückgesetzt, läuft er ab und löst einen Reset aus. So kommt ein hängendes System von selbst wieder hoch.",
         "Das wäre ein Profiling-Timer.",
         "Das macht der Brown-out-Detektor."
       ]
@@ -43,7 +48,8 @@
         ]
       },
       "fehlerZeile": 3,
-      "erklaerung": "Der SysTick-Interrupt läuft auch dann weiter, wenn `verarbeite()` hängt. Der Watchdog wird damit immer gefüttert und kann nie auslösen. Gefüttert wird an der Stelle, die beweist, dass das System wirklich arbeitet: in der Hauptschleife oder, mit RTOS, erst wenn alle wichtigen Tasks sich gemeldet haben."
+      "erklaerung": "Der SysTick-Interrupt läuft auch dann weiter, wenn `verarbeite()` hängt. Der Watchdog wird damit immer gefüttert und kann nie auslösen. Gefüttert wird an der Stelle, die beweist, dass das System wirklich arbeitet: in der Hauptschleife oder, mit RTOS, erst wenn alle wichtigen Tasks sich gemeldet haben.",
+      "hinweis": "Läuft der SysTick-Interrupt weiter, wenn `verarbeite()` hängt?"
     },
     {
       "typ": "erklaerung",
@@ -77,30 +83,31 @@
         ]
       },
       "optionen": [
-        "Sie verarbeitet anstehende Ereignisse und schläft sonst bis zum nächsten Interrupt",
-        "Sie wartet aktiv in einer Schleife",
-        "Sie schaltet den Mikrocontroller dauerhaft ab"
+        "Sie arbeitet Ereignisse ab und schläft sonst bis zum Interrupt",
+        "Sie wartet aktiv in einer engen Schleife auf neue Ereignisse",
+        "Sie schaltet den Mikrocontroller dauerhaft ab, bis zum Reset"
       ],
       "korrekt": 0,
       "erklaerung": "`__WFI()` (*wait for interrupt*) hält die CPU an, bis ein Interrupt kommt. Achtung: Kommt der Interrupt zwischen der Prüfung und dem `__WFI`, schläft die CPU trotz Ereignis. Sauber wird das, wenn man Interrupts vor der Prüfung sperrt. `WFI` weckt trotzdem, und der Interrupt läuft nach dem Freigeben.",
       "begruendungen": [
-        "Richtig.",
+        "`__WFI()` hält die CPU an, bis ein Interrupt kommt. Gibt es Ereignisse, werden sie verarbeitet, sonst schläft die CPU, statt zu kreisen.",
         "Gerade das Gegenteil: Die CPU schläft, statt zu kreisen.",
         "Ein Interrupt weckt die CPU wieder auf."
-      ]
+      ],
+      "hinweis": "Was macht der Befehl `__WFI()` (wait for interrupt) mit der CPU?"
     },
     {
       "typ": "multiple-choice",
       "frage": "Ein Sensorknoten schläft mit 5 µA und wacht jede Minute für 100 ms bei 10 mA auf. Wie lange hält eine Batterie mit 1000 mAh etwa?",
-      "optionen": ["etwa 5 Jahre (rechnerisch)", "etwa 4 Tage", "etwa 50 Jahre", "etwa 2 Monate"],
-      "korrekt": 0,
+      "optionen": ["etwa 4 Tage", "etwa 2 Monate", "etwa 5 Jahre", "etwa 50 Jahre"],
+      "korrekt": 2,
       "fest": true,
       "erklaerung": "Mittlerer Strom: 10 mA · 0,1 s / 60 s ≈ 16,7 µA aktiv, plus 5 µA Schlaf, zusammen etwa 21,7 µA. 1000 mAh / 0,0217 mA ≈ 46 000 h, also gut 5 Jahre. Selbstentladung, Kälte und Funkspitzen verkürzen das in der Praxis oft deutlich, darum plant man Reserve ein. Die Aufgabe zeigt auch: Die aktive Zeit dominiert. 100 ms auf 50 ms zu kürzen bringt mehr als ein besserer Schlafmodus.",
       "begruendungen": [
-        "Richtig.",
         "Das wäre bei ständig 10 mA.",
-        "Um eine Zehnerpotenz verrechnet.",
-        "Zu pessimistisch: Der Mittelwert liegt bei etwa 22 µA."
+        "Zu pessimistisch: Der Mittelwert liegt bei etwa 22 µA.",
+        "Mittlerer Strom: 10 mA · 0,1 s / 60 s ≈ 16,7 µA plus 5 µA Schlaf, etwa 21,7 µA. 1000 mAh / 0,0217 mA ≈ 46 000 h, rechnerisch gut 5 Jahre.",
+        "Um eine Zehnerpotenz verrechnet."
       ]
     },
     {
@@ -109,7 +116,20 @@
       "text": "Der Watchdog wird dort gefüttert, wo bewiesen ist, dass das System {{?}}. Im Modus {{?}} bleibt das RAM erhalten, der Haupttakt ist aber aus.",
       "luecken": [{ "loesungen": ["arbeitet"] }, { "loesungen": ["Stop"] }],
       "auswahl": ["arbeitet", "Stop", "startet", "Standby"],
-      "erklaerung": "Ein Watchdog im Timer-Interrupt beweist nur, dass der Timer läuft. Standby verliert das RAM, Stop nicht."
+      "erklaerung": "Ein Watchdog im Timer-Interrupt beweist nur, dass der Timer läuft. Standby verliert das RAM, Stop nicht.",
+      "hinweis": "Das Füttern soll etwas beweisen. Und von den beiden tiefen Schlafmodi behält nur einer das RAM."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "watchdog-im-rtos",
+      "frage": "In einem System mit RTOS und drei Tasks füttert ein Kollege den Watchdog im Idle-Task, der läuft, wenn kein anderer Task etwas zu tun hat. Warum ist das keine gute Überwachung, und wie machst du es besser?",
+      "kernpunkte": [
+        "Der Idle-Task läuft auch dann, wenn ein Task für immer blockiert ist",
+        "Gefüttert werden darf nur, wenn alle überwachten Tasks sich gemeldet haben",
+        "Ein Überwachungstask sammelt Lebenszeichen und füttert erst, wenn alle da sind"
+      ],
+      "musterantwort": "Der Idle-Task läuft immer dann, wenn alle anderen Tasks warten, auch wenn einer davon für immer auf eine Queue oder einen Mutex wartet, der nie kommt. Der Watchdog wird dann weiter gefüttert, obwohl das System nicht mehr arbeitet. Besser meldet jeder überwachte Task regelmässig ein Lebenszeichen, etwa ein Flag. Ein Überwachungstask füttert den Watchdog nur, wenn alle Flags gesetzt sind, und setzt sie dann zurück.",
+      "hinweis": "Wann läuft der Idle-Task, und was sagt das über die anderen Tasks aus?"
     }
   ],
   "praxis": "Bei Batteriegeräten entscheidet die Software über die Laufzeit: offene Pins ohne definierte Pegel, vergessene Peripherietakte oder ein Debug-UART, der weiterläuft, kosten schnell das Zehnfache. Gemessen wird mit einem Stromprofiler wie dem Nordic PPK2 oder Joulescope. Beim Watchdog ist das Review-Kriterium einfach: Kann eine einzelne hängende Komponente das Füttern verhindern?",

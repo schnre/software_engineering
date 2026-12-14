@@ -13,6 +13,11 @@ export interface SitzungsElement {
   herkunft?: string; // z. B. Lektionstitel in der Wiederholung
   /** Schwierigere Darstellung (Wiederholung ab Box 3): Lückentext ohne Bausteine. */
   schwer?: boolean;
+  /**
+   * Öffnet die Theorie der Lektion, aus der dieser Schritt stammt (Wiederholung, Mischtraining).
+   * Hat Vorrang vor `SitzungsOptionen.theorie`. Fehlt beides, gibt es keinen Buch-Knopf.
+   */
+  theorie?: () => void;
 }
 
 export interface SitzungsOptionen {
@@ -24,7 +29,7 @@ export interface SitzungsOptionen {
   /** Wird aufgerufen, wenn alle Schritte erledigt sind. Füllt den Inhaltsbereich selbst. */
   abschluss: (antworten: Antwort[], buehne: HTMLElement) => void;
   abbrechen: () => void;
-  /** Optional: öffnet die Theorie der Lektion (Buch-Knopf in der Kopfzeile). */
+  /** Optional: öffnet die Theorie der Lektion (Buch-Knopf in der Kopfzeile), für alle Schritte gleich. */
   theorie?: () => void;
 }
 
@@ -50,8 +55,11 @@ export function sitzungAnsicht(opt: SitzungsOptionen): HTMLElement {
       if (sitzung.fertig || confirm('Sitzung wirklich beenden? Der Fortschritt dieser Sitzung geht verloren.')) opt.abbrechen();
     },
   }, icon('kreuz'));
-  const theorieKnopf = opt.theorie
-    ? h('button', { type: 'button', class: 'knopf-icon knopf-theorie', 'aria-label': 'Theorie nachlesen', title: 'Theorie nachlesen', onClick: () => opt.theorie!() }, icon('buch'))
+  /** Theorie zum aktuellen Schritt: die der Herkunftslektion, sonst die der Sitzung. */
+  const theorieFuer = (el: SitzungsElement | undefined) => el?.theorie ?? opt.theorie;
+  const mitTheorie = !!opt.theorie || opt.elemente.some((el) => el.theorie);
+  const theorieKnopf = mitTheorie
+    ? h('button', { type: 'button', class: 'knopf-icon knopf-theorie', 'aria-label': 'Theorie nachlesen', title: 'Theorie nachlesen', onClick: () => theorieFuer(sitzung.aktuell)?.() }, icon('buch'))
     : null;
   const kopf = h('header', { class: 'sitzung-kopf' }, h('div', { class: 'sitzung-kopf-innen' }, schliessen, fortschritt, serienAnzeige, theorieKnopf));
 
@@ -113,6 +121,8 @@ export function sitzungAnsicht(opt: SitzungsOptionen): HTMLElement {
       return;
     }
     sicherheitsWahl = null;
+    if (theorieKnopf) theorieKnopf.hidden = !theorieFuer(element);
+    buehne.dataset.schluessel = element.schluessel;
     instanz = uebungErzeugen(element.schritt, knopfAktualisieren, { ohneBausteine: element.schwer });
     const typ = element.schritt.typ;
     buehne.append(
@@ -158,6 +168,7 @@ export function sitzungAnsicht(opt: SitzungsOptionen): HTMLElement {
       instanz.element.classList.add('wackeln');
     }
     const erklaerung = 'erklaerung' in schritt && typeof schritt.erklaerung === 'string' ? schritt.erklaerung : '';
+    const theorie = theorieFuer(sitzung.aktuell);
     feedback.className = `feedback ${ergebnis.korrekt ? 'feedback-richtig' : 'feedback-falsch'}`;
     fuss.className = `sitzung-fuss ${ergebnis.korrekt ? 'zustand-richtig' : 'zustand-falsch'}`;
     leeren(feedback);
@@ -165,7 +176,11 @@ export function sitzungAnsicht(opt: SitzungsOptionen): HTMLElement {
       h('h2', { class: 'feedback-titel', tabindex: -1 },
         h('span', { class: 'feedback-icon', 'aria-hidden': 'true' }, icon(ergebnis.korrekt ? 'haken' : 'kreuz')),
         ergebnis.korrekt ? zufall(LOB) : zufall(TROST)),
-      ergebnis.korrekt && ersterVersuch ? selbsteinschaetzung(index) : null,
+      // Bei `erklaeren` ist die Kernpunkt-Checkliste schon die Selbstbewertung: richtig zählt als „sicher“ (ADR 0012).
+      ergebnis.korrekt && ersterVersuch && schritt.typ !== 'erklaeren' ? selbsteinschaetzung(index) : null,
+      !ergebnis.korrekt && theorie
+        ? h('button', { type: 'button', class: 'knopf knopf-text knopf-klein feedback-theorie', onClick: () => theorie() }, icon('buch'), 'Theorie dazu nachlesen')
+        : null,
       ergebnis.loesung ? h('div', { class: 'feedback-loesung' }, h('strong', {}, 'Richtig wäre: '), h('div', { html: ergebnis.loesung })) : null,
       erklaerung ? h('div', { class: 'feedback-text', html: md(erklaerung) }) : null,
       ergebnis.details?.length ? h('details', { class: 'feedback-details', open: !ergebnis.korrekt },

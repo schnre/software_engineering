@@ -9,20 +9,28 @@
     "Virtuelle Schnittstellen und Auswahl zur Link-Zeit abwägen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "In den letzten Jahren mussten viele Firmen wegen Lieferengpässen kurzfristig den Mikrocontroller wechseln. Wie teuer das war, hing vor allem davon ab, wie viel Code den alten Chip kannte.",
+    "kern": "Ein **Hardware Abstraction Layer** (HAL) ist eine Sammlung kleiner Schnittstellen, die ausdrücken, was die Anwendung von der Hardware **will**, nicht was die Hardware zufällig kann: `setze(true)` statt `ODR |= (1 << 5)`. Eine gute HAL-Funktion könnte auch ein anderer Chip sinnvoll umsetzen. Sonst ist die Abstraktion **undicht** (leaky abstraction).\n\nZu jeder Schnittstelle gibt es mehrere Implementierungen: eine pro Chip, eine Host-Simulation für den PC und Fakes für Tests. Ausgewählt wird auf zwei Arten:\n\n- **Virtuelle Schnittstelle**: Auswahl zur Laufzeit, mehrere Implementierungen im selben Binary. Kostet einen indirekten Aufruf.\n- **Auswahl zur Link-Zeit**: ein gemeinsamer Header, pro Plattform eine andere `.cpp`, gewählt im Build. Kein indirekter Aufruf, aber pro Binary genau eine Implementierung.",
+    "merksatz": "Eine HAL beschreibt, was die Anwendung will. Kann ein zweiter Chip eine Funktion nicht sinnvoll umsetzen, gehört sie nicht hinein.",
+    "spickzettel": [
+      "architekturmuster"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Wegen Lieferengpässen muss ein Produkt vom Mikrocontroller eines Herstellers auf einen anderen umsteigen. Was macht das am günstigsten?",
       "optionen": [
-        "Eine HAL, über der kein Code chip-spezifisch ist. Neu geschrieben werden nur die Treiber unter der HAL",
-        "Möglichst viel Assembler, weil der überall gleich ist",
-        "Den Code des alten Herstellers einfach weiterverwenden"
+        "Eine HAL, über der kein Code chip-spezifisch ist",
+        "Möglichst viel in Assembler schreiben, weil der überall gleich ist",
+        "Die Herstellerbibliotheken des alten Chips einfach weiterverwenden"
       ],
       "korrekt": 0,
       "erklaerung": "Chip-Wechsel waren in den letzten Jahren für viele Firmen bittere Realität. Wer eine saubere HAL hatte, schrieb ein paar Treiber neu. Wer Registerzugriffe in der ganzen Anwendung verteilt hatte, schrieb das halbe Produkt neu.",
       "begruendungen": [
-        "Richtig.",
-        "Assembler ist für jede CPU-Familie anders, also das Gegenteil.",
+        "Dann schreibt man nur die Treiber unter der HAL neu. Anwendung und Dienste bleiben unverändert, weil sie nur die Schnittstellen kennen.",
+        "Assembler ist für jede CPU-Familie anders, also das Gegenteil von portabel.",
         "Die Bibliotheken eines Herstellers laufen nur auf dessen Chips."
       ]
     },
@@ -67,7 +75,8 @@
         "stm32",
         "app"
       ],
-      "erklaerung": "Die Anwendung kennt nur das Target `hal` und dessen Header. Welche Implementierung dahintersteckt, entscheidet die Plattform beim Konfigurieren, z. B. mit `-DPLATTFORM=host` für die CI auf einem Linux-Rechner."
+      "erklaerung": "Die Anwendung kennt nur das Target `hal` und dessen Header. Welche Implementierung dahintersteckt, entscheidet die Plattform beim Konfigurieren, z. B. mit `-DPLATTFORM=host` für die CI auf einem Linux-Rechner.",
+      "hinweis": "Die zweite Plattform ist die, auf der Entwickler und CI ohne Mikrocontroller arbeiten. Und die Anwendung soll nur die Schnittstelle kennen."
     },
     {
       "typ": "zuordnen",
@@ -107,38 +116,53 @@
         ]
       },
       "optionen": [
-        "`setzeRegisterCR1` ist ein STM32-Detail. Andere Plattformen können es nicht sinnvoll umsetzen, und die Anwendung wird an den Chip gekoppelt",
-        "`std::span` ist für Embedded-Systeme ungeeignet",
-        "Eine Schnittstelle braucht keinen virtuellen Destruktor"
+        "`setzeRegisterCR1` ist ein Detail eines bestimmten Chips",
+        "`std::span` ist für Embedded-Systeme zu schwergewichtig",
+        "Eine reine Schnittstelle braucht keinen virtuellen Destruktor"
       ],
       "korrekt": 0,
       "erklaerung": "Eine solche **undichte Abstraktion** (leaky abstraction) gibt Hardwaredetails nach oben weiter. Was die Anwendung mit CR1 eigentlich will, z. B. die Baudrate oder Parität setzen, sollte als eigene, neutrale Funktion in die Schnittstelle: `konfiguriere(UartKonfig k)`.",
       "begruendungen": [
-        "Richtig.",
-        "`std::span` kostet nichts und ist ideal für Puffer.",
-        "Für polymorphe Schnittstellen ist er richtig (Modul 2.4)."
-      ]
+        "Andere Plattformen haben kein CR1 und können die Funktion nicht sinnvoll umsetzen. Die Anwendung wird so an den Chip gekoppelt (undichte Abstraktion).",
+        "`std::span` ist nur Zeiger und Länge, kostet nichts und ist ideal für Puffer.",
+        "Für polymorphe Schnittstellen ist er richtig: Sonst ist das Löschen über einen Basiszeiger undefiniert."
+      ],
+      "hinweis": "Könnte ein Mikrocontroller eines anderen Herstellers jede dieser Funktionen sinnvoll umsetzen?"
     },
     {
       "typ": "erklaerung",
       "titel": "Virtuell oder zur Link-Zeit?",
-      "text": "Eine HAL lässt sich auf zwei Arten umsetzen:\n\n- **Virtuelle Schnittstelle** (`class IGpio`): Implementierung zur Laufzeit wählbar, Fakes im selben Test-Binary möglich. Kostet einen indirekten Aufruf und verhindert Inlining.\n- **Auswahl zur Link-Zeit**: Ein Header `hal/gpio.h` mit normalen Funktionen, pro Plattform eine andere `.cpp`. Kein Overhead, der Compiler kann inlinen. Dafür gibt es pro Binary genau eine Implementierung.\n\nIn engen Interrupt-Routinen auf kleinen Mikrocontrollern bevorzugt man oft die zweite Variante oder Templates (Modul 10.5)."
+      "text": "Eine HAL lässt sich auf zwei Arten umsetzen:\n\n- **Virtuelle Schnittstelle** (`class IGpio`): Implementierung zur Laufzeit wählbar, Fakes im selben Test-Binary möglich. Kostet einen indirekten Aufruf und verhindert Inlining.\n- **Auswahl zur Link-Zeit**: Ein Header `hal/gpio.h` mit normalen Funktionen, pro Plattform eine andere `.cpp`. Kein indirekter Aufruf, und mit Link-Time-Optimierung (LTO) kann der Compiler sogar über Dateigrenzen hinweg inlinen. Dafür gibt es pro Binary genau eine Implementierung.\n\nIn engen Interrupt-Routinen auf kleinen Mikrocontrollern bevorzugt man oft die zweite Variante oder Templates (Modul 10.5)."
     },
     {
       "typ": "multiple-choice",
       "frage": "Was ist der Preis der Auswahl zur Link-Zeit gegenüber einer virtuellen Schnittstelle?",
       "optionen": [
-        "Pro Binary gibt es nur eine Implementierung. Für Tests mit Fakes braucht man ein eigenes Test-Binary mit eigener Fake-Implementierung",
-        "Der Code wird langsamer",
-        "Die Header müssen für jede Plattform anders sein"
+        "Pro Binary gibt es genau eine Implementierung, Fakes brauchen eigene Test-Binaries",
+        "Der Code wird langsamer, weil jeder Aufruf über den Linker geht",
+        "Für jede Plattform braucht es einen eigenen Header mit eigenen Funktionen"
       ],
       "korrekt": 0,
       "erklaerung": "Das ist meist ein guter Tausch: Für das Produkt gibt es ohnehin nur eine Hardware, und Tests laufen als eigene Binaries. Unpraktisch wird es, wenn man innerhalb eines Tests verschiedene Fakes kombinieren will. Dann sind virtuelle Schnittstellen bequemer.",
       "begruendungen": [
-        "Richtig.",
-        "Im Gegenteil, es entfällt der indirekte Aufruf.",
+        "Der Linker bindet genau eine Definition pro Funktion ein. Wer im Test einen Fake will, baut ein eigenes Test-Binary, das die Fake-Implementierung statt der echten linkt.",
+        "Im Gegenteil: Der indirekte Aufruf über die vtable entfällt.",
         "Der Header ist für alle Plattformen derselbe, nur die `.cpp` wechselt."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "hal-dma-erklaeren",
+      "frage": "Ein Kollege schlägt für die HAL die Funktion `IUart::aktiviereDma(int kanal)` vor, weil euer aktueller Chip den UART per DMA viel schneller bedienen kann. Was antwortest du, und wie bekommst du den Vorteil trotzdem?",
+      "kernpunkte": [
+        "DMA-Kanäle sind ein Detail dieses Chips, andere Chips haben andere oder keine",
+        "Die Funktion macht die Abstraktion undicht und koppelt die Anwendung an den Chip",
+        "Die Schnittstelle beschreibt nur die Absicht, etwa `sende(daten)`",
+        "Ob DMA benutzt wird, entscheidet der Treiber für diesen Chip intern"
+      ],
+      "musterantwort": "DMA-Kanäle sind ein Detail unseres aktuellen Chips. Andere Mikrocontroller haben andere Kanäle oder keinen DMA für den UART. Eine Funktion `aktiviereDma` würde die HAL undicht machen und die Anwendung an diesen Chip binden. Die Schnittstelle sollte nur die Absicht ausdrücken, etwa `sende(daten)`. Ob der Treiber dafür DMA benutzt, entscheidet er intern, und die Anwendung profitiert trotzdem.",
+      "erklaerung": "Braucht die Anwendung wirklich eine Eigenschaft wie „senden, ohne zu blockieren“, gehört diese Absicht in die Schnittstelle, etwa als `sendeAsynchron(daten, fertig)`. Das kann jeder Chip umsetzen, mit oder ohne DMA.",
+      "hinweis": "Könnte ein Chip eines anderen Herstellers `aktiviereDma(int kanal)` sinnvoll umsetzen?"
     }
   ],
   "praxis": "Beim Entwurf einer HAL ist die wichtigste Frage: Was will die Anwendung eigentlich? Die Schnittstelle sollte das ausdrücken, nicht das, was die Hardware zufällig kann. Im Review prüfst du neue HAL-Funktionen darauf, ob ein zweiter Chip sie sinnvoll umsetzen könnte. Wenn nicht, ist die Abstraktion undicht.",

@@ -9,6 +9,11 @@
     "Prioritäten und Verschachtelung verstehen"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Fragt die Hauptschleife Ereignisse nur ab (Polling), verpasst sie alles, was während einer langen Berechnung passiert: ein Byte am UART, eine Flanke am Taster. Interrupts lassen die Hardware die CPU sofort unterbrechen.",
+    "kern": "Meldet eine Peripherie ein Ereignis, setzt sie ein **Interrupt-Flag**. Ist der Interrupt freigegeben, unterbricht die CPU ihre Arbeit:\n\n1. Die Hardware sichert die wichtigsten Register auf dem Stack.\n2. Die Adresse der **ISR** (Interrupt Service Routine) steht in der **Vektortabelle**, unter einem festen Symbolnamen.\n3. Die ISR bearbeitet das Ereignis und **löscht das Flag**, sonst löst der Interrupt sofort wieder aus.\n4. Die Register werden zurückgeholt, das unterbrochene Programm läuft weiter.\n\nDer **NVIC** (Nested Vectored Interrupt Controller) vergleicht Prioritäten: Eine dringendere ISR unterbricht eine weniger dringende (*nesting*). Auf Cortex-M ist ein **kleinerer** Wert dringender.\n\nSolange eine ISR läuft, warten alle gleich und weniger dringenden Interrupts. ISRs bleiben deshalb kurz: Daten abholen, Flag löschen, die Arbeit dem Hauptprogramm überlassen.",
+    "merksatz": "Eine ISR holt ab, löscht das Flag und kehrt zurück; alles andere macht das Hauptprogramm."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
@@ -16,12 +21,12 @@
       "optionen": [
         "Mit einem Interrupt, der die CPU sofort unterbricht",
         "Indem die Hauptschleife den Pin öfter abfragt (Polling)",
-        "Indem man die Berechnung schneller macht"
+        "Indem man die Berechnung schneller macht, z. B. mit `-O3`"
       ],
       "korrekt": 0,
       "erklaerung": "Bei einem **Interrupt** meldet die Hardware ein Ereignis, und die CPU unterbricht ihre Arbeit, um eine **Interrupt Service Routine** (ISR) auszuführen. So reagiert das System innerhalb von Mikrosekunden, unabhängig davon, was die Hauptschleife gerade tut.",
       "begruendungen": [
-        "Richtig.",
+        "Ein Interrupt unterbricht die Hauptschleife, sobald das Ereignis eintrifft, egal wie lange die Berechnung gerade dauert.",
         "Polling funktioniert nur, wenn die Schleife garantiert oft genug vorbeikommt. Hier nicht.",
         "Schneller ist gut, aber keine Garantie für die Reaktionszeit."
       ]
@@ -70,7 +75,8 @@
         ]
       },
       "fehlerZeile": 4,
-      "erklaerung": "Zehn Millisekunden aktives Warten in einer ISR blockieren alle gleich und niedriger priorisierten Interrupts. Bei 115 200 Baud kommen in der Zeit über 100 Bytes an, die verloren gehen. `HAL_Delay` hängt zudem selbst am SysTick-Interrupt und kann je nach Priorität sogar für immer hängen. Auch Zeile 5 gehört nicht in die ISR: Sie sollte nur ein Flag setzen, verarbeitet wird im Hauptprogramm."
+      "erklaerung": "Zehn Millisekunden aktives Warten in einer ISR blockieren alle gleich und niedriger priorisierten Interrupts. Bei 115 200 Baud kommen in der Zeit über 100 Bytes an, die verloren gehen. `HAL_Delay` hängt zudem selbst am SysTick-Interrupt und kann je nach Priorität sogar für immer hängen. Auch Zeile 5 gehört nicht in die ISR: Sie sollte nur ein Flag setzen, verarbeitet wird im Hauptprogramm.",
+      "hinweis": "Wie lange dauert diese ISR, und was passiert in dieser Zeit mit anderen Interrupts und ankommenden Bytes?"
     },
     {
       "typ": "code-lesen",
@@ -86,31 +92,32 @@
         ]
       },
       "optionen": [
-        "Die CPU springt in den Standard-Handler aus dem Startcode und bleibt dort in einer Endlosschleife hängen",
-        "Die ISR läuft wie erwartet",
-        "Der Linker meldet einen Fehler"
+        "Die CPU landet im Standard-Handler und bleibt dort hängen",
+        "Die ISR läuft wie erwartet und zählt `ticks` hoch",
+        "Der Linker meldet, dass die ISR doppelt definiert ist"
       ],
       "korrekt": 0,
       "erklaerung": "Die Vektortabelle im Startcode verweist auf das Symbol `TIM2_IRQHandler`, vorbelegt als schwaches Symbol auf einen `Default_Handler`. In C++ wird der Name gemangelt (Modul 1.2), etwa zu `_Z16TIM2_IRQHandlerv`. Das schwache Symbol wird also nie ersetzt. Abhilfe: `extern \"C\" void TIM2_IRQHandler()`.",
       "begruendungen": [
-        "Richtig. Eine tückische Falle beim Umstieg von C auf C++.",
+        "Der Name wird in C++ gemangelt und ersetzt das schwache Symbol `TIM2_IRQHandler` nicht. Die Vektortabelle zeigt weiter auf den `Default_Handler` mit seiner Endlosschleife.",
         "Nur mit `extern \"C\"` passt der Name zur Vektortabelle.",
-        "Weil der Standard-Handler das Symbol bereits schwach definiert, gibt es keinen Linkerfehler."
-      ]
+        "Der Standard-Handler definiert das Symbol nur schwach, und der gemangelte Name ist ohnehin ein anderes Symbol. Es gibt keinen Linkerfehler."
+      ],
+      "hinweis": "Unter welchem Symbolnamen legt ein C++-Compiler diese Funktion ab, und welchen Namen erwartet die Vektortabelle?"
     },
     {
       "typ": "multiple-choice",
       "frage": "ISR A hat die Priorität 1, ISR B die Priorität 3. B läuft gerade, als A ausgelöst wird. Was passiert auf einem Cortex-M?",
       "optionen": [
-        "A unterbricht B, denn auf Cortex-M bedeutet ein kleinerer Wert eine höhere Priorität",
-        "A wartet, bis B fertig ist",
+        "A unterbricht B, danach läuft B weiter",
+        "A wartet, weil B die höhere Priorität hat",
         "B wird abgebrochen und nicht fortgesetzt"
       ],
       "korrekt": 0,
       "erklaerung": "Der NVIC unterstützt verschachtelte Interrupts (*nesting*): Eine höher priorisierte ISR unterbricht eine niedriger priorisierte, danach läuft B weiter. Die Prioritäten bewusst zu vergeben, gehört zum Systementwurf: Zeitkritisches wie eine Motorregelung bekommt eine höhere Priorität als z. B. eine Konsolenschnittstelle.",
       "begruendungen": [
-        "Richtig.",
-        "Das wäre bei gleicher oder niedrigerer Priorität so.",
+        "Auf Cortex-M bedeutet ein kleinerer Wert eine höhere Priorität. A mit 1 unterbricht B mit 3 (nesting), danach läuft B weiter.",
+        "Auf Cortex-M ist es umgekehrt: Der kleinere Wert 1 ist die höhere Priorität.",
         "B wird nur unterbrochen und läuft danach weiter."
       ]
     },
@@ -118,9 +125,22 @@
       "typ": "lueckentext",
       "frage": "Ergänze.",
       "text": "Auf einem Cortex-M bedeutet ein {{?}} Prioritätswert eine höhere Dringlichkeit. Damit eine ISR in C++ gefunden wird, braucht sie {{?}} \"C\".",
-      "luecken": [{ "loesungen": ["kleinerer"] }, { "loesungen": ["extern"] }],
+      "luecken": [{"loesungen": ["kleinerer", "kleiner", "niedrigerer"]}, {"loesungen": ["extern"]}],
       "auswahl": ["kleinerer", "grösserer", "extern", "static"],
-      "erklaerung": "Die Prioritätswerte stehen in den oberen Bits eines 8-Bit-Felds, und wie viele Bits es gibt, hängt vom Chip ab (beim STM32F4 vier, also 16 Stufen). Die CMSIS-Funktion `NVIC_SetPriority` nimmt dir das Schieben ab."
+      "erklaerung": "Die Prioritätswerte stehen in den oberen Bits eines 8-Bit-Felds, und wie viele Bits es gibt, hängt vom Chip ab (beim STM32F4 vier, also 16 Stufen). Die CMSIS-Funktion `NVIC_SetPriority` nimmt dir das Schieben ab.",
+      "hinweis": "Beim NVIC ist Priorität 0 die dringendste. Und ohne C-Bindung bekommt eine Funktion in C++ einen veränderten Symbolnamen."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "isr-kurz-halten",
+      "frage": "Eine ISR für einen Drehgeber zählt pro Flanke einen Zähler hoch. Ein Kollege möchte darin gleich auch die Geschwindigkeit berechnen, sie auf dem Display ausgeben und ins Log schreiben. Warum rätst du ab, und wie teilst du die Arbeit auf?",
+      "kernpunkte": [
+        "Solange die ISR läuft, warten gleich und weniger dringende Interrupts",
+        "Eine lange ISR erhöht die Latenz, Flanken oder Bytes gehen verloren",
+        "Die ISR zählt nur und löscht das Flag; Rechnen, Anzeige und Log macht das Hauptprogramm"
+      ],
+      "musterantwort": "Während die ISR läuft, kommen gleich und weniger dringende Interrupts nicht dran. Display und Log dauern Millisekunden; in dieser Zeit gehen weitere Flanken des Drehgebers oder Bytes am UART verloren, und die Latenz des ganzen Systems steigt. Besser zählt die ISR nur, löscht ihr Flag und kehrt zurück. Das Hauptprogramm liest den Zähler regelmässig, berechnet die Geschwindigkeit und kümmert sich um Anzeige und Log.",
+      "hinweis": "Was passiert mit der nächsten Flanke, die eintrifft, während die ISR noch das Display beschreibt?"
     }
   ],
   "praxis": "Viele schwer reproduzierbare Embedded-Fehler haben mit Interrupts zu tun: vergessene Flags, zu lange ISRs, falsche Prioritäten, geteilte Daten ohne Schutz (nächste Lektion). Im Review jeder ISR fragst du: Wie lange läuft sie im schlimmsten Fall? Wird das Flag gelöscht? Ruft sie Funktionen auf, die blockieren oder Speicher anfordern? Ist sie `extern \"C\"`?",

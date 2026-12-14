@@ -9,6 +9,11 @@
     "Kritische Abschnitte und Ringpuffer einsetzen"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Eine ISR und das Hauptprogramm teilen sich Daten, etwa ein Flag oder empfangene Bytes. Der Compiler weiss nichts von Interrupts, und ein Interrupt kann mitten in einem Zugriff des Hauptprogramms kommen. Beides führt zu Fehlern, die nur selten auftreten.",
+    "kern": "Aus Sicht des Compilers ändert in `main` niemand eine Variable, die nur die ISR schreibt. Er darf sie einmal lesen und den Wert behalten. Geteilte Daten brauchen deshalb eine Kennzeichnung:\n\n- `volatile` erzwingt jeden Zugriff. Für ein einzelnes Flag auf einem Kern genügt das, unteilbar macht es aber nichts.\n- Ausgerichtete Zugriffe bis 32 Bit sind auf Cortex-M unteilbar. **Lese-Ändere-Schreibe** wie `++x` und 64-Bit-Werte sind es nicht: Ein Interrupt kann zwischen den Teilschritten kommen.\n- `std::atomic` macht Operationen unteilbar und ist ausdrücklich.\n- Ein **kritischer Abschnitt** sperrt kurz die Interrupts, um mehrere Werte konsistent zu lesen. Er stellt danach den **vorherigen** Zustand wieder her, damit Verschachtelung funktioniert.\n\nFür Datenströme ist ein **Ringpuffer** mit einem Schreiber (ISR) und einem Leser (Hauptprogramm) das Standardmuster: Jede Seite ändert nur ihren eigenen Index.",
+    "merksatz": "Geteilte Daten zwischen ISR und Hauptprogramm brauchen `std::atomic`, einen kurzen kritischen Abschnitt oder einen Ringpuffer; `volatile` allein reicht nur für ein einzelnes Flag."
+  },
   "schritte": [
     {
       "typ": "code-lesen",
@@ -34,10 +39,11 @@
       "korrekt": 0,
       "erklaerung": "Für den Compiler gibt es in `main` niemanden, der `neueDaten` ändert. Interrupts kennt die Sprache nicht. Er darf den Wert also einmal lesen. Das ist dasselbe Problem wie bei Data Races zwischen Threads (Modul 5.1): Geteilte Daten brauchen eine Kennzeichnung.",
       "begruendungen": [
-        "Richtig.",
+        "In `main` ändert niemand `neueDaten`, Interrupts kennt die Sprache nicht. Der Compiler darf den Wert einmal lesen und die Schleife nie verlassen.",
         "Nur mit `volatile` oder `std::atomic` garantiert.",
         "Globale Variablen in ISRs sind erlaubt und üblich."
-      ]
+      ],
+      "hinweis": "Sieht der Compiler in `main` irgendeine Stelle, die `neueDaten` ändern könnte?"
     },
     {
       "typ": "erklaerung",
@@ -56,17 +62,18 @@
         ]
       },
       "optionen": [
-        "Das Lesen braucht zwei 32-Bit-Zugriffe. Kommt der Interrupt dazwischen, setzt sich der Wert aus alter und neuer Hälfte zusammen",
-        "Nichts, `volatile` macht den Zugriff sicher",
-        "`uint64_t` gibt es auf Mikrocontrollern nicht"
+        "Der Wert kann aus alter und neuer Hälfte bestehen",
+        "Nichts: `volatile` macht den Zugriff sicher",
+        "`uint64_t` gibt es auf 32-Bit-Mikrocontrollern nicht"
       ],
       "korrekt": 0,
       "erklaerung": "Läuft `millis` gerade von `0x0000'0000'FFFF'FFFF` auf `0x0000'0001'0000'0000` über, kann `jetzt()` `0x0000'0001'FFFF'FFFF` liefern, also einen Sprung von 49 Tagen in die Zukunft. Solche **zerrissenen Lesezugriffe** (torn reads) passieren selten, aber garantiert irgendwann. Lösungen: kritischer Abschnitt, zweimal lesen und vergleichen, oder einen 32-Bit-Zähler mit Überlauf-Behandlung verwenden.",
       "begruendungen": [
-        "Richtig.",
+        "Das Lesen braucht zwei 32-Bit-Zugriffe. Kommt der SysTick-Interrupt dazwischen, passen die beiden Hälften nicht zusammen (torn read).",
         "`volatile` macht nichts unteilbar.",
         "`uint64_t` gibt es, er wird nur in zwei Hälften verarbeitet."
-      ]
+      ],
+      "hinweis": "Wie viele Speicherzugriffe braucht der 32-Bit-Kern, um `millis` zu lesen?"
     },
     {
       "typ": "lueckentext",
@@ -87,7 +94,8 @@
       },
       "luecken": [{ "loesungen": ["primask_"] }],
       "auswahl": ["primask_", "0", "1", "__enable_irq()"],
-      "erklaerung": "Der Destruktor stellt den **vorherigen** Zustand wieder her, statt Interrupts einfach einzuschalten. Wird der Abschnitt innerhalb eines anderen gesperrten Abschnitts benutzt, bleiben Interrupts danach weiter gesperrt. Ein blindes `__enable_irq()` würde sie dort zu früh freigeben."
+      "erklaerung": "Der Destruktor stellt den **vorherigen** Zustand wieder her, statt Interrupts einfach einzuschalten. Wird der Abschnitt innerhalb eines anderen gesperrten Abschnitts benutzt, bleiben Interrupts danach weiter gesperrt. Ein blindes `__enable_irq()` würde sie dort zu früh freigeben.",
+      "hinweis": "Der Destruktor soll genau den Zustand herstellen, der vor dem Konstruktor galt."
     },
     {
       "typ": "erklaerung",
@@ -133,14 +141,14 @@
       "typ": "multiple-choice",
       "frage": "Warum stellt der kritische Abschnitt am Ende den gespeicherten Zustand wieder her, statt einfach `__enable_irq()` aufzurufen?",
       "optionen": [
-        "Bei verschachtelten Abschnitten würde der innere sonst Interrupts freigeben, obwohl der äussere sie noch gesperrt braucht",
-        "Weil `__enable_irq()` langsamer ist",
-        "Weil `__enable_irq()` nur in ISRs erlaubt ist"
+        "Sonst gibt ein innerer Abschnitt Interrupts zu früh frei",
+        "Weil `__enable_irq()` deutlich mehr Takte kostet",
+        "Weil `__enable_irq()` nur innerhalb von ISRs erlaubt ist"
       ],
       "korrekt": 0,
       "erklaerung": "Funktion A sperrt Interrupts und ruft Funktion B auf, die das auch tut. Gibt B am Ende blind frei, ist der Rest von A ungeschützt, ohne dass es jemand merkt. Mit Sichern und Wiederherstellen funktioniert die Verschachtelung in jeder Tiefe.",
       "begruendungen": [
-        "Richtig.",
+        "Ruft ein gesperrter Abschnitt eine Funktion mit eigenem Abschnitt auf, würde deren `__enable_irq()` die Interrupts freigeben, obwohl der äussere sie noch braucht.",
         "Beide sind ein einziger Befehl.",
         "`__enable_irq()` ist überall erlaubt."
       ]
@@ -149,17 +157,29 @@
       "typ": "multiple-choice",
       "frage": "Auf einem **Cortex-M0** benutzt du `std::atomic<std::uint32_t>::fetch_add`. Was solltest du wissen?",
       "optionen": [
-        "Der M0 hat keine Exklusiv-Befehle. Die Operation ist nicht sperrfrei und braucht eine Bibliotheksfunktion, die oft Interrupts sperrt oder gar nicht vorhanden ist",
-        "Auf dem M0 sind alle Operationen automatisch atomar",
-        "`std::atomic` kompiliert auf dem M0 nicht"
+        "Dort ist die Operation nicht sperrfrei umsetzbar",
+        "Auf dem M0 ist jede Lese-Ändere-Schreibe-Operation unteilbar",
+        "`std::atomic` kompiliert für den M0 überhaupt nicht"
       ],
       "korrekt": 0,
       "erklaerung": "Auf Armv6-M (M0, M0+) gibt es kein `LDREX`/`STREX`. Laden und Speichern einzelner Werte bleiben atomar, Lese-Ändere-Schreibe-Operationen nicht. Der Compiler ruft dann z. B. `__atomic_fetch_add_4` auf, das du selbst bereitstellen musst. Prüfe mit `static_assert(std::atomic<std::uint32_t>::is_always_lock_free);`, was die Plattform kann.",
       "begruendungen": [
-        "Richtig.",
+        "Armv6-M hat kein `LDREX`/`STREX`. `fetch_add` wird zu einem Bibliotheksaufruf, der oft Interrupts sperrt oder gar nicht vorhanden ist.",
         "Lese-Ändere-Schreibe ist auf dem M0 nicht unteilbar.",
         "Es kompiliert, linkt aber womöglich nicht."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "kein-mutex-in-isr",
+      "frage": "Die UART-ISR legt empfangene Bytes in einen `std::vector`, das Hauptprogramm verarbeitet sie. Ein Kollege will den Vektor mit einem Mutex schützen, wie er es von Threads kennt. Warum geht das auf einem Mikrocontroller ohne RTOS schief, und was nimmst du stattdessen?",
+      "kernpunkte": [
+        "Hält das Hauptprogramm den Mutex, wartet die ISR ewig, weil `main` nicht weiterlaufen kann",
+        "`push_back` kann Speicher anfordern; das gehört nicht in eine ISR",
+        "Stattdessen ein Ringpuffer fester Grösse mit einem Schreiber (ISR) und einem Leser (`main`)"
+      ],
+      "musterantwort": "Eine ISR unterbricht das Hauptprogramm und läuft bis zum Ende, bevor `main` weitermacht. Hält `main` gerade den Mutex, wartet die ISR auf eine Freigabe, die nie kommt: Das System hängt. Dazu kann `push_back` Speicher anfordern, was in einer ISR zu lange dauert und den Heap gefährdet. Besser ist ein Ringpuffer fester Grösse: Die ISR schreibt nur den Kopf-Index, `main` nur den End-Index, beide als `std::atomic`.",
+      "hinweis": "Wer könnte den Mutex freigeben, während die ISR auf ihn wartet?"
     }
   ],
   "praxis": "Fast jede Firmware hat Daten, die zwischen ISR und Hauptprogramm geteilt werden, und fast jede ältere Firmware hat dort Fehler. Im Review suchst du globale Variablen, die in ISRs geschrieben werden, und prüfst für jede: Wie liest das Hauptprogramm sie? Ist der Zugriff unteilbar? Gehören mehrere Werte zusammen? Werkzeuge helfen hier wenig. Das Muster zu erkennen, ist Erfahrung.",

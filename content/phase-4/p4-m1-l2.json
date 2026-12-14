@@ -9,21 +9,26 @@
     "Testfälle nach Äquivalenzklassen und Grenzwerten auswählen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Viele Tests brauchen dieselbe Vorbereitung, und viele Eingaben sollen dieselbe Prüfung durchlaufen. Kopiert man die Vorbereitung, muss jede Änderung an vielen Stellen passieren. Teilt man ein globales Objekt, beeinflussen sich die Tests gegenseitig und hängen von ihrer Reihenfolge ab.",
+    "kern": "Eine **Fixture** ist eine von `::testing::Test` abgeleitete Klasse mit der gemeinsamen Vorbereitung, etwa in `SetUp()`. Tests darauf schreibt man mit `TEST_F`. Entscheidend: GoogleTest erzeugt für **jeden** Test ein neues Fixture-Objekt und zerstört es danach. Die Vorbereitung steht an einer Stelle, und trotzdem teilen Tests keinen Zustand.\n\n**Parametrisierte Tests** trennen Prüfung und Daten: Das Muster steht einmal da und liest seine Eingabe mit `GetParam()`, die Datensätze werden separat angegeben. Jeder Datensatz erscheint als eigener Test.\n\nWelche Daten? Werte, die sich gleich verhalten, bilden eine **Äquivalenzklasse** (equivalence class), ein Vertreter pro Klasse genügt. Dazu kommen **Grenzwerte** (boundary values), weil an Grenzen die meisten Fehler entstehen.",
+    "merksatz": "Jeder Test bekommt seine eigene, frische Fixture. Testdaten wählt man nach Äquivalenzklassen und Grenzwerten."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Fünf Tests brauchen alle ein `Lager` mit denselben drei Artikeln. Wie löst du das am besten?",
       "optionen": [
         "Mit einer Test-Fixture, die das Lager vor jedem Test frisch aufbaut",
-        "Mit einem globalen `Lager`, das alle Tests gemeinsam benutzen",
-        "Die Vorbereitung in jeden Test kopieren"
+        "Mit einem globalen `Lager`, das alle fünf Tests gemeinsam benutzen",
+        "Die Vorbereitung in jeden der fünf Tests kopieren, damit sie unabhängig bleiben"
       ],
       "korrekt": 0,
       "erklaerung": "Eine **Fixture** ist eine Klasse, die die gemeinsame Vorbereitung enthält. GoogleTest erzeugt für **jeden** Test ein neues Fixture-Objekt. So ist die Vorbereitung an einer Stelle, und trotzdem beeinflussen sich die Tests nicht.",
       "begruendungen": [
-        "Richtig.",
+        "Die Vorbereitung steht an einer Stelle, und GoogleTest baut für jeden Test ein neues Fixture-Objekt. So teilen die Tests keinen Zustand.",
         "Dann hängt das Ergebnis eines Tests davon ab, was andere Tests vorher verändert haben.",
-        "Funktioniert, aber jede Änderung muss fünfmal gemacht werden."
+        "Funktioniert, aber jede Änderung an der Vorbereitung muss fünfmal gemacht werden."
       ]
     },
     {
@@ -75,18 +80,19 @@
         ]
       },
       "optionen": [
-        "`100`",
         "`70`",
+        "`100`",
         "Das hängt von der Reihenfolge ab"
       ],
-      "korrekt": 0,
+      "korrekt": 1,
       "fest": true,
       "erklaerung": "Jeder Test bekommt ein eigenes, frisch aufgebautes `LagerTest`-Objekt. Was `A` verändert, verschwindet mit dessen Fixture. Genau diese Isolation macht Tests reproduzierbar.",
       "begruendungen": [
-        "Richtig.",
-        "Das wäre bei geteiltem Zustand so.",
-        "Gerade nicht. Die Fixture macht die Reihenfolge egal."
-      ]
+        "Das wäre bei geteiltem Zustand so. Die Fixture wird aber für jeden Test neu gebaut.",
+        "Jeder Test bekommt ein eigenes, frisch aufgebautes `LagerTest`-Objekt. Die Entnahme in `A` ist für `B` unsichtbar.",
+        "Gerade nicht: Die frische Fixture pro Test macht die Reihenfolge egal."
+      ],
+      "hinweis": "Wie viele `LagerTest`-Objekte erzeugt GoogleTest für diese zwei Tests?"
     },
     {
       "typ": "erklaerung",
@@ -130,9 +136,9 @@
       ],
       "erklaerung": "Gute Testfälle wählt man nach **Äquivalenzklassen**: Alle Werte einer Klasse verhalten sich gleich, einer pro Klasse genügt. 2024 und 2028 fallen in dieselbe Klasse („durch 4, nicht durch 100“). Ergänzend lohnen sich **Grenzwerte** wie 0, negative Werte oder `INT_MAX`, denn an Grenzen passieren die meisten Fehler.",
       "begruendungen": [
-        "Richtig: durch 4, nicht durch 100.",
-        "Richtig: durch 100, nicht durch 400, also kein Schaltjahr.",
-        "Richtig: durch 400, also doch ein Schaltjahr.",
+        "Durch 4, aber nicht durch 100 teilbar: der Normalfall eines Schaltjahrs.",
+        "Durch 100, aber nicht durch 400 teilbar: ausnahmsweise kein Schaltjahr.",
+        "Durch 400 teilbar: die Ausnahme von der Ausnahme, also doch ein Schaltjahr.",
         "Gleicher Fall wie 2024, bringt keine neue Information."
       ]
     },
@@ -169,7 +175,8 @@
         "INSTANTIATE_TEST_SUITE_P",
         "TEST"
       ],
-      "erklaerung": "`TEST_P` definiert das Muster, `INSTANTIATE_TEST_SUITE_P` die Daten. `0xF4` ist der Prüfwert der Standard-CRC-8 für den Text \"123456789\". Solche bekannten Werte aus Normen oder Datenblättern sind ideale Testfälle."
+      "erklaerung": "`TEST_P` definiert das Muster, `INSTANTIATE_TEST_SUITE_P` die Daten. `0xF4` ist der Prüfwert der Standard-CRC-8 für den Text \"123456789\". Solche bekannten Werte aus Normen oder Datenblättern sind ideale Testfälle.",
+      "hinweis": "Ein Makro beschreibt das Muster des Tests, das andere liefert die Datensätze dazu."
     },
     {
       "typ": "fehler-finden",
@@ -190,7 +197,8 @@
         ]
       },
       "fehlerZeile": 1,
-      "erklaerung": "Ein globales Objekt teilt Zustand zwischen Tests. Das Ergebnis hängt dann von der Reihenfolge ab. Mit `--gtest_shuffle` würde der Fehler mal auftreten, mal nicht. Abhilfe: das Lager in eine Fixture oder lokal in jeden Test verschieben."
+      "erklaerung": "Ein globales Objekt teilt Zustand zwischen Tests. Das Ergebnis hängt dann von der Reihenfolge ab. Mit `--gtest_shuffle` würde der Fehler mal auftreten, mal nicht. Abhilfe: das Lager in eine Fixture oder lokal in jeden Test verschieben.",
+      "hinweis": "Welches Objekt teilen sich die beiden Tests, und was hat der erste daran verändert?"
     },
     {
       "typ": "zuordnen",
@@ -214,6 +222,20 @@
         }
       ],
       "erklaerung": "`--gtest_repeat` zusammen mit `--gtest_shuffle` ist ein schneller Weg, um *flaky* Tests zu entlarven, also Tests, die ohne Code-Änderung mal grün und mal rot sind."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "testdaten-auswaehlen",
+      "frage": "`rabatt(betrag)` gibt ab 100 Franken 5 % und ab 500 Franken 10 % Rabatt. Welche Beträge nimmst du in einen parametrisierten Test, und warum genügen wenige?",
+      "kernpunkte": [
+        "Drei Äquivalenzklassen: unter 100, 100 bis unter 500, ab 500",
+        "Ein Vertreter pro Klasse genügt, alle Werte darin verhalten sich gleich",
+        "Dazu die Grenzwerte direkt an und unter 100 und 500",
+        "Dazu ungültige Eingaben wie negative Beträge"
+      ],
+      "musterantwort": "Die Regel teilt die Beträge in drei Äquivalenzklassen: unter 100, von 100 bis unter 500 und ab 500. Alle Werte einer Klasse verhalten sich gleich, also genügt je ein Vertreter, etwa 50, 250 und 800. Fehler passieren an den Grenzen, darum prüfe ich 99.99 und 100 sowie 499.99 und 500. Dazu kommt eine ungültige Eingabe wie ein negativer Betrag.",
+      "erklaerung": "An den Grenzen zeigt sich der häufigste Fehler: `>` statt `>=`. Mit 100 und 99.99 fällt er sofort auf, mit 250 nie. Bei Geldbeträgen lohnt es sich ausserdem, in Rappen als Ganzzahl zu rechnen statt mit `double`.",
+      "hinweis": "In welche Bereiche teilt die Regel die Beträge, und wo liegen die Grenzen?"
     }
   ],
   "praxis": "Im Review sind globale Objekte und `static`-Variablen in Testdateien ein Warnsignal. Ebenso Tests mit fünf fast identischen Kopien: Das schreit nach einem parametrisierten Test. Bei Testdaten fragst du: Deckt jede Klasse von Eingaben genau ein Fall ab? Sind die Grenzen dabei, also leer, eins, maximal, negativ?",

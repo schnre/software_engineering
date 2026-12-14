@@ -9,6 +9,32 @@
     "Typische Makro-Fallen erkennen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Header werden in viele Dateien eingebunden. Ohne zu wissen, was der Präprozessor daraus macht, versteht man weder Fehler wie `redefinition of ...` noch, warum ein harmlos wirkendes Makro falsch rechnet.",
+    "kern": "Der Präprozessor ist ein **Textwerkzeug**. Er kennt weder Typen noch Klammern noch Gültigkeitsbereiche:\n\n- `#include \"a.h\"` ersetzt die Zeile wörtlich durch den Inhalt von `a.h`.\n- `#define` legt ein Makro fest; jedes spätere Vorkommen des Namens wird durch Text ersetzt.\n- `#if`, `#ifdef`, `#ifndef` entscheiden, ob Text überhaupt stehen bleibt.\n\nAus einer `.cpp`-Datei und allen direkt oder indirekt eingebundenen Headern entsteht so ein einziger langer Text: die **Übersetzungseinheit** (translation unit). Nur diesen Text sieht der Compiler. Bindet sie denselben Header zweimal ein, steht sein Inhalt zweimal darin. Ein **Include Guard** oder `#pragma once` verhindert das.",
+    "code": {
+      "sprache": "cpp",
+      "datei": "makro.cpp",
+      "zeilen": [
+        "#define DOPPELT(x) x + x",
+        "int a = DOPPELT(3) * 2;  // wird zu: 3 + 3 * 2"
+      ],
+      "anmerkungen": [
+        {
+          "zeile": 1,
+          "text": "Der Präprozessor setzt den Text des Arguments ein, nicht seinen Wert."
+        },
+        {
+          "zeile": 2,
+          "text": "Punkt vor Strich gilt erst danach: `a` ist 9, nicht 12."
+        }
+      ]
+    },
+    "merksatz": "Der Compiler sieht nie deine Dateien, sondern nur den Text, den der Präprozessor daraus zusammengesetzt hat.",
+    "spickzettel": [
+      "build-fehler"
+    ]
+  },
   "schritte": [
     {
       "typ": "code-lesen",
@@ -41,7 +67,8 @@
         "Ohne Schutz steht die Definition nach dem Präprozessor zweimal im Text.",
         "Richtig. Der Fehler tritt innerhalb einer Übersetzungseinheit auf, also meldet ihn der Compiler.",
         "Der Linker kennt keine Klassendefinitionen, nur Funktionen und Variablen. Ausserdem bricht der Compiler vorher ab."
-      ]
+      ],
+      "hinweis": "Ersetze beide `#include` in `main.cpp` gedanklich durch den Dateiinhalt. Wie oft steht `struct Punkt` danach im Text?"
     },
     {
       "typ": "erklaerung",
@@ -97,7 +124,8 @@
         "#ifdef",
         "#include"
       ],
-      "erklaerung": "Beim ersten Einfügen ist `PUNKT_H` noch nicht definiert, also wird der Inhalt übernommen und das Makro definiert. Beim zweiten Mal ist `PUNKT_H` bereits definiert, und der Präprozessor überspringt alles bis `#endif`. `#ifdef` würde genau umgekehrt wirken. Viele Projekte schreiben stattdessen `#pragma once` in die erste Zeile. Das ist kein Standard, wird aber von GCC, Clang und MSVC unterstützt."
+      "erklaerung": "Beim ersten Einfügen ist `PUNKT_H` noch nicht definiert, also wird der Inhalt übernommen und das Makro definiert. Beim zweiten Mal ist `PUNKT_H` bereits definiert, und der Präprozessor überspringt alles bis `#endif`. `#ifdef` würde genau umgekehrt wirken. Viele Projekte schreiben stattdessen `#pragma once` in die erste Zeile. Das ist kein Standard, wird aber von GCC, Clang und MSVC unterstützt.",
+      "hinweis": "Die erste Zeile soll fragen: „Ist das Makro noch nicht definiert?“ Welche Direktive prüft genau diese Verneinung?"
     },
     {
       "typ": "erklaerung",
@@ -134,19 +162,19 @@
         ]
       },
       "optionen": [
-        "9",
         "5",
         "7",
+        "9",
         "Compilerfehler"
       ],
-      "korrekt": 1,
+      "korrekt": 0,
       "fest": true,
       "hinweis": "Ersetze `x` wörtlich durch `1 + 2` und beachte Punkt vor Strich.",
       "erklaerung": "Der Präprozessor macht daraus `1 + 2 * 1 + 2`, und das ist wegen Punkt vor Strich `1 + 2 + 2 = 5`. Abhilfe wäre `((x) * (x))`. Noch besser ist eine `constexpr`-Funktion. Sie wertet ihr Argument genau einmal aus, und `QUADRAT(i++)` kann keine Überraschungen mehr erzeugen.",
       "begruendungen": [
-        "9 wäre richtig, wenn `x` als Wert eingesetzt würde. Ein Makro setzt aber Text ein.",
-        "Richtig: `1 + 2 * 1 + 2 = 5`.",
+        "Der Präprozessor setzt Text ein: `1 + 2 * 1 + 2`. Wegen Punkt vor Strich rechnet C++ `1 + 2 + 2 = 5`.",
         "7 käme heraus, wenn von links nach rechts gerechnet würde.",
+        "9 wäre richtig, wenn `x` als Wert eingesetzt würde. Ein Makro setzt aber Text ein.",
         "Der Code ist gültig, er tut nur nicht, was man erwartet."
       ]
     },
@@ -161,7 +189,7 @@
       "korrekt": 0,
       "erklaerung": "Jede `.cpp`-Datei, die kompiliert wird, ergibt eine Übersetzungseinheit. Header werden nur eingebunden und nie für sich allein übersetzt.",
       "begruendungen": [
-        "Richtig: drei `.cpp`-Dateien, drei Compiler-Aufrufe, drei Object-Files.",
+        "Jede `.cpp`-Datei ergibt mit ihren eingebundenen Headern genau eine Übersetzungseinheit: drei Compiler-Aufrufe, drei Object-Files.",
         "Header werden nicht eigenständig kompiliert.",
         "Header zählen nicht als eigene Einheit, sie werden in die `.cpp`-Dateien hineinkopiert."
       ]
@@ -199,17 +227,31 @@
         ]
       },
       "optionen": [
-        "Die Definition steht nach dem Präprozessor zweimal in der Übersetzungseinheit",
+        "Die Definition steht zweimal in derselben Übersetzungseinheit",
         "Es gibt zwei Object-Files, die `Punkt` definieren",
-        "Der Compiler hat `Punkt` zweimal optimiert"
+        "`main.cpp` und `b.h` sind zwei Übersetzungseinheiten mit je einer Definition"
       ],
       "korrekt": 0,
       "erklaerung": "`g++ -E` gibt genau den Text aus, den der Compiler sieht. Wenn die Definition darin zweimal vorkommt, fehlt in einem Header der Include Guard. Mit `g++ -H` siehst du zusätzlich, welcher Header welchen einbindet.",
       "begruendungen": [
-        "Richtig. `-E` zeigt die Übersetzungseinheit nach dem Präprozessor.",
+        "`-E` gibt genau die eine Übersetzungseinheit aus, die der Compiler sieht. Steht die Definition zweimal darin, fehlt einem Header der Include Guard.",
         "Mit `-E` entsteht gar kein Object-File, es wird nur Text ausgegeben.",
-        "Der Präprozessor optimiert nichts. Optimierungen macht erst der Compiler."
+        "Header sind keine eigenen Übersetzungseinheiten. `b.h` wird in `main.cpp` hineinkopiert, und `-E` gibt nur diese eine Einheit aus."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "makro-vs-constexpr-erklaeren",
+      "frage": "Im Review schlägt jemand vor, `#define PUFFER 256` durch `constexpr int puffer = 256;` zu ersetzen. Ein anderer meint, das sei egal, beides sei 256. Erkläre, warum der Unterschied doch zählt.",
+      "kernpunkte": [
+        "Ein Makro ist reiner Textersatz durch den Präprozessor, vor dem Compiler",
+        "Ein Makro hat keinen Typ",
+        "Ein Makro hält sich an keinen Namespace oder Gültigkeitsbereich",
+        "Jedes Vorkommen des Namens wird ersetzt, auch in fremdem Code"
+      ],
+      "musterantwort": "`#define` ist Textersatz durch den Präprozessor. Der Compiler sieht danach nur noch `256` und weiss nichts von einem Namen oder Typ. Das Makro gilt ab seiner Definition überall, unabhängig von Namespaces und Klassen, und ersetzt jedes Vorkommen von `PUFFER`, auch in fremden Headern. `constexpr int` ist ein echter Name mit Typ und Gültigkeitsbereich und ist trotzdem zur Übersetzungszeit bekannt.",
+      "erklaerung": "Makros bleiben sinnvoll, wo nur Text hilft: Include Guards, bedingte Übersetzung mit `#if`, plattformabhängige Teile. Für Konstanten und kleine Funktionen sind `constexpr` und `inline` die bessere Wahl.",
+      "hinweis": "Was sieht der Compiler von `PUFFER`, nachdem der Präprozessor fertig ist? Und was passiert, wenn eine fremde Bibliothek ebenfalls etwas `PUFFER` nennt?"
     }
   ],
   "praxis": "Fehlermeldungen beginnen oft mit einer Kette wie `In file included from main.cpp:3, from b.h:1:`. Lies sie von unten nach oben: Sie zeigt, über welchen Include-Pfad der Fehler in deine Übersetzungseinheit gekommen ist. In Code-Reviews ist ein Header ohne Include Guard oder `#pragma once` ein klarer Befund.",

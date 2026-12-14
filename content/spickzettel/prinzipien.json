@@ -43,6 +43,11 @@
         "eintrag": "kohaesion-kopplung"
       },
       {
+        "wenn": "bei einem Formatwechsel viele Module anpassen musst",
+        "dann": "Information Hiding",
+        "eintrag": "information-hiding"
+      },
+      {
         "wenn": "lange Aufrufketten wie `a.b().c().d()` schreibst",
         "dann": "Law of Demeter, Tell don't ask",
         "eintrag": "demeter"
@@ -104,7 +109,8 @@
         "isp"
       ],
       "lektionen": [
-        "p10-m1-l1"
+        "p10-m1-l1",
+        "p9-m1-l1"
       ]
     },
     {
@@ -302,7 +308,9 @@
       "lektionen": [
         "p10-m1-l1",
         "p9-m3-l1",
-        "p10-m3-l1"
+        "p10-m3-l1",
+        "p9-m3-l2",
+        "p10-m2-l1"
       ]
     },
     {
@@ -351,7 +359,8 @@
       "lektionen": [
         "p9-m1-l1",
         "p9-m1-l2",
-        "p9-m3-l2"
+        "p9-m3-l2",
+        "p9-m4-l1"
       ]
     },
     {
@@ -474,7 +483,7 @@
           },
           {
             "zeile": 5,
-            "text": "Erst wenn wirklich ein zweiter Containertyp gebraucht wird, lohnt sich die allgemeinere Template-Version."
+            "text": "Erst wenn wirklich ein Container gebraucht wird, den `std::span` nicht abdeckt, etwa eine `std::list`, lohnt sich die allgemeinere Template-Version."
           }
         ]
       },
@@ -486,6 +495,56 @@
       "lektionen": [
         "p13-m2-l1",
         "p13-m2-l2"
+      ]
+    },
+    {
+      "id": "information-hiding",
+      "name": "Information Hiding",
+      "kategorie": "Struktur",
+      "kurz": "Jedes Modul verbirgt eine **Entscheidung, die sich wahrscheinlich ändern wird**, hinter einer Schnittstelle. Die Schnittstelle sagt, *was* es leistet, nicht *wie*.",
+      "problem": "Das Speicherformat wechselt von JSON zu SQLite, und zwölf Module müssen angepasst werden, weil sie Dateien und Feldnamen kannten.",
+      "wann": [
+        "Beim Schneiden von Modulen: Welche Entscheidung soll dieses Modul verbergen?",
+        "Datenformate, Protokolle, Hardware und Algorithmen, die sich ändern könnten",
+        "Beim Entwurf öffentlicher Header und CMake-Targets"
+      ],
+      "nichtWann": [
+        "Die Grenze verbirgt nichts, beide Seiten ändern sich immer gemeinsam",
+        "Stabile Werttypen, die ohnehin Teil des Vertrags sind"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "messwertspeicher.h",
+        "zeilen": [
+          "class MesswertSpeicher {",
+          "public:",
+          "    void speichere(const Messwert& m);",
+          "    std::vector<Messwert> lade(Zeitraum z) const;",
+          "private:",
+          "    struct Impl;",
+          "    std::unique_ptr<Impl> impl_;   // JSON, binär oder SQLite",
+          "};"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 3,
+            "text": "Die Schnittstelle sagt nur, was das Modul kann: speichern und laden."
+          },
+          {
+            "zeile": 7,
+            "text": "Wie gespeichert wird, bleibt verborgen. Ein Wechsel des Formats betrifft nur die `.cpp` dieses Moduls."
+          }
+        ]
+      },
+      "kosten": "Man muss vorher überlegen, was sich ändern wird. Eine Grenze an der falschen Stelle kostet Schnittstellenpflege ohne Nutzen.",
+      "verwandt": [
+        "kohaesion-kopplung",
+        "srp",
+        "dip"
+      ],
+      "lektionen": [
+        "p9-m1-l2",
+        "p9-m2-l1"
       ]
     }
   ]

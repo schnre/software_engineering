@@ -9,21 +9,30 @@
     "Nutzen und Kosten von PIMPL abwägen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Jedes private Member steht im Header und damit bei allen Nutzern. Eine neue Membervariable bricht die ABI, und jedes Include, das nur die Implementierung braucht, landet in allen Übersetzungseinheiten (Modul 9.2).",
+    "kern": "Das **PIMPL**-Idiom (pointer to implementation) verschiebt alle privaten Daten in eine Klasse `Impl`, die nur in der `.cpp` definiert ist. Der Header deklariert sie bloss und hält einen `std::unique_ptr<Impl>`. Grösse und Layout der öffentlichen Klasse bleiben dadurch immer gleich, und schwere Header wandern in die `.cpp`.\n\nDie Falle steckt im Destruktor. Um `Impl` zu löschen, muss der Compiler den Typ vollständig kennen. Erzeugt er den Destruktor automatisch, tut er das dort, wo er gebraucht wird, also beim Nutzer, und dort ist `Impl` unvollständig. Deshalb deklariert man Destruktor und Move-Operationen im Header und definiert sie in der `.cpp` mit `= default`.\n\nDer Preis: eine Heap-Allokation pro Objekt, eine Indirektion pro Zugriff und keine automatische Kopie. Für kleine Werttypen in heissen Schleifen passt PIMPL deshalb nicht.",
+    "merksatz": "PIMPL versteckt alles Private hinter einem Zeiger: Destruktor im Header deklarieren, in der `.cpp` definieren.",
+    "spickzettel": [
+      "abhaengigkeiten",
+      "architekturmuster"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Was macht das **PIMPL**-Idiom?",
       "optionen": [
-        "Es verschiebt alle privaten Member in eine Klasse, die nur in der `.cpp` definiert ist. Der Header enthält nur einen Zeiger darauf",
-        "Es macht alle Memberfunktionen `inline`",
-        "Es ersetzt Vererbung durch Templates"
+        "Es verschiebt die privaten Member in eine Klasse, die nur die `.cpp` kennt",
+        "Es macht alle Memberfunktionen `inline`, damit der Header sie enthält",
+        "Es ersetzt Vererbung durch Templates, um die vtable zu sparen"
       ],
       "korrekt": 0,
       "erklaerung": "PIMPL steht für *pointer to implementation*. Weil Nutzer die privaten Member nicht mehr sehen, ändern sich Grösse und Layout der Klasse nie, und der Header bindet die Abhängigkeiten der Implementierung nicht ein. Erinnere dich an die ABI-Lektion in Modul 9.2.",
       "begruendungen": [
-        "Richtig.",
+        "PIMPL heisst pointer to implementation: Der Header enthält nur einen Zeiger auf `Impl`. Grösse und Layout der Klasse bleiben gleich, egal was sich innen ändert.",
         "Im Gegenteil, mit PIMPL steht weniger im Header.",
-        "Mit Vererbung hat PIMPL nichts zu tun."
+        "Mit Vererbung oder Templates hat PIMPL nichts zu tun."
       ]
     },
     {
@@ -81,17 +90,18 @@
         ]
       },
       "optionen": [
-        "Compilerfehler in `main.cpp`: Der automatisch erzeugte Destruktor muss `Impl` löschen, kennt aber dessen Definition nicht",
-        "Alles funktioniert wie vorher",
-        "Speicherleck, weil `Impl` nie gelöscht wird"
+        "Compilerfehler in `main.cpp`, weil `Impl` dort unvollständig ist",
+        "Alles funktioniert wie vorher, der Compiler erzeugt den Destruktor",
+        "Speicherleck, weil `Impl` ohne eigenen Destruktor nie gelöscht wird"
       ],
       "korrekt": 0,
       "erklaerung": "Der automatisch erzeugte Destruktor ist `inline` und entsteht dort, wo er gebraucht wird, also in `main.cpp`. Dort ist `Impl` unvollständig, und `std::unique_ptr` verweigert das Löschen eines unvollständigen Typs mit einem Fehler wie `invalid application of 'sizeof' to incomplete type`. Abhilfe: Destruktor im Header deklarieren und in der `.cpp` nach der Definition von `Impl` mit `= default` definieren. Dasselbe gilt für die Move-Operationen.",
       "begruendungen": [
-        "Richtig. Ein Klassiker.",
-        "Das ist genau der Fehler, den die Deklaration verhindert.",
-        "`unique_ptr` verhindert das Leck, indem es gar nicht erst kompiliert."
-      ]
+        "Der automatisch erzeugte Destruktor entsteht dort, wo er gebraucht wird, also in `main.cpp`. Dort kennt der Compiler `Impl` nicht, und `std::unique_ptr` verweigert das Löschen eines unvollständigen Typs.",
+        "Genau das verhindert die Deklaration: Der erzeugte Destruktor entsteht sonst am falschen Ort.",
+        "`std::unique_ptr` verhindert das Leck, indem der Code gar nicht erst kompiliert."
+      ],
+      "hinweis": "Wo erzeugt der Compiler einen Destruktor, den man nicht selbst deklariert hat, und was weiss er dort über `Impl`?"
     },
     {
       "typ": "lueckentext",
@@ -134,7 +144,8 @@
         "delete",
         "Sensor"
       ],
-      "erklaerung": "Hier, nach der Definition von `Impl`, kann der Compiler den Destruktor korrekt erzeugen. `i2c_bus.h` steht nur in der `.cpp`. Nutzer von `sensor.h` hängen also nicht davon ab."
+      "erklaerung": "Hier, nach der Definition von `Impl`, kann der Compiler den Destruktor korrekt erzeugen. `i2c_bus.h` steht nur in der `.cpp`. Nutzer von `sensor.h` hängen also nicht davon ab.",
+      "hinweis": "Welchen Typ soll `make_unique` erzeugen? Und wie sagt man dem Compiler, er solle den Destruktor genau hier selbst erzeugen?"
     },
     {
       "typ": "zuordnen",
@@ -168,17 +179,31 @@
       "typ": "multiple-choice",
       "frage": "Was passiert bei `Sensor b = a;` mit der PIMPL-Klasse aus dieser Lektion?",
       "optionen": [
-        "Compilerfehler: Der Kopierkonstruktor ist gelöscht, weil `std::unique_ptr` nicht kopierbar ist. Für Kopien braucht es einen eigenen Kopierkonstruktor, der `Impl` dupliziert",
-        "`b` und `a` teilen sich dieselbe Implementierung",
-        "`a` wird automatisch nach `b` verschoben"
+        "Compilerfehler, `std::unique_ptr` ist nicht kopierbar",
+        "`b` und `a` teilen sich danach dieselbe Implementierung",
+        "`a` wird automatisch nach `b` verschoben und ist danach leer"
       ],
       "korrekt": 0,
       "erklaerung": "Das ist meist sogar gewollt, denn ein Sensor sollte nicht kopiert werden. Soll eine PIMPL-Klasse Wertsemantik haben, schreibt man einen Kopierkonstruktor wie `Sensor::Sensor(const Sensor& o) : impl_(std::make_unique<Impl>(*o.impl_)) {}`. Mit `std::shared_ptr<Impl>` würden sich Kopien unbemerkt eine Implementierung teilen, und das ist fast nie gewollt.",
       "begruendungen": [
-        "Richtig.",
+        "Der Kopierkonstruktor ist gelöscht: `std::unique_ptr` ist nicht kopierbar, und der deklarierte Move-Konstruktor unterdrückt die implizite Kopie ohnehin. Für Kopien braucht es einen eigenen Kopierkonstruktor.",
         "Das wäre mit `shared_ptr` so, aber gefährlich.",
         "Verschieben passiert nur mit `std::move(a)`."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "pimpl-sdk-erklaeren",
+      "frage": "Die Klasse `Kamera` eures SDK ist mit PIMPL gebaut. In Version 2.1 bekommt sie intern einen Bildpuffer. Kunden mit Programmen, die gegen 2.0 gebaut wurden, wollen nicht neu kompilieren. Warum geht das trotzdem, und was kostet PIMPL dafür?",
+      "kernpunkte": [
+        "Der Puffer kommt in `Impl`, das nur in der `.cpp` der Bibliothek definiert ist",
+        "Grösse und Layout von `Kamera` bleiben gleich, sie enthält nur einen Zeiger",
+        "Alte Kundenprogramme passen deshalb weiter zur neuen Bibliothek",
+        "Preis: eine Heap-Allokation pro Objekt und eine Indirektion pro Zugriff"
+      ],
+      "musterantwort": "Bei PIMPL enthält `Kamera` nur einen Zeiger auf `Impl`. Der neue Bildpuffer kommt in `Impl`, das nur in der `.cpp` der Bibliothek definiert ist. Grösse und Layout von `Kamera` bleiben gleich, also passen alte Kundenprogramme weiter zur neuen Bibliothek, ohne neu zu kompilieren. Der Preis ist eine Heap-Allokation pro Objekt und eine Indirektion bei jedem Zugriff.",
+      "erklaerung": "PIMPL muss von Anfang an da sein. Wer eine bestehende Klasse nachträglich auf PIMPL umstellt, ändert dabei selbst einmal Grösse und Layout. Das ist dann ein bewusster ABI-Bruch mit neuem soname.",
+      "hinweis": "Was sehen die Kundenprogramme von `Kamera`, und was davon ändert sich durch den neuen Puffer?"
     }
   ],
   "praxis": "Im Alltag begegnet dir PIMPL in Bibliotheken wie Qt (dort *d-pointer* genannt) und in Firmen-SDKs. Beim Review einer PIMPL-Klasse prüfst du: Sind Destruktor und Moves in der `.cpp` definiert? Ist geklärt, ob die Klasse kopierbar sein soll? Und lohnt sich PIMPL hier überhaupt, oder würde eine schlanke Klasse ohne Indirektion genügen?",

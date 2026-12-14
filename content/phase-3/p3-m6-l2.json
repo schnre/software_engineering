@@ -9,21 +9,26 @@
     "Den Stand der Werkzeugunterstützung realistisch einschätzen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "`#include` kopiert Text: Jede Übersetzungseinheit parst dieselben Header immer wieder, und Makros und interne Details eines Headers wirken im Code aller Nutzer. In grossen Projekten kostet das Minuten pro Build und führt zu Fehlern wie den `min`- und `max`-Makros aus `windows.h`.",
+    "kern": "Ein **Modul** (C++20) wird einmal übersetzt. Nutzer laden mit `import` eine vorübersetzte Schnittstelle, statt Text einzufügen.\n\n- Die Schnittstelle beginnt mit einer exportierten Moduldeklaration. Sichtbar ist nur, was ausdrücklich exportiert ist. Alles andere bleibt intern, auch ohne `detail`-Namensraum.\n- Makros überschreiten Modulgrenzen nicht. Konstanten exportiert man als `constexpr`-Variablen.\n- Klassische Header, die noch keine Module sind, bindet man im **globalen Modulfragment** ein, das mit `module;` beginnt.\n\nModule verändern den Build: Eine Datei, die ein Modul importiert, lässt sich erst übersetzen, wenn dessen Schnittstelle fertig ist. Das Build-System muss die Abhängigkeiten deshalb vorher ermitteln (dependency scanning). CMake kann das ab Version 3.28 zusammen mit Ninja.",
+    "merksatz": "Ein Modul wird einmal übersetzt und zeigt nur, was exportiert ist. Makros bleiben drinnen."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Welches Problem von `#include` lösen C++20-Module?",
       "optionen": [
-        "Header werden in jeder Übersetzungseinheit neu geparst, und Makros sowie interne Details sickern in den Code der Nutzer",
-        "Header können keine Templates enthalten",
-        "Mit Headern kann man keine Bibliotheken bauen"
+        "Header werden in jeder Übersetzungseinheit neu geparst, und ihre Makros sickern zu den Nutzern",
+        "Header dürfen keine Templates enthalten, deshalb braucht generischer Code Module",
+        "Header verursachen Linkerfehler, sobald zwei Dateien denselben Header einbinden"
       ],
       "korrekt": 0,
       "erklaerung": "`#include` kopiert Text (Modul 1.1). Ein `#include <iostream>` bringt zehntausende Zeilen in jede Datei, die alle neu übersetzt werden. Ein **Modul** wird einmal übersetzt, die Nutzer laden eine vorverarbeitete Schnittstelle. Makros aus dem Modul sind draussen nicht sichtbar, und nur, was ausdrücklich `export` ist, gehört zur Schnittstelle.",
       "begruendungen": [
-        "Richtig.",
+        "`#include` fügt Text ein, der überall neu verarbeitet wird. Ein Modul wird einmal übersetzt und gibt nur Exportiertes und keine Makros weiter.",
         "Templates in Headern sind gerade der Normalfall.",
-        "Bibliotheken mit Headern gibt es seit Jahrzehnten."
+        "Mit Include-Guards und `inline` ist mehrfaches Einbinden kein Problem. Das lösen nicht erst Module."
       ]
     },
     {
@@ -45,17 +50,18 @@
         ]
       },
       "optionen": [
-        "Nur `sensor::millivolt`. `detail::skaliere` ist nicht exportiert und für Nutzer unsichtbar",
-        "Beide Funktionen",
-        "Nichts, weil `<cstdint>` vor der Modul-Deklaration steht"
+        "Nur `sensor::millivolt`; `detail::skaliere` ist nicht exportiert und für Nutzer unsichtbar",
+        "Beide Funktionen, weil `detail::skaliere` in derselben Datei steht wie die exportierte",
+        "Nichts, weil `<cstdint>` vor der Modul-Deklaration eingebunden ist und das Modul ungültig macht"
       ],
       "korrekt": 0,
       "erklaerung": "Der Teil zwischen `module;` und `export module` heisst **globales Modulfragment**. Dort bindet man klassische Header ein, die selbst noch keine Module sind. Nutzer schreiben `import sensor;` und sehen nur Exportiertes. Interne Hilfsfunktionen brauchen keinen `detail`-Namensraum oder anonymen Namensraum mehr, nur fehlendes `export`.",
       "begruendungen": [
-        "Richtig.",
-        "Nur exportierte Namen sind ausserhalb des Moduls sichtbar.",
-        "Gerade dafür ist das globale Modulfragment vorgesehen."
-      ]
+        "Ausserhalb des Moduls sind nur Namen sichtbar, die mit `export` markiert sind. `skaliere` bleibt eine interne Hilfsfunktion.",
+        "Nur exportierte Namen sind ausserhalb sichtbar, egal in welcher Datei sie stehen.",
+        "Gerade dafür gibt es das globale Modulfragment zwischen `module;` und `export module`."
+      ],
+      "hinweis": "Welche Deklarationen tragen ein `export`, und wozu dient der Teil zwischen `module;` und `export module`?"
     },
     {
       "typ": "zuordnen",
@@ -77,16 +83,16 @@
       "typ": "multiple-choice",
       "frage": "Ein Header definiert `#define MAX 100`. Ist `MAX` nach `import` eines Moduls sichtbar, das diesen Header intern einbindet?",
       "optionen": [
-        "Nein. Makros überschreiten Modulgrenzen nicht, nur exportierte Deklarationen",
-        "Ja, Makros sind immer global",
-        "Nur, wenn das Modul `export #define` verwendet"
+        "Nein, Makros überschreiten Modulgrenzen nicht, nur exportierte Deklarationen",
+        "Ja, denn Makros gelten nach dem Einbinden immer für alle folgenden Dateien und Importe",
+        "Nur wenn das Modul das Makro ausdrücklich mit `export #define` freigibt"
       ],
       "korrekt": 0,
       "erklaerung": "Das ist ein grosser Vorteil: Ein Modul kann intern `windows.h` einbinden, ohne dass `min`/`max`-Makros den Code der Nutzer zerstören. Wer Konstanten exportieren will, nimmt `export constexpr int max = 100;`. Ausnahme: **Header Units** (`import \"alt.h\";`) exportieren Makros, um alten Code zu unterstützen.",
       "begruendungen": [
-        "Richtig.",
-        "Das gilt für `#include`, nicht für Module.",
-        "So eine Syntax gibt es nicht."
+        "Ein importiertes Modul liefert nur exportierte Deklarationen. Nur Header Units (`import \"alt.h\";`) geben Makros weiter.",
+        "Das gilt für `#include` innerhalb einer Übersetzungseinheit, nicht für Module.",
+        "Eine Syntax `export #define` gibt es nicht."
       ]
     },
     {
@@ -95,7 +101,22 @@
       "text": "Ein Modul beginnt mit {{?}} module sensor;. Nutzer schreiben dann {{?}} sensor;.",
       "luecken": [{ "loesungen": ["export"] }, { "loesungen": ["import"] }],
       "auswahl": ["export", "import", "#include", "using"],
-      "erklaerung": "`export` steht vor der Moduldeklaration und vor jeder Deklaration, die nach aussen sichtbar sein soll."
+      "erklaerung": "`export` steht vor der Moduldeklaration und vor jeder Deklaration, die nach aussen sichtbar sein soll.",
+      "hinweis": "Ein Wort macht Deklarationen nach aussen sichtbar, ein anderes ersetzt bei den Nutzern das `#include`."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "module-build-reihenfolge",
+      "frage": "Mit `#include` kann ein Build-System alle `.cpp`-Dateien in beliebiger Reihenfolge parallel übersetzen. Mit Modulen geht das nicht mehr. Warum?",
+      "kernpunkte": [
+        "Mit `#include` ist jede Übersetzungseinheit unabhängig, Header kommen als Text dazu",
+        "Ein `import` braucht die fertig übersetzte Schnittstelle des Moduls",
+        "Die Schnittstelle muss deshalb vor ihren Nutzern übersetzt werden",
+        "Das Build-System muss die Abhängigkeiten vorher ermitteln (dependency scanning)"
+      ],
+      "musterantwort": "Bei `#include` fügt der Präprozessor den Header als Text ein, jede Übersetzungseinheit ist für sich vollständig und unabhängig. Ein `import sensor;` braucht dagegen die bereits übersetzte Schnittstelle von `sensor`. Diese Datei muss also vor allen Nutzern übersetzt werden. Damit das Build-System die Reihenfolge kennt, muss es die Dateien vorher nach `import` und `export module` durchsuchen.",
+      "erklaerung": "Deshalb brauchte es neue Werkzeugunterstützung: Compiler liefern die Abhängigkeiten in einem gemeinsamen Format (P1689), CMake ab 3.28 nutzt das mit Ninja. Make-basierte Builds und manche Embedded-Toolchains können das noch nicht.",
+      "hinweis": "Was braucht der Compiler beim `import`, das bei `#include` nicht nötig war?"
     }
   ],
   "praxis": "Module sind die grösste Änderung am Build-Modell von C++ seit seiner Entstehung. In vielen Embedded-Projekten mit älteren Compilern oder zertifizierten Toolchains sind sie noch kein Thema. Trotzdem lohnt es sich, sie zu kennen: Neue Bibliotheken werden zunehmend als Module ausgeliefert, und die Architekturprinzipien (klare Schnittstelle, versteckte Details) gelten unabhängig davon.",

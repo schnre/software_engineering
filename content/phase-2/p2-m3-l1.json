@@ -9,6 +9,11 @@
     "Erklären, warum ein benannter `T&&`-Parameter ein lvalue ist"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Move-Semantik, Perfect Forwarding und Fehlermeldungen wie `cannot bind non-const lvalue reference ... to an rvalue` ergeben nur Sinn, wenn man weiss, welche Ausdrücke Objekte mit Identität sind und welche nur Zwischenwerte. Genau das beschreiben die Wertkategorien.",
+    "kern": "Jeder **Ausdruck** hat neben seinem Typ eine **Wertkategorie** (value category):\n\n- **lvalue**: bezeichnet ein Objekt mit Identität, dessen Adresse man nehmen kann: `x`, `*p`, `v[0]`.\n- **prvalue**: ein reiner Zwischenwert ohne eigene Identität: `42`, `x + 1`, `std::string(\"a\")`.\n- **xvalue**: ein Objekt, das ausdrücklich zum Ausräumen freigegeben ist, typischerweise `std::move(x)`.\n\nprvalues und xvalues heissen zusammen **rvalues**. Die Kategorie entscheidet, welche Referenz binden darf und damit, welche Überladung gewählt wird: `T&` bindet an lvalues, `T&&` an rvalues, `const T&` an beides.\n\nWichtig: Die Wertkategorie gehört zum **Ausdruck**, nicht zum Typ einer Variable. Jeder Name, auch ein Parameter vom Typ `T&&`, ist als Ausdruck ein lvalue.",
+    "merksatz": "Hat es einen Namen, ist es ein lvalue, egal welchen Typ es hat."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
@@ -23,7 +28,7 @@
       "erklaerung": "`x + 1` ist ein Zwischenwert ohne eigene Identität, er hat keine Adresse, die man nehmen könnte. `x` dagegen ist ein Objekt mit Namen und fester Adresse. Diesen Unterschied beschreiben die **Wertkategorien**.",
       "begruendungen": [
         "`x` ist ein Objekt mit Adresse.",
-        "Richtig. Die Adresse eines temporären Werts kann man nicht nehmen.",
+        "`x + 1` ist ein prvalue, ein Zwischenwert ohne eigene Identität. Ohne Objekt gibt es auch keine Adresse, die `&` liefern könnte.",
         "Eine Referenz an eine benannte Variable zu binden, ist der Normalfall."
       ]
     },
@@ -82,11 +87,12 @@
       "fest": true,
       "erklaerung": "`x` ist ein lvalue und bindet an `int&`. `2` ist ein prvalue, `std::move(x)` ein xvalue, beide binden an `int&&`. Genau diesen Mechanismus nutzen Move-Konstruktoren: Die `T&&`-Überladung wird für Objekte gewählt, die man ausräumen darf.",
       "begruendungen": [
-        "Richtig.",
+        "`x` ist ein lvalue und bindet an `int&`. `2` ist ein prvalue und `std::move(x)` ein xvalue, beide binden an `int&&`.",
         "`std::move(x)` ist ein rvalue, auch wenn `x` ein Name ist.",
         "Das Literal `2` kann nicht an `int&` binden.",
         "`x` allein ist ein lvalue."
-      ]
+      ],
+      "hinweis": "Bestimme für jeden der drei Ausdrücke die Wertkategorie: Hat er einen Namen, oder ist er ein Zwischenwert oder das Ergebnis von `std::move`?"
     },
     {
       "typ": "erklaerung",
@@ -128,7 +134,8 @@
         "Richtig. Der Typ ist `int&&`, die Wertkategorie des Ausdrucks `a` ist lvalue.",
         "Das wäre der Fall mit `f(std::move(a))`.",
         "Der Code ist gültig."
-      ]
+      ],
+      "hinweis": "Welche Wertkategorie hat der Ausdruck `a` innerhalb von `g`, unabhängig von seinem deklarierten Typ?"
     },
     {
       "typ": "lueckentext",
@@ -157,7 +164,22 @@
         "rvalues",
         "Zeiger"
       ],
-      "erklaerung": "Weil `const T&` alles annimmt, war es vor C++11 der übliche Parametertyp für „nur lesen“. Mit `T&&` kam die Möglichkeit, rvalues gezielt anders zu behandeln, nämlich sie zu verschieben statt zu kopieren."
+      "erklaerung": "Weil `const T&` alles annimmt, war es vor C++11 der übliche Parametertyp für „nur lesen“. Mit `T&&` kam die Möglichkeit, rvalues gezielt anders zu behandeln, nämlich sie zu verschieben statt zu kopieren.",
+      "hinweis": "Eine nicht-konstante Referenz erlaubt, das Objekt zu ändern. Bei welchen Ausdrücken ist das sinnvoll, und warum darf `const T&` grosszügiger sein?"
+    },
+    {
+      "typ": "erklaeren",
+      "id": "const-ref-temporaer-erklaeren",
+      "frage": "`void anzeigen(std::string& s);` lässt sich nicht mit `anzeigen(\"Hallo\");` aufrufen, `void anzeigen(const std::string& s);` dagegen schon. Erkläre den Unterschied.",
+      "kernpunkte": [
+        "Aus `\"Hallo\"` entsteht ein temporäres `std::string`, ein rvalue",
+        "Eine nicht-konstante lvalue-Referenz `T&` bindet nicht an rvalues",
+        "Änderungen über `T&` am Temporärobjekt gingen sofort verloren",
+        "`const T&` darf an rvalues binden, weil es nur liest"
+      ],
+      "musterantwort": "Für den Aufruf muss aus dem Literal ein temporäres `std::string` erzeugt werden. Das ist ein rvalue ohne Namen. Eine nicht-konstante Referenz `std::string&` bindet nur an lvalues: Sie erlaubt Änderungen, und Änderungen an einem Temporärobjekt, das gleich wieder verschwindet, wären fast immer ein Fehler. `const std::string&` verspricht nur zu lesen und darf deshalb auch an rvalues binden.",
+      "erklaerung": "Die Fehlermeldung von GCC lautet dazu `cannot bind non-const lvalue reference of type 'std::string&' to an rvalue of type 'std::string'`. Für reine Lesezugriffe auf Text ist heute oft `std::string_view` der passende Parameter.",
+      "hinweis": "Welche Wertkategorie hat das `std::string`, das für den Aufruf entsteht, und welche Referenzen dürfen daran binden?"
     }
   ],
   "praxis": "Wertkategorien sind die Grundlage für Move-Semantik und für Fehlermeldungen wie `cannot bind non-const lvalue reference of type 'X&' to an rvalue of type 'X'`. Diese Meldung heisst: Du übergibst ein Temporärobjekt an eine Funktion, die `X&` erwartet. Im Review fällt oft `std::move` auf einen `const`-Wert auf. Das bewirkt nichts, denn ein `const`-Objekt kann man nicht ausräumen.",

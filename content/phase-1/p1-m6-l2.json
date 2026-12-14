@@ -9,19 +9,24 @@
     "Typische Anti-Patterns in CMake-Dateien erkennen"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Make-Dateien von Hand zu pflegen, skaliert nicht: Jede Plattform, jeder Compiler und jede IDE will etwas anderes. CMake beschreibt das Projekt einmal und erzeugt daraus das passende Build-System. In grossen Projekten entscheidet es auch darüber, wer welche Header und Bibliotheken sieht.",
+    "kern": "CMake ist ein **Build-System-Generator**: Beim Konfigurieren liest es `CMakeLists.txt`, findet Compiler und Abhängigkeiten und erzeugt z. B. `build.ninja`. Gebaut wird danach von Ninja oder Make.\n\nModernes CMake denkt in **Targets**: Bibliotheken und Programme. Include-Pfade, Optionen und Abhängigkeiten hängen am Target. Mit `target_link_libraries(app PRIVATE mathe)` bekommt `app` automatisch alles, was `mathe` für seine **Nutzer** festgelegt hat.\n\nDie Sichtbarkeit steuert, wohin eine Einstellung weitergereicht wird: nur ans Target selbst, nur an seine Nutzer oder an beide. Die Entscheidungsfrage lautet immer: **Taucht die Abhängigkeit in meinen öffentlichen Headern auf?** Wer einen öffentlichen Header einbindet, braucht auch alles, was dieser Header einbindet.",
+    "merksatz": "In öffentlichen Headern sichtbar heisst `PUBLIC`, nur in `.cpp`-Dateien heisst `PRIVATE`."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Was macht CMake eigentlich?",
       "optionen": [
-        "Es erzeugt aus `CMakeLists.txt` Dateien für ein anderes Build-System, z. B. Ninja, Make oder Visual Studio",
+        "Es erzeugt Dateien für ein anderes Build-System, z. B. Ninja oder Make",
         "Es ist ein Compiler, der `CMakeLists.txt` in Maschinencode übersetzt",
-        "Es ersetzt den Linker durch einen schnelleren"
+        "Es ersetzt den Linker der Toolchain durch einen schnelleren"
       ],
       "korrekt": 0,
       "erklaerung": "CMake ist ein **Build-System-Generator**. In der Konfigurationsphase liest es `CMakeLists.txt`, findet Compiler und Abhängigkeiten und erzeugt z. B. `build.ninja`. Kompilieren tut danach Ninja oder Make, und die rufen wiederum `g++` auf.",
       "begruendungen": [
-        "Richtig. Deshalb gibt es `cmake -G Ninja` und ähnliche Optionen.",
+        "CMake ist ein Build-System-Generator: Es schreibt z. B. `build.ninja` oder Makefiles, gebaut wird danach von diesen Werkzeugen. Deshalb gibt es `cmake -G Ninja`.",
         "CMake kompiliert nichts selbst.",
         "Gelinkt wird weiterhin mit dem Linker der Toolchain."
       ]
@@ -91,7 +96,7 @@
       "fest": true,
       "erklaerung": "`fmt` ist ein Implementierungsdetail von `mathe`. Mit `PRIVATE` müssen Nutzer von `mathe` nichts davon wissen. Ihre Include-Pfade bleiben schlank, und ein späterer Wechsel auf `std::format` betrifft nur `mathe`. Ist `mathe` eine statische Bibliothek, sorgt CMake trotzdem dafür, dass `fmt` beim Linken des Programms mitkommt.",
       "begruendungen": [
-        "Richtig.",
+        "`fmt` ist ein Implementierungsdetail: Nur `matrix.cpp` braucht es, die öffentlichen Header nicht. `PRIVATE` hält es von den Nutzern von `mathe` fern.",
         "Das würde `fmt` allen Nutzern aufzwingen, obwohl sie es nicht brauchen.",
         "Dann hätte `mathe` selbst keinen Zugriff auf `fmt`, und `matrix.cpp` würde nicht kompilieren."
       ]
@@ -111,7 +116,8 @@
         ]
       },
       "fehlerZeile": 3,
-      "erklaerung": "Weil ein öffentlicher Header von `mathe` Eigen einbindet, braucht jeder Nutzer von `mathe` die Eigen-Include-Pfade. Mit `PRIVATE` bekommt sie nur `mathe` selbst. Richtig wäre `PUBLIC`. Noch besser wäre oft, Eigen ganz aus dem öffentlichen Header herauszuhalten, z. B. mit PIMPL (Phase 10)."
+      "erklaerung": "Weil ein öffentlicher Header von `mathe` Eigen einbindet, braucht jeder Nutzer von `mathe` die Eigen-Include-Pfade. Mit `PRIVATE` bekommt sie nur `mathe` selbst. Richtig wäre `PUBLIC`. Noch besser wäre oft, Eigen ganz aus dem öffentlichen Header herauszuhalten, z. B. mit PIMPL (Phase 10).",
+      "hinweis": "Wo wird `Eigen/Dense` eingebunden, und wer liest diesen Header alles mit?"
     },
     {
       "typ": "lueckentext",
@@ -141,7 +147,8 @@
         "src",
         "CMakeLists.txt"
       ],
-      "erklaerung": "`-S` ist das Quellverzeichnis, `-B` das Build-Verzeichnis. Gebaut wird **out of source**: Alle erzeugten Dateien landen in `build/`, der Quellbaum bleibt sauber. `cmake --build` ruft das passende Build-Werkzeug auf, egal welcher Generator gewählt wurde."
+      "erklaerung": "`-S` ist das Quellverzeichnis, `-B` das Build-Verzeichnis. Gebaut wird **out of source**: Alle erzeugten Dateien landen in `build/`, der Quellbaum bleibt sauber. `cmake --build` ruft das passende Build-Werkzeug auf, egal welcher Generator gewählt wurde.",
+      "hinweis": "`-G` erwartet den Namen eines Generators, `--build` den Ordner, in dem die Konfiguration liegt."
     },
     {
       "typ": "erklaerung",
@@ -164,11 +171,25 @@
       ],
       "erklaerung": "Die ersten beiden wirken global auf alle Targets und verstecken, wer was braucht. Besser sind `target_include_directories` und `target_compile_options`. `file(GLOB)` für Quelldateien rät die CMake-Dokumentation ab: Neue Dateien werden erst bemerkt, wenn jemand CMake neu ausführt. Die letzte Zeile ist genau richtig.",
       "begruendungen": [
-        "Global statt pro Target, gehört beanstandet.",
+        "`include_directories` wirkt global auf alle Targets im Verzeichnis und versteckt, wer welchen Pfad wirklich braucht.",
         "Globale Flags überschreiben Build-Typen und gelten für alles, auch für Abhängigkeiten.",
         "Die Quellen besser explizit auflisten. `CONFIGURE_DEPENDS` mildert das Problem, beseitigt es aber nicht für jeden Generator.",
         "Vorbildlich: Target-basiert und mit passender Sichtbarkeit."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "public-private-openssl-erklaeren",
+      "frage": "Die Bibliothek `netz` nutzt OpenSSL. Ihr öffentlicher Header `netz/client.h` enthält `#include <openssl/ssl.h>`, weil eine Methode `SSL*` zurückgibt. Welche Sichtbarkeit braucht `target_link_libraries(netz ... OpenSSL::SSL)`, und wie liesse sich das Design so ändern, dass `PRIVATE` genügt?",
+      "kernpunkte": [
+        "Der öffentliche Header bindet OpenSSL ein, also brauchen Nutzer dessen Include-Pfade",
+        "Deshalb `PUBLIC`",
+        "Mit `PRIVATE` scheitern Nutzer mit `openssl/ssl.h: No such file or directory`",
+        "Besser: OpenSSL-Typen aus dem öffentlichen Header entfernen, dann reicht `PRIVATE`"
+      ],
+      "musterantwort": "Weil `netz/client.h` selbst `openssl/ssl.h` einbindet, liest jeder Nutzer von `netz` auch OpenSSL-Header und braucht deren Include-Pfade. Also `PUBLIC`. Mit `PRIVATE` bekäme nur `netz` die Pfade, und Nutzer scheiterten mit `No such file or directory`. Besser ist, `SSL*` nicht in der öffentlichen Schnittstelle zu zeigen, etwa mit einem eigenen Typ oder PIMPL. Dann bindet nur `client.cpp` OpenSSL ein, und `PRIVATE` genügt.",
+      "erklaerung": "Jede `PUBLIC`-Abhängigkeit wird Teil der Schnittstelle: Nutzer hängen davon ab, und ein Austausch von OpenSSL würde sie alle betreffen. Schlanke öffentliche Header halten Abhängigkeiten lokal.",
+      "hinweis": "Welche Header liest der Compiler, wenn ein Nutzer `netz/client.h` einbindet?"
     }
   ],
   "praxis": "Grosse C++-Projekte haben hunderte `CMakeLists.txt`. Wenn ein Include-Pfad „irgendwie“ fehlt oder ein Modul zu viel sieht, liegt es fast immer an falsch gewählten `PUBLIC`/`PRIVATE`-Angaben. Im Review prüfst du: Taucht diese Abhängigkeit in einem öffentlichen Header auf? Saubere Sichtbarkeiten sind übrigens auch Architektur. Sie machen sichtbar, welches Modul wovon abhängt.",
