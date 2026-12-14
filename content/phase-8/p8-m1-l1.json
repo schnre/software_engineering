@@ -9,20 +9,28 @@
     "Erklären, warum zwei grüne Pull Requests zusammen einen roten Build ergeben können"
   ],
   "dauerMinuten": 5,
+  "theorie": {
+    "warum": "Wenn Entwickler wochenlang getrennt arbeiten, wird das Zusammenführen zur „Merge-Hölle“: viele Konflikte, und Fehler zeigen sich erst, wenn niemand mehr weiss, welche Änderung sie verursacht hat. Continuous Integration (CI) wurde mit Extreme Programming Ende der 1990er-Jahre bekannt, um genau das zu verhindern.",
+    "kern": "Der Aufwand einer Integration wächst mit der Menge an Änderungen, die getrennt entstanden sind: Jede kann mit jeder anderen in Konflikt geraten. CI dreht das um: **oft und in kleinen Schritten** in den gemeinsamen Hauptzweig integrieren, damit jede Integration klein bleibt.\n\nDamit das sicher ist, wird jede Integration automatisch gebaut und getestet. Ein CI-Server ist dafür das Werkzeug, aber nicht die Sache selbst. Wer einen Server hat und trotzdem wochenlang getrennt arbeitet, macht kein CI.\n\nZwei Dinge entscheiden, ob es im Alltag funktioniert: Die Rückmeldung muss **schnell** kommen, sonst häufen sich ungeprüfte Änderungen. Und ein roter Hauptzweig hat **Vorrang**, denn solange er rot ist, kann niemand sicher integrieren.\n\nZwei Änderungen können einzeln korrekt und zusammen falsch sein. Geprüft werden muss deshalb das Ergebnis des Zusammenführens.",
+    "merksatz": "CI ist eine Gewohnheit, kein Server: klein und oft integrieren, jede Integration prüfen, Rot zuerst beheben.",
+    "spickzettel": [
+      "pipeline-stufen"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Ein Team arbeitet je drei Wochen auf eigenen Feature-Branches. Das Zusammenführen dauert danach jedes Mal mehrere Tage. Welche Beschreibung trifft **Continuous Integration**?",
       "optionen": [
-        "Alle integrieren kleine Änderungen mindestens täglich in den Hauptzweig, und jede Integration wird automatisch gebaut und getestet",
-        "Ein Jenkins-Server baut jede Nacht alle Feature-Branches",
-        "Am Ende jedes Sprints werden alle Branches zusammengeführt und getestet"
+        "Alle integrieren mindestens täglich in den Hauptzweig, jede Integration wird automatisch geprüft",
+        "Ein CI-Server baut und testet jede Nacht automatisch alle Feature-Branches des Teams",
+        "Am Ende jedes Sprints werden alle Branches zusammengeführt, gebaut und getestet"
       ],
       "korrekt": 0,
       "erklaerung": "CI ist zuerst eine **Arbeitsweise**: oft und in kleinen Schritten integrieren, damit Konflikte klein bleiben und sofort auffallen. Der CI-Server ist nur das Werkzeug, das jede Integration prüft. Wer einen Server hat, aber wochenlang getrennt arbeitet, macht kein CI.",
       "begruendungen": [
-        "Richtig.",
-        "Damit baut man Branches, integriert aber nicht.",
+        "CI ist zuerst eine Arbeitsweise: Kleine, häufige Integrationen halten Konflikte klein, und die automatische Prüfung zeigt sofort, welche Änderung etwas kaputt gemacht hat.",
+        "Damit baut man Branches, integriert sie aber nicht. Die Konflikte warten weiter auf den Tag des Zusammenführens.",
         "Das ist genau das Muster, das zu tagelangen Zusammenführungen führt."
       ]
     },
@@ -47,9 +55,9 @@
       ],
       "erklaerung": "Die ersten drei Punkte sind der Kern. Langlebige Branches sind das Gegenteil von CI. Unfertige Funktionen integriert man trotzdem, versteckt sie aber hinter einem **Feature Flag**, bis sie fertig sind.",
       "begruendungen": [
-        "Richtig.",
-        "Richtig.",
-        "Richtig. Ein dauerhaft roter Build macht CI wertlos.",
+        "Kleine, häufige Integrationen halten Konflikte klein, und Fehler lassen sich einer bestimmten Änderung zuordnen.",
+        "Erst die automatische Prüfung jeder Integration macht das häufige Integrieren sicher.",
+        "Solange der Hauptzweig rot ist, kann niemand sicher integrieren, und neue Fehler verstecken sich hinter dem alten.",
         "Das ist der Gegenentwurf zu CI."
       ]
     },
@@ -95,15 +103,15 @@
         ]
       },
       "optionen": [
-        "Ein PR hat `timeout` umbenannt, der andere verwendet es neu. Jeder war für sich korrekt, zusammen nicht",
-        "Der CI-Server hat einen Fehler",
-        "Ein Entwickler hat ungetesteten Code gepusht"
+        "Ein PR benennt `timeout` um, der andere verwendet es neu; zusammen passt es nicht",
+        "Der Build-Cache auf dem CI-Agenten ist veraltet und enthält noch alte Objektdateien",
+        "Ein Entwickler hat seine Änderung direkt auf `main` gepusht, ohne zu testen"
       ],
       "korrekt": 0,
       "erklaerung": "Ein **semantischer Konflikt**: Git sieht keinen Textkonflikt, weil die Änderungen in verschiedenen Dateien liegen. Erst der Compiler bemerkt ihn. Je kürzer Branches leben, desto seltener passiert das. Merge Queues verhindern es ganz.",
       "begruendungen": [
-        "Richtig.",
-        "Der Server hat korrekt gemeldet, was kaputt ist.",
+        "Jeder PR wurde gegen den alten Stand von `main` geprüft. Git sieht keinen Textkonflikt, erst der Compiler bemerkt den semantischen Konflikt.",
+        "Ein veralteter Cache würde nicht ausgerechnet ein fehlendes Member `timeout` melden. Die Meldung passt genau zur Umbenennung.",
         "Beide PRs wurden getestet, nur nicht in Kombination."
       ]
     },
@@ -111,17 +119,31 @@
       "typ": "multiple-choice",
       "frage": "Der Build auf `main` ist rot. Wer behebt ihn, und wann?",
       "optionen": [
-        "Wer ihn verursacht hat, sofort, notfalls durch Zurücknehmen der Änderung (`git revert`)",
-        "Das QA-Team am Ende der Woche",
-        "Niemand gezielt, der nächste grüne Build löst das Problem"
+        "Wer ihn verursacht hat, sofort, notfalls mit `git revert`",
+        "Das QA-Team, gesammelt mit anderen Fehlern am Ende der Woche",
+        "Wer gerade Zeit hat, sobald die laufende Aufgabe fertig ist"
       ],
       "korrekt": 0,
       "erklaerung": "Solange `main` rot ist, kann niemand sicher integrieren, und neue Fehler verstecken sich hinter dem alten. Die Regel „rot hat Vorrang“ ist eine Team-Vereinbarung. Ein schneller `revert` ist keine Niederlage, sondern gute Praxis: erst wieder grün, dann in Ruhe reparieren.",
       "begruendungen": [
-        "Richtig.",
+        "Solange `main` rot ist, kann niemand sicher integrieren. Ein schneller Revert macht ihn sofort wieder grün, repariert wird danach in Ruhe.",
         "Eine Woche mit rotem Hauptzweig blockiert das ganze Team.",
-        "Ein Build wird nicht von selbst grün."
+        "Bis dahin integrieren andere auf einen roten Stand, und neue Fehler verstecken sich hinter dem alten."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "server-ist-kein-ci-erklaeren",
+      "frage": "Ein Team hat einen Jenkins-Server, der jeden Feature-Branch baut und testet. Trotzdem dauert das Zusammenführen vor jedem Release mehrere Tage. Der Teamleiter sagt: „Wir haben doch CI.“ Erkläre, warum das nicht stimmt und was das Team ändern müsste.",
+      "kernpunkte": [
+        "CI heisst, oft und klein in den gemeinsamen Hauptzweig zu integrieren",
+        "Ein Server, der getrennte Branches baut, prüft keine Integration",
+        "Langlebige Branches sammeln Konflikte, die erst beim Zusammenführen auffallen",
+        "Ändern: kurzlebige Branches, mindestens täglich integrieren, Unfertiges hinter Feature Flags"
+      ],
+      "musterantwort": "CI bedeutet, mindestens täglich kleine Änderungen in den gemeinsamen Hauptzweig zu integrieren und jede Integration zu prüfen. Der Server baut nur getrennte Branches, prüft also nie ihr Zusammenspiel. Die Konflikte sammeln sich bis zum Release und fallen dann alle auf einmal auf. Das Team sollte kurzlebige Branches verwenden, mindestens täglich integrieren und Unfertiges hinter Feature Flags verstecken.",
+      "erklaerung": "Eine gute Kennzahl ist das Alter der Branches: Leben sie Tage statt Wochen, bleiben Zusammenführungen klein. Der Server bleibt wichtig, aber er prüft dann Integrationen statt Inseln.",
+      "hinweis": "Was prüft der Server eigentlich: die einzelnen Branches oder ihr Zusammenspiel?"
     }
   ],
   "praxis": "Wenn du in ein Team kommst, schau dir an: Wie lange leben Branches? Wie lange dauert die Pipeline? Wie oft ist `main` rot, und wie schnell wird es wieder grün? Diese drei Zahlen sagen mehr über die Qualität der Zusammenarbeit als jedes Werkzeug. Als Senior kannst du hier viel bewegen, z. B. mit kleineren PRs, schnelleren Pipelines und einer Merge Queue.",

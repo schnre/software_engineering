@@ -9,19 +9,24 @@
     "Yocto und Buildroot einordnen"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Sobald ein Gerät Netzwerk, Dateisystem, Grafik oder einen Webserver braucht, wird ein RTOS-Projekt schnell zur eigenen Betriebssystem-Entwicklung. Embedded Linux bringt all das fertig mit. Dafür muss man verstehen, wie ein Board startet und wie Linux seine Hardware kennenlernt.",
+    "kern": "Ein Anwendungsprozessor startet in **Stufen**, weil am Anfang fast nichts bereit ist: Ein kleines Programm im Chip lädt eine erste Stufe, die das DRAM einrichtet. Erst danach passen Bootloader, Kernel und Dateisystem in den Speicher. Jede Stufe bereitet die nächste vor.\n\nAuf einem PC findet Linux die Hardware selbst (PCI, ACPI). Auf ARM-Boards fehlt das meist, darum **beschreibt** der Device Tree die Hardware: welche Peripherie es gibt, an welcher Adresse, mit welchem Interrupt. Er führt nichts aus. Der Kernel liest ihn und sucht für jeden Eintrag über `compatible` einen Treiber. Findet er einen, ruft er dessen *probe*-Funktion auf, die das Gerät anspricht. Schlägt sie fehl, steht das im Kernel-Log (`dmesg`).\n\nDas ganze System aus Bootloader, Kernel, Device Tree und Dateisystem baut man mit Werkzeugen wie Yocto oder Buildroot reproduzierbar aus Quellen.",
+    "merksatz": "Der Device Tree beschreibt, der Treiber handelt: ohne passenden Eintrag kein Treiber, ohne Antwort keine erfolgreiche Probe."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Wann setzt man eher **Embedded Linux** auf einem Anwendungsprozessor ein als einen Mikrocontroller mit RTOS?",
       "optionen": [
-        "Wenn Netzwerkstacks, Dateisysteme, Grafik, viel Speicher oder fertige Software wie Datenbanken und Webserver gebraucht werden",
-        "Wenn harte Echtzeit im Mikrosekundenbereich nötig ist",
+        "Wenn Netzwerk, Dateisysteme, Grafik oder fertige Software gebraucht werden",
+        "Wenn harte Echtzeit mit Reaktionen im Mikrosekundenbereich nötig ist",
         "Wenn das Gerät jahrelang mit einer Knopfzelle laufen soll"
       ],
       "korrekt": 0,
       "erklaerung": "Linux bringt ein riesiges Ökosystem mit, braucht aber einen Prozessor mit MMU, typischerweise mindestens 64 MB RAM, und startet in Sekunden statt Millisekunden. Viele Produkte kombinieren beides: Ein Linux-Prozessor für Bedienung und Kommunikation, ein Mikrocontroller für die harte Echtzeit, oft auf demselben Chip (z. B. STM32MP1, i.MX 8M).",
       "begruendungen": [
-        "Richtig.",
+        "Linux bringt Netzwerkstacks, Dateisysteme, Grafik, Datenbanken und Webserver mit. Dafür braucht es einen Prozessor mit MMU und deutlich mehr RAM.",
         "Dafür ist ein Mikrocontroller oder ein Echtzeitkern besser geeignet.",
         "Linux-Systeme brauchen dafür viel zu viel Energie."
       ]
@@ -62,17 +67,18 @@
         ]
       },
       "optionen": [
-        "Der I²C-Bus 1 wird mit 400 kHz aktiviert. An Adresse `0x48` hängt ein TMP102, für den der passende Kernel-Treiber geladen wird",
-        "Ein Programm, das den Sensor jede Sekunde ausliest",
-        "Eine Konfiguration für U-Boot"
+        "I²C-Bus 1 läuft mit 400 kHz, an Adresse `0x48` hängt ein TMP102",
+        "Ein Programm, das den TMP102 auf Adresse `0x48` regelmässig ausliest",
+        "Eine Konfiguration, die nur U-Boot beim Start des Boards auswertet"
       ],
       "korrekt": 0,
       "erklaerung": "Der Kernel findet über `compatible` den Treiber `tmp102`. Dieser stellt die Temperatur danach im Dateisystem bereit, etwa unter `/sys/class/hwmon/hwmon0/temp1_input`. Die Anwendung muss kein I²C-Protokoll mehr kennen. Die Adresse `0x48` kennst du aus Lektion 6.5.",
       "begruendungen": [
-        "Richtig.",
+        "Der Device Tree beschreibt Hardware: Bus aktivieren, Takt, angeschlossenes Gerät. Über `compatible` findet der Kernel den passenden Treiber.",
         "Der Device Tree beschreibt nur Hardware, er führt nichts aus.",
         "Der Device Tree wird vom Kernel gelesen, nicht nur vom Bootloader."
-      ]
+      ],
+      "hinweis": "Führt ein Device Tree etwas aus, oder beschreibt er nur? Und wer liest ihn?"
     },
     {
       "typ": "zuordnen",
@@ -96,17 +102,31 @@
         ]
       },
       "optionen": [
-        "Der Treiber wurde geladen, aber der Sensor antwortet auf Adresse `0x48` nicht (Fehler -121 bedeutet Remote I/O, also NACK)",
-        "Der Treiber fehlt im Kernel",
-        "Alles ist in Ordnung"
+        "Der Treiber ist geladen, aber der Sensor antwortet auf `0x48` nicht",
+        "Der Treiber `tmp102` fehlt im Kernel und muss nachgeladen werden",
+        "Der Device Tree nennt für den Sensor eine falsche `compatible`-Zeichenkette"
       ],
       "korrekt": 0,
       "erklaerung": "Device Tree und Treiber passen zusammen, der Treiber hat das Gerät gesucht (*probe*). Die Kommunikation scheitert aber. Mögliche Ursachen: falsche Adresse, Verdrahtung, fehlende Pull-ups oder Versorgung. `i2cdetect` (Lektion 6.5) wäre der nächste Schritt.",
       "begruendungen": [
-        "Richtig.",
+        "Fehler -121 ist `EREMOTEIO` (Remote I/O): Der Sensor quittiert nicht (NACK). Ursachen sind Adresse, Verdrahtung, Pull-ups oder Versorgung.",
         "Ohne Treiber gäbe es keine Meldung von `tmp102`.",
-        "Die Probe ist fehlgeschlagen."
+        "Mit falschem `compatible` würde der Treiber das Gerät gar nicht erst suchen. Hier hat die Probe aber begonnen."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "device-tree-bus-erklaeren",
+      "frage": "In der neuen Board-Revision hängt der Temperatursensor an I²C-Bus 2 statt an Bus 1. Die Anwendung liest die Temperatur weiter über die hwmon-Schnittstelle in `/sys`. Was musst du ändern, und warum muss die Anwendung dafür nicht angepasst werden?",
+      "kernpunkte": [
+        "Nur der Device Tree ändert sich: Sensorknoten unter `&i2c2` statt `&i2c1`",
+        "Der Kernel findet den Treiber weiterhin über `compatible`",
+        "Der Treiber stellt den Wert wie bisher in `/sys` bereit",
+        "Die Anwendung kennt nur diese Kernel-Schnittstelle, nicht Bus oder Adresse"
+      ],
+      "musterantwort": "Ich verschiebe den Sensorknoten im Device Tree von `&i2c1` nach `&i2c2` und prüfe die Adresse. Der Kernel findet über `compatible` denselben Treiber, und dieser stellt die Temperatur wieder über hwmon in `/sys` bereit. Die Anwendung kennt nur diese Schnittstelle, nicht Bus oder Adresse. Deshalb bleibt sie unverändert.",
+      "erklaerung": "Die Nummer unter `/sys/class/hwmon/` kann sich mit der Hardware ändern. Robuste Anwendungen suchen das Gerät deshalb über die Datei `name` statt über eine feste Nummer.",
+      "hinweis": "Wo steht, an welchem Bus der Sensor hängt, und wer liest diese Information?"
     }
   ],
   "praxis": "In Embedded-Linux-Projekten verbringt man viel Zeit mit dem Board Support Package (BSP): Device Tree, Kernel-Konfiguration, Bootloader, Yocto-Layer. Für Anwendungsentwickler ist wichtig: Die Toolchain kommt aus dem Yocto-SDK (`source environment-setup-...`), Abhängigkeiten werden als Rezepte gebaut, nicht von Hand installiert. Updates laufen über Werkzeuge wie RAUC, SWUpdate oder Mender, meist mit A/B-Partitionen wie in Lektion 6.7.",

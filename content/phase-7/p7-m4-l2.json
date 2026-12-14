@@ -9,6 +9,14 @@
     "Die Grenzen solcher Abstraktionen einschätzen"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Registerzugriffe mit nackten Adressen und Bitmasken sind schnell, aber fehleranfällig: Ein falscher Pin oder eine falsche Baudrate fällt erst im Labor auf. Abstraktionen machen den Code lesbarer, kosten aber oft Laufzeit. Mit C++ lässt sich beides verbinden, wenn man weiss, wovon die Kosten abhängen.",
+    "kern": "Eine Abstraktion kostet zur Laufzeit nur, was der Compiler beim Übersetzen **nicht** weiss. Steht eine Grösse beim Bauen fest, etwa Port, Pin oder Takt, kann sie ein **Template-Parameter** oder eine `constexpr`-Konstante sein. Dann bettet der Compiler die Funktion ein, rechnet alles vorab aus, und übrig bleibt derselbe Maschinencode wie von Hand geschrieben.\n\nDasselbe Wissen erlaubt Prüfungen beim Übersetzen: `static_assert` stoppt den Build, wenn eine Konfiguration ungültig ist, statt dass das Gerät im Labor falsch läuft.\n\nSteht eine Grösse erst zur Laufzeit fest, etwa weil ein Objekt über einen Zeiger auf eine Basisklasse angesprochen wird, braucht es Daten im Objekt und einen indirekten Aufruf. Das ist nicht falsch, sondern der Preis für Austauschbarkeit zur Laufzeit.",
+    "merksatz": "Was beim Bauen feststeht, gehört in den Typ: Dann kostet die Abstraktion nichts, und Fehler stoppen schon den Build.",
+    "spickzettel": [
+      "architekturmuster"
+    ]
+  },
   "schritte": [
     {
       "typ": "code-lesen",
@@ -26,17 +34,18 @@
         ]
       },
       "optionen": [
-        "Eine Konstante laden und einen einzigen Speicherbefehl ausführen, wie von Hand geschrieben",
-        "Einen Funktionsaufruf über eine vtable",
-        "Eine Schleife über alle Pins"
+        "Eine Konstante laden und einmal speichern, wie von Hand geschrieben",
+        "Einen indirekten Funktionsaufruf über eine Tabelle virtueller Funktionen",
+        "Eine Berechnung von Adresse und Maske zur Laufzeit bei jedem Aufruf"
       ],
       "korrekt": 0,
       "erklaerung": "Adresse und Bitmaske sind zur Übersetzungszeit bekannt, die Funktion wird eingebettet (*inline*). Übrig bleibt `str r1, [r0]` mit vorher geladenen Konstanten. Ein Aufruf über einen Zeiger oder eine virtuelle Funktion wäre teurer. Auf `reinterpret_cast` in `constexpr`-Kontext muss man übrigens verzichten, darum steht hier keine `constexpr`-Variable.",
       "begruendungen": [
-        "Richtig.",
-        "Es gibt keine virtuelle Funktion, alles ist statisch.",
-        "Der Pin steht als Template-Parameter fest."
-      ]
+        "Adresse und Bitmaske stehen als Template-Parameter fest. Mit `-O2` wird `ein()` eingebettet, übrig bleibt ein Speicherbefehl mit vorher geladenen Konstanten.",
+        "Es gibt keine virtuelle Funktion, `ein()` ist eine statische Memberfunktion.",
+        "`Basis` und `Pin` sind Konstanten zur Übersetzungszeit, der Compiler rechnet Adresse und Maske vorab aus."
+      ],
+      "hinweis": "Welche Werte in Zeile 3 kennt der Compiler schon beim Übersetzen?"
     },
     {
       "typ": "erklaerung",
@@ -60,17 +69,18 @@
         ]
       },
       "optionen": [
-        "Der Build scheitert mit der Meldung aus `static_assert`, bevor überhaupt Firmware entsteht",
-        "Die UART läuft mit falscher Baudrate",
-        "Zur Laufzeit wird ein Fehler gemeldet"
+        "Der Build scheitert mit der Meldung aus `static_assert`",
+        "Die UART läuft, aber mit einer falschen Baudrate",
+        "Beim Start meldet die Firmware einen Konfigurationsfehler"
       ],
       "korrekt": 0,
       "erklaerung": "Bei 16 MHz und 115 200 Baud ist der Teiler 139, die tatsächliche Baudrate 115 108, eine Abweichung von 0,8 ‰. Das passt. Mit einem unglücklichen Takt würde die Prüfung beim Übersetzen anschlagen. Jeder Fehler, den der Compiler findet, muss nicht im Labor gesucht werden.",
       "begruendungen": [
-        "Richtig.",
-        "Genau das verhindert die Prüfung.",
-        "Alles wird zur Übersetzungszeit berechnet. Zur Laufzeit gibt es keine Prüfung mehr."
-      ]
+        "Alle Werte sind `static constexpr` und werden beim Übersetzen berechnet. Weicht die Baudrate mehr als 2 % ab, bricht `static_assert` den Build ab.",
+        "Genau das verhindert die Prüfung in Zeile 7.",
+        "Zur Laufzeit gibt es keine Prüfung mehr, alles wurde beim Übersetzen berechnet."
+      ],
+      "hinweis": "Wann wird ein `static_assert` ausgewertet?"
     },
     {
       "typ": "fehler-finden",
@@ -93,7 +103,8 @@
         ]
       },
       "fehlerZeile": 3,
-      "erklaerung": "Die virtuelle Funktion erzwingt einen indirekten Aufruf und verhindert das Einbetten. Port und Pin stehen zur Laufzeit im Objekt statt als Konstanten im Code. Das ist kein Fehler im eigentlichen Sinn: Für austauschbare Treiber und Tests ist ein Interface oft genau richtig. Wo aber jedes Takt zählt (Bit-Banging, schnelle ISRs), ist die statische Variante besser. Modul 10.5 vergleicht beide Wege."
+      "erklaerung": "Die virtuelle Funktion erzwingt einen indirekten Aufruf und verhindert das Einbetten. Port und Pin stehen zur Laufzeit im Objekt statt als Konstanten im Code. Das ist kein Fehler im eigentlichen Sinn: Für austauschbare Treiber und Tests ist ein Interface oft genau richtig. Wo aber jedes Takt zählt (Bit-Banging, schnelle ISRs), ist die statische Variante besser. Modul 10.5 vergleicht beide Wege.",
+      "hinweis": "Was muss das Programm zur Laufzeit nachschlagen, bevor es `setze` aufrufen kann?"
     },
     {
       "typ": "zuordnen",
@@ -110,17 +121,31 @@
       "typ": "multiple-choice",
       "frage": "Was ist der wichtigste Nachteil stark templatisierter Hardware-Abstraktionen?",
       "optionen": [
-        "Lange, schwer lesbare Fehlermeldungen und höhere Einstiegshürde für das Team. Concepts und gute Namen mildern das",
-        "Sie sind langsamer als C-Code",
-        "Sie verbrauchen mehr RAM"
+        "Lange Fehlermeldungen und eine höhere Einstiegshürde fürs Team",
+        "Sie erzeugen langsameren Maschinencode als vergleichbarer C-Code",
+        "Sie belegen RAM für jede Konstante, die ein Template-Parameter ist"
       ],
       "korrekt": 0,
       "erklaerung": "Die Kosten liegen nicht in der Laufzeit, sondern beim Menschen: Lesbarkeit, Kompilierzeit, Fehlermeldungen, Einarbeitung. Senior-Entwickler wägen das bewusst ab. Eine elegante Template-Bibliothek, die niemand im Team versteht, ist ein Wartungsrisiko.",
       "begruendungen": [
-        "Richtig.",
-        "Richtig angewendet erzeugen sie denselben Code.",
-        "Konstanten in Template-Parametern belegen gar kein RAM."
+        "Die Kosten liegen beim Menschen: Fehlermeldungen über viele Template-Ebenen, Kompilierzeit, Einarbeitung. Concepts und gute Namen mildern das.",
+        "Richtig angewendet erzeugen sie denselben Code wie handgeschriebenes C.",
+        "Konstanten in Template-Parametern belegen gar kein RAM, sie stehen direkt im Code."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "virtuell-oder-template-erklaeren",
+      "frage": "Für einen Sensortreiber gibt es zwei Entwürfe: `class Sensor` mit einem virtuellen Interface `ISpi`, oder `template <typename Spi> class Sensor`. Der Treiber liest alle 100 ms einen Wert, und das Team will ihn im Test mit einem Fake-SPI prüfen. Welchen Entwurf wählst du, und wann würdest du anders entscheiden?",
+      "kernpunkte": [
+        "Beide Entwürfe erlauben einen Fake im Test",
+        "Bei 100 ms ist der indirekte Aufruf des virtuellen Interfaces vernachlässigbar",
+        "Das virtuelle Interface ist leichter lesbar und kompiliert schneller",
+        "Die Template-Variante lohnt sich, wo jeder Takt zählt, etwa in ISRs oder beim Bit-Banging"
+      ],
+      "musterantwort": "Testbar sind beide: Beim Interface übergibt der Test eine Fake-Klasse, beim Template einen Fake-Typ. Bei einem Aufruf alle 100 ms spielt der indirekte Aufruf keine Rolle, deshalb wähle ich das virtuelle Interface: Es ist für das Team leichter lesbar, liefert verständlichere Fehlermeldungen und kompiliert schneller. Anders entscheide ich, wo jeder Takt zählt, etwa in einer schnellen ISR oder beim Bit-Banging. Dort lohnt die Template-Variante.",
+      "erklaerung": "Zero-Cost ist kein Selbstzweck. Man wählt die statische Variante dort, wo die Laufzeit messbar zählt, und das Interface dort, wo Lesbarkeit und Austauschbarkeit wichtiger sind. Modul 10.5 vertieft den Vergleich.",
+      "hinweis": "Was kostet ein indirekter Aufruf im Vergleich zu 100 ms, und was kostet die Template-Variante das Team?"
     }
   ],
   "praxis": "In der Praxis kombiniert man beides: Statische Abstraktionen für die unterste Ebene (Register, Pins, Takte) und schlanke Interfaces für Treiber, die man im Test austauschen will. Der Prüfstein: Auf Compiler Explorer den erzeugten Code ansehen. Wer behauptet, eine Abstraktion koste nichts, sollte es zeigen können.",

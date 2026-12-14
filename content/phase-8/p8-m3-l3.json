@@ -9,19 +9,27 @@
     "Erklären, wo Pipeline-Code tatsächlich ausgeführt wird"
   ],
   "dauerMinuten": 5,
+  "theorie": {
+    "warum": "In älteren Jenkins-Projekten stehen Pipelines oft als freier Groovy-Code, in neueren in einer festen Struktur. Wer beide lesen kann und weiss, wo der Code tatsächlich läuft, vermeidet überlastete Controller und Pipelines, die erst spät an einem Fehler scheitern.",
+    "kern": "Jenkins kennt zwei Schreibweisen. **Scripted** (`node { }`) ist normales Groovy mit Pipeline-Schritten: sehr flexibel, aber schwer zu lesen und vorab kaum zu prüfen. **Declarative** (`pipeline { }`) erzwingt eine feste Struktur. Jenkins prüft sie vor dem Start und stellt die Stages einheitlich dar. Freier Groovy-Code ist darin nur in `script { }` erlaubt.\n\nFür beide gilt: Der Groovy-Code selbst läuft auf dem **Controller**. Nur Schritte wie `sh`, `bat` oder `checkout` laufen auf dem Agent. Jenkins verwandelt den Groovy-Code zudem in eine besondere Form (*CPS*), damit Pipelines einen Neustart des Controllers überleben. Manche Groovy-Konstrukte verhalten sich deshalb anders als gewohnt.\n\nDaraus folgt: Die Pipeline soll eine dünne Schicht sein, die Werkzeuge aufruft. Rechenintensive Logik gehört in Skripte, die per `sh` auf dem Agent laufen und sich lokal testen lassen.",
+    "merksatz": "Groovy läuft auf dem Controller, `sh` auf dem Agent: Die Pipeline orchestriert, die Skripte arbeiten.",
+    "spickzettel": [
+      "pipeline-stufen"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Was unterscheidet eine **Scripted** von einer **Declarative** Pipeline?",
       "optionen": [
-        "Scripted ist freier Groovy-Code in `node { }`. Declarative hat eine feste Struktur in `pipeline { }`, die Jenkins prüfen und darstellen kann",
-        "Declarative ist schneller, weil sie kompiliert wird",
-        "Scripted ist die neuere Variante und ersetzt Declarative"
+        "Scripted ist freier Groovy-Code in `node`, Declarative eine feste, prüfbare Struktur in `pipeline`",
+        "Declarative wird vorab kompiliert und läuft deshalb schneller als Scripted",
+        "Scripted ist die neuere Variante und ersetzt Declarative nach und nach"
       ],
       "korrekt": 0,
       "erklaerung": "Scripted Pipelines gab es zuerst. Sie sind sehr flexibel, aber schwer zu lesen und zu prüfen. Declarative kam später als einfachere, strukturierte Variante und ist heute die Empfehlung für neue Pipelines.",
       "begruendungen": [
-        "Richtig.",
+        "Die feste Struktur von Declarative kann Jenkins vor dem Start prüfen und übersichtlich darstellen. Scripted ist flexibler, aber schwerer zu lesen.",
         "Beide laufen auf derselben Technik, ein Geschwindigkeitsunterschied besteht nicht.",
         "Umgekehrt: Declarative ist die neuere Variante."
       ]
@@ -101,17 +109,18 @@
         ]
       },
       "optionen": [
-        "Jenkins lehnt die Pipeline schon vor dem Start ab: In `steps` sind keine Groovy-Deklarationen wie `def` erlaubt, dafür braucht es `script { }`",
-        "Die Version wird korrekt ausgegeben",
-        "`sh` gibt nur den Exit-Code zurück, deshalb steht `0` im Log"
+        "Jenkins lehnt die Pipeline vor dem Start ab, `def` braucht `script { }`",
+        "Die Version wird korrekt im Log ausgegeben, zum Beispiel `Version v2.4.0`",
+        "`sh` liefert nur den Exit-Code, deshalb steht `Version 0` im Log"
       ],
       "korrekt": 0,
       "erklaerung": "Declarative erlaubt in `steps` nur Schritte, keine beliebigen Anweisungen. Mit `script { def version = …; echo … }` funktioniert es. Alternativ setzt man die Version in einer `environment`-Variable. `returnStdout: true` sorgt übrigens dafür, dass `sh` die Ausgabe statt des Exit-Codes liefert.",
       "begruendungen": [
-        "Richtig.",
+        "In `steps` erlaubt Declarative nur Schritte, keine Groovy-Anweisungen wie `def`. Die Prüfung vor dem Start schlägt fehl; mit `script { … }` drumherum ginge es.",
         "Nur innerhalb von `script { }` oder in einer Scripted Pipeline.",
-        "Mit `returnStdout: true` liefert `sh` die Ausgabe."
-      ]
+        "Mit `returnStdout: true` liefert `sh` die Ausgabe statt des Exit-Codes."
+      ],
+      "hinweis": "Was darf in einer Declarative Pipeline direkt unter `steps` stehen, und was nicht?"
     },
     {
       "typ": "erklaerung",
@@ -122,14 +131,14 @@
       "typ": "multiple-choice",
       "frage": "Eine Pipeline liest in Groovy eine 200 MB grosse Logdatei ein und durchsucht sie mit regulären Ausdrücken. Was ist das Problem?",
       "optionen": [
-        "Die Arbeit läuft auf dem Controller und belastet ihn für alle anderen Pipelines. Besser: ein `sh`-Schritt mit `grep` oder einem Skript auf dem Agent",
-        "Groovy kann keine grossen Dateien lesen",
-        "Kein Problem, Groovy-Code läuft immer auf dem Agent"
+        "Die Arbeit läuft auf dem Controller und bremst ihn für alle Pipelines",
+        "Groovy kann in einer Jenkins-Pipeline grundsätzlich keine so grossen Dateien lesen",
+        "Kein Problem, der Groovy-Code läuft ohnehin auf dem Agent"
       ],
       "korrekt": 0,
       "erklaerung": "Schwere Groovy-Logik ist eine der häufigsten Ursachen für langsame oder abstürzende Jenkins-Controller. Eine gute Pipeline ist eine dünne Schicht, die Werkzeuge aufruft und ihre Ergebnisse auswertet.",
       "begruendungen": [
-        "Richtig.",
+        "Pipeline-Groovy läuft auf dem Controller, nur Schritte wie `sh` laufen auf dem Agent. Besser: `grep` oder ein Skript per `sh` auf dem Agent.",
         "Lesen kann Groovy sie, aber eben auf dem Controller.",
         "Gerade nicht: Nur Schritte wie `sh` laufen auf dem Agent."
       ]
@@ -138,17 +147,31 @@
       "typ": "multiple-choice",
       "frage": "Welche Empfehlung gilt für eine neue Pipeline?",
       "optionen": [
-        "Declarative verwenden, Logik in Skripte oder eine Shared Library auslagern, `script { }` sparsam einsetzen",
-        "Scripted verwenden, weil man damit alles machen kann",
+        "Declarative verwenden und Logik in Skripte oder eine Shared Library auslagern",
+        "Scripted verwenden, weil man damit alles programmieren kann",
         "Freestyle-Jobs verwenden, weil sie keine Programmierung brauchen"
       ],
       "korrekt": 0,
       "erklaerung": "Die Struktur von Declarative macht Pipelines einheitlich und leicht verständlich. Wiederkehrende Bausteine landen in einer Shared Library. Darum geht es im nächsten Modul.",
       "begruendungen": [
-        "Richtig.",
+        "Die feste Struktur macht Pipelines einheitlich und prüfbar. Logik in Skripten lässt sich lokal testen, und `script { }` bleibt die Ausnahme.",
         "Flexibilität ist bei Pipelines selten das Problem, Lesbarkeit und Wartbarkeit schon.",
         "Freestyle-Jobs sind nicht versioniert und nicht reviewbar."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "groovy-migration-erklaeren",
+      "frage": "Eine Scripted Pipeline mit 600 Zeilen Groovy parst Testberichte, berechnet Statistiken und entscheidet über die Freigabe. Der Controller wird immer langsamer, und niemand traut sich, die Pipeline zu ändern. Wie gehst du die Migration an, und warum in dieser Reihenfolge?",
+      "kernpunkte": [
+        "Groovy-Logik läuft auf dem Controller und belastet ihn für alle Pipelines",
+        "Zuerst die Logik in Skripte im Repository ziehen, die per `sh` auf dem Agent laufen",
+        "Skripte lassen sich lokal ausführen und testen, das senkt das Risiko jeder Änderung",
+        "Danach eine schlanke Declarative-Pipeline darum legen"
+      ],
+      "musterantwort": "Der Groovy-Code läuft auf dem Controller, darum bremst das Parsen und Rechnen alle anderen Pipelines. Zuerst ziehe ich diese Logik Schritt für Schritt in Skripte im Repository, die per `sh` auf dem Agent laufen. Die kann man lokal ausführen und testen, so wird jede Änderung überprüfbar. Erst danach lege ich eine schlanke Declarative-Pipeline darum, die nur noch die Skripte aufruft.",
+      "erklaerung": "Die Reihenfolge senkt das Risiko: Jeder Schritt ist klein und lässt sich mit der alten Pipeline vergleichen. Wer zuerst die ganze Pipeline neu schreibt, ändert alles auf einmal und kann Fehler kaum eingrenzen.",
+      "hinweis": "Wo läuft der Groovy-Code, und was lässt sich lokal testen?"
     }
   ],
   "praxis": "In gewachsenen Jenkins-Landschaften findest du alle drei Arten: Freestyle, Scripted und Declarative. Bei einer Migration geht man Schritt für Schritt vor: erst die Logik in Skripte im Repository ziehen, dann eine schlanke Declarative-Pipeline darum legen. So kann man jeden Schritt lokal prüfen, und die Pipeline wird fast trivial.",

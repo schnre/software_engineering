@@ -9,21 +9,29 @@
     "Die Konzepte aus Jenkins in GitHub Actions wiedererkennen"
   ],
   "dauerMinuten": 5,
+  "theorie": {
+    "warum": "Diese App besteht aus über 160 Lektionen in JSON-Dateien. Ein einziger falscher Index in einer Übung würde für alle Nutzer eine kaputte Frage veröffentlichen. Ihre Pipeline zeigt im Kleinen vieles aus dieser Phase.",
+    "kern": "Die App hat zwei Workflows mit getrennten Aufgaben:\n\n- **Validate** läuft bei jedem Push und Pull Request. Er installiert die Abhängigkeiten reproduzierbar, prüft die Lektionen, führt Typprüfung und Tests aus und baut die App. Jeder fehlgeschlagene Schritt macht den Lauf rot. Er braucht nur Leserechte.\n- **Deploy** wird durch das Ende eines Validate-Laufs ausgelöst. Er veröffentlicht nur, wenn dieser Lauf erfolgreich war und von einem Push auf `main` stammt. Nur er darf auf GitHub Pages schreiben.\n\nDie Prüfungen sind in Ebenen gestaffelt: Das Schema prüft die Form einer Lektion, der Validator den Zusammenhang, etwa ob ein Index auf eine vorhandene Option zeigt, und die Tests prüfen, ob jede Übung mit der hinterlegten Lösung lösbar ist.\n\nEin Fehler kommt so höchstens bis zum roten Validate-Lauf. Die veröffentlichte App bleibt auf dem letzten guten Stand.",
+    "merksatz": "Prüfen für alle, veröffentlichen nur das Geprüfte von `main`.",
+    "spickzettel": [
+      "pipeline-stufen"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Diese App hat zwei Workflows: `validate.yml` und `deploy.yml`. Warum zwei statt einem?",
       "optionen": [
-        "Validate läuft bei jedem Push und Pull Request. Deploy läuft nur, wenn Validate auf `main` erfolgreich war. So kann eine ungültige Lektion nie veröffentlicht werden",
-        "Weil GitHub nur einen Job pro Datei erlaubt",
-        "Damit Deploy schneller ist als Validate"
+        "Deploy läuft nur nach erfolgreichem Validate auf `main`, Ungeprüftes wird nie veröffentlicht",
+        "GitHub erlaubt pro Workflow-Datei nur einen einzigen Job, also braucht es zwei",
+        "Damit Deploy parallel zu Validate läuft und die App schneller veröffentlicht wird"
       ],
       "korrekt": 0,
       "erklaerung": "Das ist ein **Quality Gate** in Reinform: Prüfen ist für alle Änderungen Pflicht, Veröffentlichen nur für geprüfte Stände auf `main`. Die Trennung macht ausserdem klar, welche Rechte wo nötig sind. Nur Deploy darf auf GitHub Pages schreiben.",
       "begruendungen": [
-        "Richtig.",
+        "Validate prüft jeden Push und Pull Request, Deploy startet erst danach und nur bei Erfolg auf `main`. Ausserdem braucht nur Deploy Schreibrechte für GitHub Pages.",
         "Eine Datei kann beliebig viele Jobs enthalten.",
-        "Um Geschwindigkeit geht es nicht, sondern um die Bedingung."
+        "Deploy läuft gerade nicht parallel, sondern erst nach Validate. Es geht um die Bedingung."
       ]
     },
     {
@@ -84,17 +92,18 @@
         ]
       },
       "optionen": [
-        "Validate wird rot. Deploy läuft nicht, weil der Lauf nicht auf `main` per Push stattfand und nicht erfolgreich war",
-        "Validate wird rot, Deploy veröffentlicht trotzdem",
-        "Die App stürzt für alle Nutzer ab"
+        "Validate wird rot, und Deploy läuft nicht",
+        "Validate wird rot, Deploy veröffentlicht den Stand trotzdem",
+        "Validate meldet nur eine Warnung, Deploy veröffentlicht die Lektion"
       ],
       "korrekt": 0,
       "erklaerung": "Der Validator meldet `korrekt=… liegt ausserhalb der … Optionen`, und der Pull Request kann mit Branch Protection gar nicht gemergt werden. Selbst wenn ein Fehler direkt auf `main` landete, würde Deploy wegen `conclusion == 'success'` nicht laufen. Die veröffentlichte App bleibt auf dem letzten guten Stand.",
       "begruendungen": [
-        "Richtig. Zwei Sicherungen hintereinander.",
+        "Der Lauf zum Pull Request ist weder ein Push auf `main` noch erfolgreich. Jede der beiden Bedingungen verhindert Deploy für sich: zwei Sicherungen hintereinander.",
         "Die Bedingung `conclusion == 'success'` verhindert das.",
-        "Ungeprüfte Stände erreichen die veröffentlichte App nie."
-      ]
+        "Ein Index ausserhalb der Optionen ist für den Validator ein Fehler, keine Warnung."
+      ],
+      "hinweis": "Welche zwei Bedingungen in Zeile 8 müssen erfüllt sein, damit Deploy läuft?"
     },
     {
       "typ": "reihenfolge",
@@ -136,14 +145,14 @@
       "typ": "multiple-choice",
       "frage": "Warum steht im Workflow `npm ci` und nicht `npm install`?",
       "optionen": [
-        "`npm ci` installiert exakt die Versionen aus `package-lock.json` und bricht ab, wenn Lockfile und `package.json` nicht zusammenpassen",
-        "`npm ci` ist ein Spezialbefehl, der nur auf GitHub funktioniert",
-        "`npm install` kann keine Entwicklungsabhängigkeiten installieren"
+        "`npm ci` installiert exakt das Lockfile und bricht bei Widersprüchen ab",
+        "`npm ci` ist ein Spezialbefehl, der nur auf CI-Servern wie GitHub funktioniert",
+        "`npm install` kann keine Entwicklungsabhängigkeiten aus `devDependencies` installieren"
       ],
       "korrekt": 0,
       "erklaerung": "`npm install` darf Versionen innerhalb der erlaubten Bereiche aktualisieren und das Lockfile ändern. Dann baut die CI womöglich mit anderen Versionen als dein Rechner. `npm ci` ist reproduzierbar, das Prinzip aus Modul 1.6. In C++-Projekten erfüllen Lockfiles von Conan oder vcpkg dieselbe Aufgabe.",
       "begruendungen": [
-        "Richtig.",
+        "`npm ci` installiert genau die Versionen aus `package-lock.json` und bricht ab, wenn Lockfile und `package.json` nicht zusammenpassen. So baut die CI reproduzierbar.",
         "`npm ci` funktioniert überall.",
         "Beide installieren Entwicklungsabhängigkeiten."
       ]
@@ -170,7 +179,22 @@
         "result",
         "outcome"
       ],
-      "erklaerung": "`status` sagt nur, ob der Lauf fertig ist (`completed`), nicht ob er erfolgreich war. Das Ergebnis steht in `conclusion`: `success`, `failure`, `cancelled` …"
+      "erklaerung": "`status` sagt nur, ob der Lauf fertig ist (`completed`), nicht ob er erfolgreich war. Das Ergebnis steht in `conclusion`: `success`, `failure`, `cancelled` …",
+      "hinweis": "Welches Feld beschreibt das Ergebnis eines abgeschlossenen Laufs, nicht nur, ob er fertig ist?"
+    },
+    {
+      "typ": "erklaeren",
+      "id": "workflows-zusammenlegen-erklaeren",
+      "frage": "Ein Mitwirkender schlägt vor, Validate und Deploy zu einem einzigen Job zusammenzulegen, der bei jedem Push und Pull Request prüft und danach gleich veröffentlicht: „Das ist einfacher.“ Was ginge verloren, wenn man das so umsetzt?",
+      "kernpunkte": [
+        "Heute veröffentlicht nur ein erfolgreicher Push auf `main`, das ginge ohne eigene Bedingung verloren",
+        "Pull Requests oder andere Branches könnten sonst die App veröffentlichen",
+        "Der gemeinsame Job bräuchte immer Schreibrechte für GitHub Pages, auch beim reinen Prüfen",
+        "Die Trennung macht sichtbar, welche Rechte und Bedingungen wo gelten"
+      ],
+      "musterantwort": "Heute veröffentlicht Deploy nur, wenn Validate erfolgreich war und der Lauf von einem Push auf `main` stammt. Ein naiver gemeinsamer Job würde auch bei Pull Requests und anderen Branches veröffentlichen, solange niemand eine eigene Bedingung ergänzt. Ausserdem bräuchte er immer Schreibrechte für GitHub Pages, auch wenn er nur prüft. Die Trennung macht sichtbar, welche Rechte und Bedingungen wo gelten.",
+      "erklaerung": "Das Prinzip der minimalen Rechte gilt auch für Pipelines: Ein Job, der fremden Code aus einem Pull Request prüft, sollte nichts veröffentlichen können. Zwei Workflows mit eigenen `permissions` setzen das klar um.",
+      "hinweis": "Wer darf heute wo schreiben, und unter welchen Bedingungen wird veröffentlicht?"
     }
   ],
   "praxis": "Diese App ist ein kleines, vollständiges Beispiel für alles aus Phase 8: CI bei jedem Push, Quality Gates, einmal geprüft, nur von `main` ausgeliefert, reproduzierbare Abhängigkeiten, minimale Rechte. Wenn du neue Lektionen beisteuerst, durchläuft dein Pull Request genau diese Pipeline. Schau dir die Workflow-Läufe im Reiter *Actions* des Repositorys an.",

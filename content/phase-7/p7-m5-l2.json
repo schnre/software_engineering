@@ -9,21 +9,26 @@
     "Die Echtzeitfähigkeit von Linux mit PREEMPT_RT einschätzen"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Auf einem Mikrocontroller schreibt die Firmware direkt in Register. Unter Linux geht das nicht ohne Weiteres, und wer es mit Tricks trotzdem tut, umgeht den Schutz des Betriebssystems. Ausserdem ist ein normales Linux nicht auf garantierte Reaktionszeiten ausgelegt.",
+    "kern": "Linux trennt **Kernel** und **Userspace**. Anwendungen laufen mit virtuellen Adressen und dürfen Hardware nicht direkt anfassen. Der Kernel besitzt die Hardware und stellt sie über Dateien in `/dev` und `/sys`, über Sockets und Systemaufrufe bereit. Er teilt sie zu, etwa eine GPIO-Leitung an einen Prozess, und räumt auf, wenn der Prozess endet.\n\nEchtzeit ist unter Linux eine Frage der **schlechtesten** Latenz. Ein Standardkernel ist auf Durchsatz optimiert und hat Abschnitte, die sich nicht unterbrechen lassen. Im Mittel reagiert er schnell, gelegentlich aber erst Millisekunden später. PREEMPT_RT macht den Kernel fast vollständig unterbrechbar und senkt so das Maximum, kaum den Mittelwert.\n\nDie Anwendung muss mitspielen: Echtzeit-Priorität (`SCHED_FIFO`), gesperrter Speicher (`mlockall`), keine Speicheranforderungen und kein blockierendes I/O im Echtzeitpfad.",
+    "merksatz": "Unter Linux gehört die Hardware dem Kernel, und Echtzeit misst man am Maximum, nicht am Mittelwert."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Deine C++-Anwendung auf einem Linux-Board soll einen GPIO schalten. Was ist der empfohlene Weg?",
       "optionen": [
-        "Über die Character-Device-Schnittstelle `/dev/gpiochipN` mit der Bibliothek **libgpiod**",
+        "Über `/dev/gpiochipN` mit der Bibliothek libgpiod",
         "Direkt auf die Registeradresse schreiben, wie auf dem Mikrocontroller",
-        "Einen eigenen Kernel-Treiber schreiben"
+        "Über `/sys/class/gpio`, die klassische Schnittstelle in sysfs"
       ],
       "korrekt": 0,
       "erklaerung": "Unter Linux läuft die Anwendung im **Userspace** mit virtuellen Adressen und kann Register nicht einfach beschreiben. Der Kernel stellt Hardware über Dateien und Systemaufrufe bereit. Für GPIOs ist das `/dev/gpiochipN` mit libgpiod. Die alte Schnittstelle `/sys/class/gpio` ist veraltet.",
       "begruendungen": [
-        "Richtig.",
+        "Der Kernel stellt GPIOs als Character Device bereit. libgpiod kapselt die Systemaufrufe, und jede Leitung wird einem Prozess zugeordnet.",
         "Das geht nur über Umwege wie `/dev/mem` und umgeht alle Schutzmechanismen.",
-        "Für einen GPIO ist kein eigener Treiber nötig, der Kernel bringt ihn mit."
+        "Die sysfs-Schnittstelle ist veraltet (*deprecated*). Neue Software verwendet das Character Device mit libgpiod."
       ]
     },
     {
@@ -54,17 +59,18 @@
         ]
       },
       "optionen": [
-        "Er reserviert Leitung 17 des GPIO-Chips 0 als Ausgang und setzt sie aktiv. Wird `anfrage` zerstört, gibt sie die Leitung wieder frei",
-        "Er schreibt direkt ins GPIO-Register",
-        "Er liest den Eingang 17"
+        "Er reserviert Leitung 17 als Ausgang und setzt sie aktiv",
+        "Er schreibt den Wert direkt in das GPIO-Register für Pin 17",
+        "Er konfiguriert Leitung 17 als Eingang und liest ihren Zustand"
       ],
       "korrekt": 0,
       "erklaerung": "Die Leitung gehört nun diesem Prozess. Ein anderer Prozess kann sie nicht gleichzeitig beanspruchen, und mit `gpioinfo` sieht man den Namen „blinker“. Die Freigabe über den Destruktor ist RAII, wie du es aus Modul 2.2 kennst.",
       "begruendungen": [
-        "Richtig.",
-        "Der Zugriff geht über den Kernel.",
-        "Die Leitung ist als Ausgang konfiguriert."
-      ]
+        "`do_request` reserviert die Leitung für diesen Prozess, `set_value` setzt sie aktiv. Wird `anfrage` zerstört, gibt der Destruktor die Leitung frei.",
+        "Der Zugriff geht über den Kernel, nicht direkt auf Register.",
+        "Die Leitung ist in Zeile 5 als Ausgang konfiguriert, und Zeile 8 setzt einen Wert."
+      ],
+      "hinweis": "Welche Richtung wird in Zeile 5 gesetzt, und was macht Zeile 8?"
     },
     {
       "typ": "erklaerung",
@@ -84,33 +90,47 @@
         ]
       },
       "optionen": [
-        "Der Durchschnitt ist fast gleich, aber die schlechteste Latenz sinkt mit PREEMPT_RT von 3,8 ms auf 48 µs",
-        "PREEMPT_RT ist im Durchschnitt viel schneller",
-        "Beide Kernel sind gleich gut"
+        "Im Mittel ähnlich, aber das Maximum sinkt von 3,8 ms auf 48 µs",
+        "PREEMPT_RT ist vor allem im Durchschnitt deutlich schneller",
+        "Beide Kernel sind gleich gut, die Mittelwerte liegen bei 10 µs"
       ],
       "korrekt": 0,
       "erklaerung": "Für Echtzeit zählt der **Maximalwert**, nicht der Mittelwert. Die Messung gehört über Stunden und unter realistischer Last (CPU, Netzwerk, Speicher) durchgeführt, zum Beispiel mit `stress-ng` parallel. Erst dann ist der Maximalwert aussagekräftig.",
       "begruendungen": [
-        "Richtig.",
+        "Avg 12 gegen 10 µs ist kaum ein Unterschied, Max 3814 gegen 48 µs ist rund Faktor 80. Für Echtzeit zählt der Maximalwert.",
         "Der Durchschnitt ändert sich kaum. Der Gewinn liegt im schlechtesten Fall.",
-        "Ein Unterschied von Faktor 80 im Maximum ist entscheidend."
+        "Die Mittelwerte sind ähnlich, aber ein Unterschied von Faktor 80 im Maximum ist entscheidend."
       ]
     },
     {
       "typ": "multiple-choice",
       "frage": "Eine Regelung braucht eine garantierte Reaktion in 20 µs. Was ist die robusteste Architektur?",
       "optionen": [
-        "Die Regelung auf einem Mikrocontroller oder Echtzeitkern, Linux übernimmt Bedienung und Kommunikation",
-        "Eine Linux-Anwendung mit `SCHED_FIFO` auf dem Standardkernel",
+        "Regelung auf einem Mikrocontroller oder Echtzeitkern, Linux für Bedienung",
+        "Eine Linux-Anwendung mit `SCHED_FIFO` und höchster Priorität",
         "Ein Kernel-Modul, das die Regelung im Timer-Interrupt rechnet"
       ],
       "korrekt": 0,
       "erklaerung": "20 µs sind selbst für PREEMPT_RT an der Grenze. Viele moderne SoCs haben darum zusätzlich einen Cortex-M- oder Cortex-R-Kern. Linux kommuniziert mit ihm über **RPMsg** (gemeinsamer Speicher und Mailbox-Interrupts). Diese Aufteilung ist eine typische Architekturentscheidung, mehr in Phase 11.",
       "begruendungen": [
-        "Richtig.",
-        "Ohne PREEMPT_RT sind Millisekunden-Ausreisser möglich.",
+        "Ein Mikrocontroller hält 20 µs ohne die Latenzen eines grossen Betriebssystems ein. Linux kommuniziert mit ihm, etwa über RPMsg. Selbst PREEMPT_RT liegt bei einigen zehn µs.",
+        "Auf dem Standardkernel sind trotz `SCHED_FIFO` Ausreisser bis in den Millisekundenbereich möglich.",
         "Das ist schwer zu warten und auf einem Standardkernel trotzdem nicht garantiert."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "cyclictest-messung-erklaeren",
+      "frage": "Ein Team misst mit `cyclictest` zehn Minuten lang auf dem Schreibtisch, ohne weitere Last: Maximum 35 µs auf dem Standardkernel. Es beschliesst, auf PREEMPT_RT zu verzichten. Was ist an diesem Vorgehen problematisch?",
+      "kernpunkte": [
+        "Lange Latenzen treten vor allem unter Last auf (CPU, Netzwerk, Speicher, I/O)",
+        "Zehn Minuten sind zu kurz, seltene Ausreisser zeigen sich erst über Stunden",
+        "Der Standardkernel hat nicht unterbrechbare Abschnitte, die gelegentlich Millisekunden dauern",
+        "Für Echtzeit zählt das Maximum, die Messung muss den schlechtesten Fall provozieren"
+      ],
+      "musterantwort": "Für Echtzeit zählt der schlechteste Fall, und den provoziert eine kurze Messung ohne Last nicht. Ein Standardkernel hat Abschnitte, die sich nicht unterbrechen lassen und unter Last mit CPU, Netzwerk, Speicher und I/O gelegentlich Millisekunden dauern. Solche Ausreisser sind selten und zeigen sich erst bei Messungen über Stunden. Das Team sollte unter realistischer Last, etwa mit `stress-ng`, lange messen und erst dann entscheiden.",
+      "erklaerung": "Ein gemessenes Maximum ist immer nur eine untere Schranke für die wahre schlechteste Latenz. Je näher die Messbedingungen am Feldeinsatz liegen und je länger gemessen wird, desto belastbarer ist sie.",
+      "hinweis": "Unter welchen Bedingungen entstehen die seltenen langen Latenzen?"
     }
   ],
   "praxis": "Für Anwendungsentwickler unter Embedded Linux gilt im Wesentlichen das, was du für Linux auf dem PC gelernt hast, plus Cross-Kompilierung (Modul 1.5), begrenzte Ressourcen und Hardwarezugriff über Kernel-Schnittstellen. Kernel-Treiber schreibt man nur, wenn es keine passende Schnittstelle gibt. Dann gelten die Regeln der Kernel-Entwicklung: C, GPL und Upstream-Prozess.",
