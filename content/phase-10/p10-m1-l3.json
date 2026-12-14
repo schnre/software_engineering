@@ -9,21 +9,30 @@
     "Entscheiden, wann Vererbung die richtige Wahl ist"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Vererbung wirkt verlockend, um Code wiederzuverwenden: Basisklasse schreiben, ableiten, fertig. In grossen Projekten entstehen daraus tiefe Hierarchien, in denen eine kleine Änderung an der Basis unerwartet Unterklassen bricht.",
+    "kern": "Vererbung ist die engste Kopplung, die C++ kennt. Die Unterklasse übernimmt die ganze öffentliche Schnittstelle der Basis und hängt oft von deren Details ab (*fragile base class*). Die Hierarchie ist zur Kompilierzeit fest: Für jede Kombination zweier Eigenschaften braucht es eine eigene Unterklasse.\n\n**Komposition** baut Verhalten aus Teilen: Ein Objekt *hat* andere Objekte und *delegiert* Aufgaben an sie. Die Teile sind klein, einzeln testbar und frei kombinierbar, auch zur Laufzeit. Nach aussen zeigt das Objekt nur, was es selbst verspricht.\n\nVererbung bleibt richtig für **Interface-Vererbung**: Eine Klasse implementiert eine abstrakte Schnittstelle und hält deren Zusagen ein. Für reine Wiederverwendung von Code sind Member und freie Funktionen fast immer die bessere Wahl.",
+    "merksatz": "Erbe, um ein Versprechen zu erfüllen, nicht um Code zu sparen.",
+    "spickzettel": [
+      "architekturmuster",
+      "prinzipien"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Ein Logger soll in eine Datei oder übers Netz schreiben und optional einen Zeitstempel voranstellen. Mit Vererbung entstehen `DateiLogger`, `NetzLogger`, `DateiLoggerMitZeit`, `NetzLoggerMitZeit` … Was ist die bessere Lösung?",
       "optionen": [
-        "Ein `Logger`, der ein austauschbares Ausgabeziel und ein austauschbares Format **enthält** (Komposition)",
-        "Mehrfachvererbung von `DateiLogger` und `ZeitLogger`",
-        "Alles in einer Klasse mit vielen `if`-Abfragen"
+        "Ein `Logger`, der Ziel und Format als austauschbare Teile enthält",
+        "Mehrfachvererbung von `DateiLogger` und einem `ZeitLogger`",
+        "Eine Klasse für alles, die mit `if`-Abfragen Ziel und Format wählt"
       ],
       "korrekt": 0,
       "erklaerung": "Mit Vererbung braucht jede Kombination eine eigene Unterklasse, und zwei Achsen mit je drei Varianten ergeben neun Klassen. Mit Komposition gibt es drei Ziele und drei Formate, die man beliebig kombiniert, sogar zur Laufzeit.",
       "begruendungen": [
-        "Richtig.",
-        "Mehrfachvererbung macht die Hierarchie noch verwickelter.",
-        "Damit wächst eine Klasse mit jeder neuen Variante weiter."
+        "Mit Komposition kombiniert man Ziele und Formate frei, sogar zur Laufzeit. Zwei Achsen mit je drei Varianten brauchen dann sechs kleine Klassen statt neun Unterklassen.",
+        "Mehrfachvererbung macht die Hierarchie noch verwickelter und löst die Klassenexplosion nicht.",
+        "Damit wächst eine Klasse mit jeder neuen Variante weiter, und jede Änderung betrifft alle Varianten."
       ]
     },
     {
@@ -68,17 +77,18 @@
         ]
       },
       "optionen": [
-        "Jeder Nutzer kann über die geerbten Funktionen wie `insert` oder `erase` mitten im Stapel ändern und so die Stapel-Regel umgehen",
-        "`std::vector` darf man nicht verwenden",
-        "Der Stapel ist zu langsam"
+        "Nutzer können mit `insert` oder `erase` die Stapel-Regel umgehen",
+        "Ein `std::vector` darf in eigenen Klassen gar nicht verwendet werden",
+        "`pop_back` gibt das Element frei, bevor `nimm` es zurückgibt"
       ],
       "korrekt": 0,
       "erklaerung": "Öffentliche Vererbung macht die ganze Schnittstelle von `std::vector` zu einem Teil von `Stapel`, auch was kein Stapel können sollte. Dazu hat `std::vector` keinen virtuellen Destruktor (Modul 2.4). Besser: `std::vector<int>` als privates Member, nach aussen nur `lege`, `nimm` und `leer`. Genau so ist übrigens `std::stack` gebaut.",
       "begruendungen": [
-        "Richtig.",
-        "Als Member ist `std::vector` die perfekte Wahl.",
-        "Die Leistung ist nicht das Problem."
-      ]
+        "Öffentliche Vererbung macht die ganze Schnittstelle von `std::vector` zu einem Teil von `Stapel`, auch das, was ein Stapel nicht können sollte.",
+        "Als privates Member ist `std::vector` die perfekte Wahl. Genau so ist auch `std::stack` gebaut.",
+        "`x` ist eine Kopie des letzten Elements, die vor `pop_back` angelegt wird. Danach gibt `nimm` diese Kopie zurück."
+      ],
+      "hinweis": "Welche Funktionen kann ein Nutzer von `Stapel` aufrufen, ausser `lege` und `nimm`?"
     },
     {
       "typ": "erklaerung",
@@ -117,14 +127,14 @@
       "typ": "multiple-choice",
       "frage": "Wann ist Vererbung die richtige Wahl?",
       "optionen": [
-        "Wenn eine Klasse eine Schnittstelle implementiert und sich überall so verhält, wie die Basis verspricht",
+        "Wenn sie eine Schnittstelle implementiert und deren Zusagen hält",
         "Wenn zwei Klassen ein paar gleiche Hilfsfunktionen brauchen",
-        "Immer, wenn eine Klasse eine andere enthält"
+        "Immer dann, wenn eine Klasse eine andere als Teil enthält"
       ],
       "korrekt": 0,
       "erklaerung": "`CanSensor : public ISensor` ist ein echtes „ist ein“: überall einsetzbar, wo ein `ISensor` erwartet wird (Liskov). Für gemeinsame Hilfsfunktionen sind freie Funktionen oder ein gemeinsames Member einfacher und loser gekoppelt.",
       "begruendungen": [
-        "Richtig.",
+        "`CanSensor : public ISensor` ist ein echtes „ist ein“: überall einsetzbar, wo ein `ISensor` erwartet wird, so wie es das Liskov-Prinzip verlangt.",
         "Dafür reichen freie Funktionen oder ein gemeinsames Hilfsobjekt.",
         "Enthalten ist genau der Fall für Komposition."
       ]
@@ -136,12 +146,16 @@
       "luecken": [
         {
           "loesungen": [
-            "ist-ein"
+            "ist-ein",
+            "ist ein",
+            "is-a"
           ]
         },
         {
           "loesungen": [
-            "hat-ein"
+            "hat-ein",
+            "hat ein",
+            "has-a"
           ]
         }
       ],
@@ -151,7 +165,21 @@
         "kennt-ein",
         "nutzt-ein"
       ],
-      "erklaerung": "Im Englischen *is-a* und *has-a*. Wenn man bei einer geplanten Vererbung nur „hat ein“ oder „benutzt ein“ sagen kann, ist Komposition die passende Wahl."
+      "erklaerung": "Im Englischen *is-a* und *has-a*. Wenn man bei einer geplanten Vererbung nur „hat ein“ oder „benutzt ein“ sagen kann, ist Komposition die passende Wahl.",
+      "hinweis": "Sag die Sätze laut: Ein `CanSensor` … ein `ISensor`. Ein `Logger` … ein Format."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "messreihe-vererbung-erklaeren",
+      "frage": "Eine Kollegin will `class Messreihe : public std::vector<double>` schreiben, weil sie so `push_back`, `size` und Schleifen gratis bekommt, und zusätzlich `mittelwert()` anbieten. Was rätst du ihr, und warum?",
+      "kernpunkte": [
+        "Öffentliche Vererbung macht die ganze Schnittstelle von `std::vector` zu einem Teil von `Messreihe`",
+        "Nutzer können damit Regeln der Messreihe umgehen, etwa mit `insert` oder `erase`",
+        "Besser: `std::vector<double>` als privates Member, nach aussen nur die nötigen Funktionen"
+      ],
+      "musterantwort": "Ich rate zu Komposition. Mit öffentlicher Vererbung wird die ganze Schnittstelle von `std::vector` Teil von `Messreihe`, also auch `insert`, `erase` oder `clear`. Damit können Nutzer Regeln umgehen, etwa dass nur gültige Messwerte hineinkommen. Besser ist `std::vector<double>` als privates Member, und `Messreihe` bietet nur an, was sie verspricht: `fuegeHinzu`, `anzahl`, `mittelwert` und vielleicht `begin` und `end` zum Lesen.",
+      "erklaerung": "Dazu kommt: `std::vector` hat keinen virtuellen Destruktor. Wird eine `Messreihe` über einen Zeiger auf `std::vector<double>` gelöscht, ist das Verhalten undefiniert. Die Standardcontainer sind für Komposition gebaut, nicht als Basisklassen.",
+      "hinweis": "Was alles kann ein Nutzer mit einer `Messreihe` tun, wenn sie öffentlich von `std::vector` erbt?"
     }
   ],
   "praxis": "Tiefe Vererbungshierarchien (vier, fünf Ebenen mit `protected`-Membern, die überall verändert werden) gehören zu den teuersten Altlasten in grossen C++-Codebasen. Im Review fragst du bei jeder neuen Unterklasse: Ist das ein echtes „ist ein“? Wird eine Schnittstelle implementiert oder nur Code wiederverwendet? Oft ist die Antwort ein Member statt einer Basisklasse.",

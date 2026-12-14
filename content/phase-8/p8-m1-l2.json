@@ -9,20 +9,28 @@
     "Eine Auslieferungs-Pipeline in Stufen gliedern"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Auch wenn jede Änderung automatisch gebaut und getestet wird, kann der Weg in Produktion noch voller Handarbeit sein: Release von Hand bauen, auf einen Server kopieren, hoffen. Jeder manuelle Schritt ist eine Fehlerquelle, und ein von Hand gebautes Release wurde nie getestet.",
+    "kern": "Continuous Delivery verlängert CI bis zum **auslieferbaren Artefakt**: Jede Änderung auf dem Hauptzweig durchläuft automatisch eine Folge von Stufen und ist danach jederzeit auslieferbar. Ob und wann ausgeliefert wird, bleibt eine Entscheidung. Continuous Deployment nimmt auch diese Entscheidung weg.\n\nDie Stufen sind nach Kosten geordnet: Schnelle, billige Prüfungen kommen zuerst, damit Fehler früh auffallen (*fail fast*). Teure Prüfungen in echten Umgebungen kommen später.\n\nDas wichtigste Prinzip heisst **einmal bauen**: Das Artefakt entsteht genau einmal und wird danach durch die Stufen **befördert**. Jeder neue Build könnte sich unterscheiden, und dann wäre das ausgelieferte Artefakt nie getestet worden. Was je Umgebung variiert, steht deshalb ausserhalb des Artefakts in der Konfiguration.\n\nAusliefern (*deploy*) und für Nutzer Freischalten (*release*) lassen sich zusätzlich trennen.",
+    "merksatz": "Einmal bauen, mehrfach befördern: Ausgeliefert wird genau das, was getestet wurde.",
+    "spickzettel": [
+      "pipeline-stufen"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Was ist der Unterschied zwischen **Continuous Delivery** und **Continuous Deployment**?",
       "optionen": [
-        "Bei Delivery ist jede Änderung jederzeit auslieferbar, ausgeliefert wird per Entscheidung. Bei Deployment geht jede grüne Änderung automatisch in Produktion",
-        "Das sind zwei Namen für dasselbe",
+        "Delivery: jederzeit auslieferbar, man entscheidet. Deployment: automatisch in Produktion",
+        "Delivery liefert Pakete an Kunden aus, Deployment installiert sie auf eigenen Servern",
         "Delivery betrifft nur Embedded-Systeme, Deployment nur Web-Anwendungen"
       ],
       "korrekt": 0,
       "erklaerung": "Beide setzen CI voraus und automatisieren den Weg bis zum auslieferbaren Artefakt. Der Unterschied liegt im letzten Schritt: ein Knopfdruck nach einer bewussten Entscheidung (Delivery) oder vollautomatisch (Deployment). Die Abkürzung „CD“ wird für beides verwendet.",
       "begruendungen": [
-        "Richtig.",
-        "Der letzte Schritt unterscheidet sich.",
+        "Beide automatisieren den Weg bis zum auslieferbaren Artefakt. Der Unterschied liegt im letzten Schritt: bewusster Knopfdruck oder vollautomatisch bei jeder grünen Änderung.",
+        "Beide beschreiben denselben automatisierten Weg. Sie unterscheiden sich nur darin, ob der letzte Schritt eine Entscheidung braucht.",
         "Beide Ansätze gibt es in allen Bereichen."
       ]
     },
@@ -59,13 +67,13 @@
       "frage": "Warum baut man das Artefakt nur einmal und befördert es durch Test- und Produktionsstufe, statt es für jede Stufe neu zu bauen?",
       "optionen": [
         "Damit das ausgelieferte Artefakt exakt das ist, das getestet wurde",
-        "Weil Bauen teuer ist und Lizenzen kostet",
-        "Weil die Produktionsumgebung keinen Compiler hat"
+        "Weil jeder zusätzliche Build Zeit und Lizenzen für den Compiler kostet",
+        "Weil die Produktionsumgebung keinen Compiler installiert hat"
       ],
       "korrekt": 0,
       "erklaerung": "Ein neuer Build kann sich unterscheiden: andere Abhängigkeitsversion, anderer Compiler auf dem Agent, andere Umgebungsvariablen. Dann wäre das ausgelieferte Binary nie getestet worden. Konfiguration, die je Umgebung variiert, wird deshalb ausserhalb des Artefakts gehalten, z. B. in Konfigurationsdateien oder Umgebungsvariablen.",
       "begruendungen": [
-        "Richtig.",
+        "Ein neuer Build kann sich unterscheiden: andere Abhängigkeitsversion, anderer Compiler, andere Umgebungsvariablen. Dann wäre das ausgelieferte Binary nie getestet worden.",
         "Zeit spart man auch, der Hauptgrund ist aber die Gewissheit.",
         "Das trifft oft zu, ist aber nicht der Grund."
       ]
@@ -92,16 +100,16 @@
       "typ": "multiple-choice",
       "frage": "Wozu dient ein Feature Flag in einer Continuous-Delivery-Umgebung?",
       "optionen": [
-        "Unfertigen Code in den Hauptzweig integrieren und ausliefern, ohne ihn für Nutzer zu aktivieren",
-        "Kennzeichnen, welche Commits Features und welche Bugfixes sind",
-        "Den Build für bestimmte Features beschleunigen"
+        "Unfertigen Code integrieren und ausliefern, ohne ihn für Nutzer zu aktivieren",
+        "Im Git-Log kennzeichnen, welche Commits neue Features und welche Bugfixes sind",
+        "Beim Bauen einzelne Features weglassen, damit der Build schneller wird"
       ],
       "korrekt": 0,
       "erklaerung": "Ohne Feature Flags müsste man unfertige Funktionen auf langen Branches halten, und das widerspricht CI. Der Preis: Flags erhöhen die Komplexität und müssen nach dem Abschluss wieder entfernt werden, sonst entsteht ein Dickicht aus toten Schaltern.",
       "begruendungen": [
-        "Richtig.",
+        "Der Code ist im Hauptzweig und ausgeliefert, wird aber erst per Schalter zur Laufzeit aktiviert. So braucht es keine langen Branches.",
         "Dafür gibt es Commit-Konventionen oder Labels.",
-        "Flags wirken zur Laufzeit, nicht beim Bauen."
+        "Flags wirken zur Laufzeit, nicht beim Bauen. Das Artefakt enthält den Code."
       ]
     },
     {
@@ -126,7 +134,22 @@
         "Integration",
         "Testing"
       ],
-      "erklaerung": "Merkhilfe: *Deployment* ist der Vorgang des Ausrollens. Bei Continuous Deployment passiert er ständig und von selbst."
+      "erklaerung": "Merkhilfe: *Deployment* ist der Vorgang des Ausrollens. Bei Continuous Deployment passiert er ständig und von selbst.",
+      "hinweis": "Welcher Begriff beschreibt das Ausrollen selbst, und welcher nur die Bereitschaft dazu?"
+    },
+    {
+      "typ": "erklaeren",
+      "id": "release-vom-laptop-erklaeren",
+      "frage": "Ein Team testet Version 2.3 ausführlich in der Pipeline. Für die Auslieferung baut der Release-Verantwortliche denselben Git-Stand noch einmal auf seinem Laptop, „weil es schneller geht“. Was ist daran riskant, und wie macht man es richtig?",
+      "kernpunkte": [
+        "Der zweite Build kann sich unterscheiden: Compiler, Abhängigkeiten, Umgebung",
+        "Gleicher Quellcode garantiert kein gleiches Binary",
+        "Ausgeliefert wird damit ein Artefakt, das nie getestet wurde",
+        "Richtig: das getestete Artefakt aus der Pipeline befördern und ausliefern"
+      ],
+      "musterantwort": "In einen Build fliesst mehr ein als der Quellcode: Compilerversion, Versionen der Abhängigkeiten, Umgebungsvariablen und Einstellungen des Laptops. Gleicher Git-Stand heisst deshalb nicht gleiches Binary. Ausgeliefert würde ein Artefakt, das nie getestet wurde. Richtig ist, das Artefakt aus der Pipeline, das alle Tests bestanden hat, unverändert weiterzureichen und auszuliefern.",
+      "erklaerung": "Reproduzierbare Builds (*reproducible builds*) versuchen, aus gleichem Quellcode bitgleiche Ergebnisse zu erzeugen. Auch dann bleibt „einmal bauen, befördern“ die einfachere und sicherere Regel.",
+      "hinweis": "Was ausser dem Quellcode fliesst noch in einen Build ein?"
     }
   ],
   "praxis": "Frag in jedem Projekt: Wie lange dauert es vom Commit bis zur Auslieferung, und wie viele manuelle Schritte liegen dazwischen? Jeder manuelle Schritt ist eine Fehlerquelle und ein Engpass. Ein Senior hilft, diese Strecke zu automatisieren und das Prinzip „einmal bauen“ durchzusetzen, besonders dort, wo heute noch jemand „schnell auf seinem Rechner das Release baut“.",

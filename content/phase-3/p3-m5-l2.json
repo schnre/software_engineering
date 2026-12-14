@@ -9,6 +9,11 @@
     "Die Strict-Aliasing-Regel verstehen und einhalten"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Empfangene Bytes, Register und Dateiformate muss man als Zahlen und Strukturen lesen. Der naheliegende `reinterpret_cast` funktioniert mit `-O0` und bricht mit `-O2` oder auf einem Cortex-M0, weil er zwei Regeln verletzt, die der Compiler voraussetzen darf.",
+    "kern": "**Ausrichtung** (alignment): Jeder Typ hat ein `alignof(T)`, seine Adresse muss ein Vielfaches davon sein. Damit das in Strukturen und Arrays gilt, fügt der Compiler **Padding** zwischen und nach den Membern ein. Die Grösse einer Struktur ist deshalb ein Vielfaches ihrer Ausrichtung, also der grössten Ausrichtung ihrer Member.\n\n**Lebensdauer und Strict Aliasing**: Über einen `float*` darf man nur dort lesen, wo tatsächlich ein `float`-Objekt lebt, und ein Byte-Puffer enthält keins. Der Optimierer darf annehmen, dass Zeiger auf verschiedene Typen nicht auf dieselben Daten zeigen. Nur Zugriffe über `char`, `unsigned char` und `std::byte` sind immer erlaubt.\n\nRegelkonform kopiert man die Bytes in ein echtes Objekt: mit `std::memcpy` oder mit `std::bit_cast` (C++20). Wo es erlaubt ist, macht der Compiler daraus einen einzigen Ladebefehl.",
+    "merksatz": "Bytes werden nicht durch einen Cast zu einem Objekt, sondern durch `memcpy` oder `std::bit_cast`."
+  },
   "schritte": [
     {
       "typ": "code-lesen",
@@ -23,16 +28,17 @@
           "};"
         ]
       },
-      "optionen": ["12 Byte", "6 Byte", "8 Byte", "16 Byte"],
-      "korrekt": 0,
+      "optionen": ["6 Byte", "8 Byte", "12 Byte", "16 Byte"],
+      "korrekt": 2,
       "fest": true,
       "erklaerung": "`uint32_t` muss an einer durch 4 teilbaren Adresse liegen. Nach `typ` kommen 3 Byte **Padding**, dann `laenge`, dann `flags` und 3 Byte Padding am Ende, damit auch das nächste Element in einem Array richtig ausgerichtet ist. Ordnet man die Member nach Grösse (`laenge`, `typ`, `flags`), sind es nur 8 Byte.",
       "begruendungen": [
-        "Richtig.",
-        "Das wäre ohne Padding.",
-        "So gross wird sie erst mit umsortierten Membern.",
-        "Dafür bräuchte es einen 8-Byte-Member."
-      ]
+        "Das wäre die Summe der Member ohne jedes Padding.",
+        "So klein wird sie erst, wenn man die Member nach Grösse sortiert.",
+        "Nach `typ` folgen 3 Byte Padding vor `laenge`, nach `flags` 3 Byte am Ende, damit die Grösse ein Vielfaches von 4 ist.",
+        "Dafür bräuchte es einen Member mit 8 Byte Ausrichtung."
+      ],
+      "hinweis": "An welcher Adresse darf `laenge` beginnen, und wie gross muss die Struktur sein, damit ein Array davon ausgerichtet bleibt?"
     },
     {
       "typ": "erklaerung",
@@ -52,7 +58,8 @@
         ]
       },
       "fehlerZeile": 3,
-      "erklaerung": "Zwei Probleme beim Dereferenzieren: Erstens ist `puffer + offset` vielleicht nicht auf 4 ausgerichtet, was der Cortex-M0 mit einem HardFault quittiert. Zweitens verletzt es die **Strict-Aliasing-Regel**: An dieser Adresse existiert kein `float`-Objekt, der Optimierer darf annehmen, dass ein `float*` nicht auf `uint8_t`-Daten zeigt. Richtig: `float f; std::memcpy(&f, puffer + offset, sizeof f); return f;`. Der Compiler optimiert das zu einem einzigen Ladebefehl, wo es erlaubt ist."
+      "erklaerung": "Zwei Probleme beim Dereferenzieren: Erstens ist `puffer + offset` vielleicht nicht auf 4 ausgerichtet, was der Cortex-M0 mit einem HardFault quittiert. Zweitens verletzt es die **Strict-Aliasing-Regel**: An dieser Adresse existiert kein `float`-Objekt, der Optimierer darf annehmen, dass ein `float*` nicht auf `uint8_t`-Daten zeigt. Richtig: `float f; std::memcpy(&f, puffer + offset, sizeof f); return f;`. Der Compiler optimiert das zu einem einzigen Ladebefehl, wo es erlaubt ist.",
+      "hinweis": "Lebt an der Adresse `puffer + offset` wirklich ein `float`, und ist sie auf 4 ausgerichtet?"
     },
     {
       "typ": "code-lesen",
@@ -66,17 +73,18 @@
         ]
       },
       "optionen": [
-        "Es kopiert die Bitdarstellung des `float` in einen `uint32_t`, regelkonform und sogar zur Übersetzungszeit",
-        "Es rundet den `float` auf eine Ganzzahl",
-        "Es ist dasselbe wie `reinterpret_cast`"
+        "Es kopiert die Bitdarstellung des `float` in einen `uint32_t`, regelkonform und beim Übersetzen",
+        "Es wandelt den Wert um wie `static_cast<uint32_t>(f)` und rundet 1,0 auf die Ganzzahl 1",
+        "Es ist eine Kurzform für `*reinterpret_cast<const uint32_t*>(&f)` mit gleichem Verhalten"
       ],
       "korrekt": 0,
       "erklaerung": "`bit_cast` verlangt gleich grosse, trivial kopierbare Typen und erzeugt ein neues Objekt mit denselben Bits. Es ist die moderne, sichere Alternative zu `memcpy` und zum verbotenen Union-Trick. `0x3F800000` ist die IEEE-754-Darstellung von 1,0: Vorzeichen 0, Exponent 127, Mantisse 0.",
       "begruendungen": [
-        "Richtig.",
-        "Das wäre `static_cast<uint32_t>(f)` und ergäbe 1.",
-        "`reinterpret_cast` auf Zeiger verletzt das Aliasing, `bit_cast` nicht."
-      ]
+        "`bit_cast` erzeugt ein neues Objekt mit denselben Bits. Es verlangt gleich grosse, trivial kopierbare Typen und ist `constexpr`, darum geht der `static_assert`.",
+        "Das wäre `static_cast<uint32_t>(f)` mit dem Ergebnis 1, nicht `0x3F800000`.",
+        "Der Zeiger-Cast verletzt das Aliasing und ist in einem konstanten Ausdruck gar nicht erlaubt. `bit_cast` erzeugt ein echtes neues Objekt."
+      ],
+      "hinweis": "Vergleiche `0x3F800000` mit dem Ergebnis einer gewöhnlichen Umwandlung von 1,0 in eine Ganzzahl."
     },
     {
       "typ": "zuordnen",
@@ -93,17 +101,31 @@
       "typ": "multiple-choice",
       "frage": "Wozu dient `std::start_lifetime_as<T>` (C++23)?",
       "optionen": [
-        "Es erklärt, dass in einem Speicherbereich, etwa einem empfangenen Puffer, ab jetzt ein Objekt vom Typ `T` lebt, ohne die Bytes zu kopieren",
-        "Es ruft den Konstruktor von `T` auf",
-        "Es reserviert Speicher für `T`"
+        "Es erklärt, dass in vorhandenem Speicher ab jetzt ein `T` lebt, ohne die Bytes zu kopieren",
+        "Es ruft den Konstruktor von `T` auf dem vorhandenen Speicher auf, wie Placement-`new`",
+        "Es reserviert passend ausgerichteten Speicher für ein neues `T` und beginnt dort dessen Lebensdauer"
       ],
       "korrekt": 0,
       "erklaerung": "Für Netzwerk- und Shared-Memory-Code, der grosse Strukturen nicht kopieren will, war das bisher eine Grauzone. `start_lifetime_as` macht es regelkonform, sofern `T` ein *implicit-lifetime*-Typ ist und die Ausrichtung stimmt. Die Compiler-Unterstützung kommt erst nach und nach. Bis dahin bleibt `memcpy` der sichere Weg.",
       "begruendungen": [
-        "Richtig.",
-        "Es wird kein Konstruktor ausgeführt.",
-        "Der Speicher muss bereits existieren."
+        "Die Bytes bleiben, wie sie sind, und gelten ab jetzt als `T`-Objekt. Das geht nur für implicit-lifetime-Typen und bei passender Ausrichtung.",
+        "Es wird kein Konstruktor ausgeführt. Placement-`new` würde die empfangenen Werte überschreiben oder unbestimmt machen.",
+        "Der Speicher muss bereits existieren, `start_lifetime_as` reserviert nichts."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "struct-aus-puffer",
+      "frage": "Ein Kollege liest einen empfangenen Kopf so: `auto* k = reinterpret_cast<const Kopf*>(rx.data());` und greift dann auf `k->laenge` zu. Auf dem PC mit `-O0` klappt es. Welche Probleme hat der Code, und wie geht es regelkonform?",
+      "kernpunkte": [
+        "An der Adresse lebt kein `Kopf`-Objekt, das verletzt Strict Aliasing",
+        "`rx.data()` ist vielleicht nicht passend ausgerichtet",
+        "Das Struct-Layout mit Padding passt nicht unbedingt zum Leitungsformat",
+        "Regelkonform: die Felder mit `memcpy` in echte Variablen kopieren"
+      ],
+      "musterantwort": "Im Empfangspuffer lebt kein `Kopf`-Objekt, der Zugriff verletzt Strict Aliasing, und der Optimierer darf mit `-O2` falschen Code erzeugen. `rx.data()` ist ausserdem nicht unbedingt auf 4 ausgerichtet, ein Cortex-M0 stürzt dann ab. Drittens fügt der Compiler Padding ein, das Layout muss nicht zum Leitungsformat passen. Regelkonform liest man jedes Feld an seinem Offset mit `memcpy` in eine Variable und baut daraus den `Kopf`.",
+      "erklaerung": "Bei mehrbytigen Feldern kommt die Byte-Reihenfolge (endianness) dazu: Ein Leitungsformat in Big Endian muss auf einem Little-Endian-Prozessor umgedreht werden, etwa mit `std::byteswap` (C++23). Byte für Byte zu serialisieren löst alle vier Probleme auf einmal.",
+      "hinweis": "Denk an drei Dinge: welches Objekt dort lebt, an welcher Adresse es liegt und wie der Compiler das Struct auslegt."
     }
   ],
   "praxis": "Im Embedded- und Protokollbereich begegnen dir ständig Puffer, die als Strukturen gelesen werden. Der Review-Blick: Gibt es `reinterpret_cast` auf Datenpuffer? Werden gepackte Strukturen über Referenzen angesprochen? Wird Endianness berücksichtigt (Modul 11.4)? `memcpy` oder `bit_cast` sind korrekt, kosten in optimiertem Code nichts und verhindern Fehler, die nur mit bestimmten Compilerversionen auftauchen.",

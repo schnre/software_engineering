@@ -9,6 +9,14 @@
     "Für jede UB-Art das passende Werkzeug wählen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Undefined Behavior entsteht fast immer aus einer Handvoll Mustern. Wer sie kennt, findet sie im Review, bevor ein Kunde sie findet, und weiss, welches Werkzeug sie zur Laufzeit aufdeckt.",
+    "kern": "Die häufigsten Ursachen:\n\n- Zugriff **ausserhalb** von Arrays, Vektoren und Strings: `operator[]` prüft nicht.\n- **Use after free** und hängende Verweise, auch über **ungültig gewordene Iteratoren**: Ändert man einen Container, während man über ihn iteriert, kann er Elemente verschieben oder Speicher neu anlegen.\n- Lesen **nicht initialisierter** lokaler Variablen.\n- **Überlauf** vorzeichenbehafteter Ganzzahlen und ungültige Shift-Weiten.\n- **Data Races**: Mehrere Threads greifen ohne Synchronisation zu, mindestens einer schreibt.\n\nGegenmittel im Code: Range-`for`, Algorithmen wie `std::erase_if` statt Hand-Schleifen, jede Variable bei der Deklaration initialisieren. Zur Laufzeit finden **Sanitizer** solche Fehler mit Datei und Zeile: AddressSanitizer (Speicher), UndefinedBehaviorSanitizer (Arithmetik und mehr), ThreadSanitizer (Data Races).",
+    "merksatz": "Grenzen, Lebenszeit, Initialisierung, Überlauf, Threads: fünf Fragen, die fast jedes UB finden.",
+    "spickzettel": [
+      "build-fehler"
+    ]
+  },
   "schritte": [
     {
       "typ": "fehler-finden",
@@ -24,7 +32,8 @@
         ]
       },
       "fehlerZeile": 3,
-      "erklaerung": "`<=` lässt die Schleife bis `i == 4` laufen, und `werte[4]` liegt hinter dem Array. `operator[]` prüft nicht, das ist UB. Besser: `for (int w : werte)` oder `std::accumulate`. Wer Indizes braucht, kann während der Entwicklung `werte.at(i)` nehmen (wirft eine Exception) oder die Prüfungen der Standardbibliothek einschalten (`-D_GLIBCXX_ASSERTIONS`)."
+      "erklaerung": "`<=` lässt die Schleife bis `i == 4` laufen, und `werte[4]` liegt hinter dem Array. `operator[]` prüft nicht, das ist UB. Besser: `for (int w : werte)` oder `std::accumulate`. Wer Indizes braucht, kann während der Entwicklung `werte.at(i)` nehmen (wirft eine Exception) oder die Prüfungen der Standardbibliothek einschalten (`-D_GLIBCXX_ASSERTIONS`).",
+      "hinweis": "Welche Werte nimmt `i` an, und welche Indizes sind für ein Array mit 4 Elementen gültig?"
     },
     {
       "typ": "erklaerung",
@@ -44,17 +53,18 @@
         ]
       },
       "optionen": [
-        "`erase` macht `it` ungültig. Das anschliessende `++it` ist Undefined Behavior",
-        "Es entfernt korrekt alle geraden Zahlen",
+        "`erase` macht `it` ungültig, danach ist `++it` UB",
+        "Es entfernt korrekt alle geraden Zahlen aus dem Vektor",
         "Compilerfehler: Man darf in einer Schleife nicht löschen"
       ],
       "korrekt": 0,
       "erklaerung": "Nach `erase` sind alle Iteratoren ab der gelöschten Position ungültig. Die Schleife bewegt einen ungültigen Iterator weiter und kann über `end()` hinauslaufen. Korrekt wäre `it = v.erase(it);` ohne `++it` in diesem Fall, oder einfacher die Lösung aus der nächsten Übung.",
       "begruendungen": [
-        "Richtig.",
+        "Nach `erase` ist `it` ungültig. `++it` auf einem ungültigen Iterator ist Undefined Behavior und kann Elemente überspringen oder über `end()` hinauslaufen.",
         "Der Code sieht plausibel aus. Bei `{2, 4}` überspringt er aber Elemente oder stürzt ab.",
         "Der Code ist gültig, nur das Verhalten ist undefiniert."
-      ]
+      ],
+      "hinweis": "Was passiert mit einem Iterator, der auf ein gerade gelöschtes Element zeigt?"
     },
     {
       "typ": "lueckentext",
@@ -78,7 +88,8 @@
         "erase",
         "filter"
       ],
-      "erklaerung": "`std::erase_if` gibt es seit C++20 für alle Standardcontainer. `std::remove_if` allein verschiebt die zu behaltenden Elemente nur nach vorne und gibt einen Iterator auf das neue Ende zurück. Gelöscht wird erst mit dem anschliessenden `v.erase(...)`. Das ist das bekannte *erase-remove idiom* aus älterem Code."
+      "erklaerung": "`std::erase_if` gibt es seit C++20 für alle Standardcontainer. `std::remove_if` allein verschiebt die zu behaltenden Elemente nur nach vorne und gibt einen Iterator auf das neue Ende zurück. Gelöscht wird erst mit dem anschliessenden `v.erase(...)`. Das ist das bekannte *erase-remove idiom* aus älterem Code.",
+      "hinweis": "Gesucht ist eine freie Funktion aus C++20, die den Container selbst verkleinert. Welcher der Kandidaten verschiebt nur Elemente, ohne zu löschen?"
     },
     {
       "typ": "code-lesen",
@@ -94,17 +105,18 @@
         ]
       },
       "optionen": [
-        "Kein verlässliches Ergebnis: `ergebnis` wird nicht initialisiert gelesen",
-        "Immer `0`",
-        "Immer `42`"
+        "Kein verlässlicher Wert, `ergebnis` ist uninitialisiert",
+        "Immer `0`, weil lokale `int` mit null starten",
+        "Immer `42`, weil der Compiler den einzigen Wert einsetzt"
       ],
       "korrekt": 0,
       "erklaerung": "Lokale Variablen fundamentaler Typen haben ohne Initialisierung einen unbestimmten Wert. Ihn zu lesen ist bis C++23 Undefined Behavior. C++26 macht daraus *erroneous behavior*: weiterhin ein Fehler, aber mit begrenzten Folgen. Die einfache Regel: Jede Variable bei der Deklaration initialisieren, z. B. `int ergebnis = 0;`.",
       "begruendungen": [
-        "Richtig.",
+        "Bei `false` wird `ergebnis` nie zugewiesen. Eine lokale `int` ohne Initialisierung hat einen unbestimmten Wert; ihn zu lesen ist Undefined Behavior (ab C++26 erroneous behavior).",
         "Nur globale und statische Variablen starten mit 0.",
-        "Der Zweig mit 42 läuft bei `false` nicht."
-      ]
+        "Ein Compiler darf das bei UB tatsächlich tun, garantiert ist es aber nicht. Verlassen kann man sich auf keinen Wert."
+      ],
+      "hinweis": "Welchen Wert hat eine lokale `int`-Variable, der nie etwas zugewiesen wurde?"
     },
     {
       "typ": "zuordnen",
@@ -139,17 +151,31 @@
         ]
       },
       "optionen": [
-        "In Zeile 12 läuft eine `int`-Addition über. Die Rechnung braucht einen grösseren Typ oder eine Prüfung",
+        "Eine `int`-Addition in Zeile 12 läuft über",
         "Der Compiler hat Zeile 12 falsch übersetzt",
         "In Zeile 12 gibt es ein Speicherleck"
       ],
       "korrekt": 0,
       "erklaerung": "UBSan nennt Datei, Zeile, Spalte und die konkreten Werte. Lösungen: einen breiteren Typ verwenden (`std::int64_t`), vor der Rechnung prüfen oder in C++26 `std::add_sat` für sättigende Arithmetik nutzen.",
       "begruendungen": [
-        "Richtig.",
+        "UBSan meldet `signed integer overflow`: `2147483647 + 1` passt nicht in `int`. Abhilfe ist ein breiterer Typ oder eine Prüfung vor der Rechnung.",
         "Der Compiler hat korrekt übersetzt. Der Fehler liegt im Programm.",
         "Lecks meldet der LeakSanitizer mit `detected memory leaks`."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "push-back-in-schleife-erklaeren",
+      "frage": "Im Review siehst du eine Range-`for`-Schleife über einen `std::vector`, die für manche Elemente mit `push_back` neue Elemente in denselben Vektor einfügt. Alle Tests laufen grün. Warum lehnst du den Code trotzdem ab, und wie würde die CI so etwas künftig finden?",
+      "kernpunkte": [
+        "`push_back` kann neuen Speicher anlegen und den alten freigeben",
+        "Dann sind alle Iteratoren und Referenzen der Schleife ungültig: Undefined Behavior",
+        "Grüne Tests beweisen nichts, die Kapazität reichte dort zufällig",
+        "Ein Testlauf mit AddressSanitizer meldet den Zugriff auf freigegebenen Speicher"
+      ],
+      "musterantwort": "Range-`for` arbeitet intern mit Iteratoren. Reicht die Kapazität nicht, legt `push_back` einen neuen Speicherblock an und gibt den alten frei. Danach zeigen der Schleifen-Iterator und die Referenz auf das aktuelle Element ins Leere, jeder weitere Zugriff ist Undefined Behavior. Dass die Tests grün sind, heisst nur, dass die Kapazität dort zufällig reichte. Ein Testlauf mit AddressSanitizer in der CI meldet `heap-use-after-free`, sobald es passiert.",
+      "erklaerung": "Abhilfe: Neue Elemente erst in einem zweiten Vektor sammeln und danach anhängen, oder mit einem Index über eine vorher gemerkte Grösse laufen.",
+      "hinweis": "Was macht `push_back`, wenn die Kapazität erschöpft ist, und worauf zeigen danach die Iteratoren der Schleife?"
     }
   ],
   "praxis": "Diese Liste ist eine gute Checkliste für Code-Reviews: Schleifengrenzen (`<=` vs. `<`), Änderungen an Containern während einer Iteration, nicht initialisierte Variablen und Arithmetik mit Grenzwerten. In der CI sollte mindestens ein Testlauf mit ASan und UBSan stattfinden. Er findet in bestehendem Code fast immer etwas.",

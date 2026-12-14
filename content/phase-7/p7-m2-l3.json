@@ -9,6 +9,14 @@
     "Deadlocks erkennen und vermeiden"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Prioritäten versprechen, dass die wichtigste Task zuerst drankommt. Sobald Tasks Ressourcen teilen, kann dieses Versprechen still brechen: Eine hohe Task wartet auf eine niedrige, oder zwei Tasks warten für immer aufeinander. Solche Fehler treten nur bei bestimmten Zeitverläufen auf und sind im Test kaum zu finden.",
+    "kern": "Wer auf einen Mutex wartet, hängt vom **Besitzer** ab. Die Wartezeit ist nur dann kurz, wenn der Besitzer schnell weiterrechnen kann. Hat er eine niedrige Priorität, kann ihn jede Task mit höherer Priorität verdrängen, auch eine, die mit der Ressource nichts zu tun hat. Dann wartet die hohe Task unbegrenzt lange: **Prioritätsinversion**.\n\nGegenmittel setzen beim Besitzer an: Er bekommt vorübergehend eine höhere Priorität, entweder erst wenn jemand wartet oder sofort beim Sperren.\n\nEin **Deadlock** entsteht, wenn Tasks mehrere Sperren halten und jede auf eine Sperre wartet, die eine andere hält. Ein Zyklus im Wartegraphen genügt. Verhindert wird er im Entwurf: feste Sperrreihenfolge, nur eine Sperre gleichzeitig oder gar keine geteilte Ressource. Wartende Tasks rechnen nicht; ein Deadlock zeigt sich also als Stillstand, nicht als Last.",
+    "merksatz": "Wer auf einen Mutex wartet, ist nur so schnell wie dessen Besitzer; mehrere Sperren immer in derselben Reihenfolge.",
+    "spickzettel": [
+      "rtos-primitive"
+    ]
+  },
   "schritte": [
     {
       "typ": "erklaerung",
@@ -31,16 +39,16 @@
       "typ": "multiple-choice",
       "frage": "Wie löst **Prioritätsvererbung** das Problem?",
       "optionen": [
-        "Solange Hoch auf den Mutex wartet, erhält Niedrig vorübergehend die Priorität von Hoch. So kann Mittel sie nicht verdrängen",
-        "Hoch bekommt eine noch höhere Priorität",
-        "Mittel wird beendet"
+        "Niedrig erhält vorübergehend die Priorität von Hoch, bis sie den Mutex freigibt",
+        "Hoch erhält vorübergehend eine noch höhere Priorität, bis sie den Mutex bekommt",
+        "Mittel wird vorübergehend angehalten, solange Hoch auf den Mutex wartet"
       ],
       "korrekt": 0,
       "erklaerung": "Niedrig erbt die Priorität und gibt den Mutex schnell frei, danach fällt sie auf ihre alte Priorität zurück. FreeRTOS-Mutexe machen das automatisch, binäre Semaphore nicht. Darum ist es wichtig, für gegenseitigen Ausschluss den Mutex zu verwenden.",
       "begruendungen": [
-        "Richtig.",
-        "Hoch wartet ja auf den Mutex, mehr Priorität hilft ihr nicht.",
-        "Mittel macht nichts falsch und läuft weiter, nur später."
+        "Mit der geerbten Priorität kann Mittel den Besitzer nicht mehr verdrängen. Niedrig gibt den Mutex schnell frei und fällt dann auf ihre alte Priorität zurück.",
+        "Hoch wartet auf den Mutex und ist blockiert. Mehr Priorität ändert daran nichts.",
+        "Das RTOS hält keine unbeteiligten Tasks an. Mittel läuft weiter, wird aber vom aufgewerteten Besitzer verdrängt."
       ]
     },
     {
@@ -77,31 +85,47 @@
         ]
       },
       "fehlerZeile": 10,
-      "erklaerung": "A hält `spiMutex` und wartet auf `flashMutex`, B hält `flashMutex` und wartet auf `spiMutex`: Keine kann weitermachen. Die Regel lautet: Mehrere Sperren immer in derselben, global festgelegten Reihenfolge nehmen. Hier also auch in B zuerst `spiMutex`. Noch besser: Nur eine Sperre gleichzeitig halten oder die Ressourcen in einer Task bündeln."
+      "erklaerung": "A hält `spiMutex` und wartet auf `flashMutex`, B hält `flashMutex` und wartet auf `spiMutex`: Keine kann weitermachen. Die Regel lautet: Mehrere Sperren immer in derselben, global festgelegten Reihenfolge nehmen. Hier also auch in B zuerst `spiMutex`. Noch besser: Nur eine Sperre gleichzeitig halten oder die Ressourcen in einer Task bündeln.",
+      "hinweis": "Notiere für beide Tasks, in welcher Reihenfolge sie die zwei Mutexe nehmen."
     },
     {
       "typ": "multiple-choice",
       "frage": "Wie erkennst du in einem laufenden System, dass es einen Deadlock gibt?",
       "optionen": [
-        "Ein Watchdog, der nur gefüttert wird, wenn sich alle Tasks melden, schlägt an. Der Debugger zeigt beide Tasks als Blocked auf einem Mutex",
-        "Die CPU-Auslastung steigt auf 100 %",
-        "Das System wird langsamer, läuft aber weiter"
+        "Ein Watchdog, der nur bei Lebenszeichen aller Tasks gefüttert wird, schlägt an",
+        "Die CPU-Auslastung steigt auf 100 %, weil beide Tasks dauernd auf den Mutex prüfen",
+        "Das System wird nur langsamer, weil die Tasks abwechselnd auf den Mutex warten"
       ],
       "korrekt": 0,
       "erklaerung": "Bei einem Deadlock rechnen die betroffenen Tasks nicht, sie warten. Die Auslastung sinkt eher. RTOS-fähige Debugger (z. B. mit der FreeRTOS-Erweiterung in VS Code oder Segger Ozone) zeigen für jede Task, worauf sie wartet. Timeouts statt `portMAX_DELAY` machen Deadlocks zusätzlich sichtbar.",
       "begruendungen": [
-        "Richtig.",
-        "Wartende Tasks verbrauchen keine Rechenzeit.",
-        "Die beteiligten Tasks stehen vollständig."
+        "Die verklemmten Tasks melden sich nicht mehr, also bleibt das Füttern aus. Ein RTOS-fähiger Debugger zeigt dann beide als Blocked auf einem Mutex.",
+        "Wartende Tasks sind blockiert und verbrauchen keine Rechenzeit. Die Auslastung sinkt eher.",
+        "Die beteiligten Tasks stehen vollständig, keine kommt je wieder weiter."
       ]
     },
     {
       "typ": "lueckentext",
       "frage": "Ergänze.",
       "text": "Bei Prioritätsinversion wird eine hohe Task indirekt durch eine {{?}} Task blockiert. Ein Deadlock entsteht oft, wenn Sperren in unterschiedlicher {{?}} genommen werden.",
-      "luecken": [{ "loesungen": ["mittlere"] }, { "loesungen": ["Reihenfolge"] }],
+      "luecken": [{"loesungen":["mittlere", "mittel priorisierte", "mittelpriorisierte"]},{"loesungen":["Reihenfolge"]}],
       "auswahl": ["mittlere", "Reihenfolge", "niedrige", "Priorität"],
-      "erklaerung": "Beide Fehler sind schwer zu reproduzieren, weil sie nur bei bestimmten Zeitverläufen auftreten. Darum verhindert man sie durch Regeln im Entwurf, nicht durch Testen allein."
+      "erklaerung": "Beide Fehler sind schwer zu reproduzieren, weil sie nur bei bestimmten Zeitverläufen auftreten. Darum verhindert man sie durch Regeln im Entwurf, nicht durch Testen allein.",
+      "hinweis": "Denk an den Mars Pathfinder und an Task A und B aus der Deadlock-Übung."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "inversion-ohne-mittel-erklaeren",
+      "frage": "Ein System hat nur zwei Tasks, Hoch und Niedrig, die sich einen Mutex teilen. Ein Kollege sagt: „Prioritätsinversion kann bei uns gar nicht schlimm werden.“ Ein Jahr später kommt eine dritte Task mit mittlerer Priorität dazu. Erkläre, was sich ändert.",
+      "kernpunkte": [
+        "Mit zwei Tasks wartet Hoch höchstens so lange, wie Niedrig den Mutex hält",
+        "Die mittlere Task kann Niedrig verdrängen, während Niedrig den Mutex hält",
+        "Damit ist die Wartezeit von Hoch nicht mehr begrenzt",
+        "Prioritätsvererbung (oder Priority Ceiling) verhindert das"
+      ],
+      "musterantwort": "Mit nur zwei Tasks wartet Hoch höchstens so lange, wie Niedrig den kritischen Abschnitt hält. Das ist begrenzt und lässt sich einplanen. Die neue mittlere Task kann aber Niedrig verdrängen, während Niedrig den Mutex hält. Dann wartet Hoch auf Mittel, mit der sie nichts zu tun hat, und die Wartezeit ist nicht mehr begrenzt. Prioritätsvererbung hebt Niedrig auf die Priorität von Hoch an und verhindert das.",
+      "erklaerung": "Das zeigt, warum man den Schutz im Entwurf festlegt und nicht nur für die aktuelle Task-Liste: Eine harmlose Erweiterung kann eine alte Annahme brechen. In FreeRTOS genügt es, für den gegenseitigen Ausschluss einen Mutex statt eines binären Semaphors zu verwenden.",
+      "hinweis": "Wer kann Niedrig verdrängen, während sie den Mutex hält, und wie lange dauert das?"
     }
   ],
   "praxis": "In Code-Reviews von RTOS-Projekten lohnt es sich, für jeden Mutex zu fragen: Wer nimmt ihn? Wie lange wird er gehalten? Werden mehrere gleichzeitig gehalten, und in welcher Reihenfolge? Wird ein binärer Semaphor als Mutex missbraucht? Eine kurze Tabelle in der Architekturdokumentation beantwortet diese Fragen für das ganze Team.",

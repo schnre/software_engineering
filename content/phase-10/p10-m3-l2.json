@@ -9,21 +9,29 @@
     "Adapter dünn halten (Humble Object)"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Manche Abhängigkeiten übersieht man, weil sie „einfach da“ sind: die Uhr, der Zufall, das Dateisystem. Ein Kern, der sie direkt benutzt, lässt sich nur langsam, unzuverlässig oder gar nicht testen.",
+    "kern": "Für Tests gilt dieselbe Regel wie für Datenbank und Hardware: Alles, was der Kern nicht selbst kontrolliert, gehört hinter einen **Port**. Typische Kandidaten sind Zeit (`now()`, Timer), Zufall, Dateien, Umgebungsvariablen, Netzwerk und Hardware.\n\nIm Test ersetzt ein **Fake** den Port und ist vollständig steuerbar. So prüft man auch Zeitgrenzen in Mikrosekunden und **deterministisch**, also bei jedem Lauf mit demselben Ergebnis. Für Zeitabstände nimmt man `steady_clock`, weil `system_clock` bei einer Zeitsynchronisation springen kann.\n\nDie Adapter selbst hält man **bescheiden** (humble object): nur übersetzen und durchreichen, keine Entscheidungen. Jede Regel gehört in den Kern, wo sie leicht testbar ist. Was im Adapter bleibt, prüfen wenige Integrationstests gegen die echte Technik.",
+    "merksatz": "Was der Kern nicht kontrolliert, kommt durch einen Port, und der Adapter dahinter entscheidet nichts.",
+    "spickzettel": [
+      "architekturmuster"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Eine Sitzung läuft nach 30 Minuten ab. Der Kern prüft das mit `std::chrono::system_clock::now() > ablauf_`. Was ist das Problem für Tests?",
       "optionen": [
-        "Ein Test müsste 30 Minuten warten oder die Systemzeit verstellen. Die Uhr gehört hinter einen Port",
-        "`system_clock` ist zu ungenau",
-        "Es gibt keins, man testet einfach mit kürzeren Zeiten"
+        "Ein Test müsste 30 Minuten warten oder die Systemzeit verstellen",
+        "`system_clock` ist viel zu ungenau, um 30 Minuten sauber zu messen",
+        "Keins, man testet einfach mit einer kürzeren Ablaufzeit von einer Sekunde"
       ],
       "korrekt": 0,
       "erklaerung": "Die aktuelle Zeit ist eine versteckte Abhängigkeit nach aussen, genau wie eine Datenbank. Mit einem Port `IUhr` kann der Test die Zeit selbst vorstellen. Ausserdem: Für Zeitabstände nimmt man `steady_clock`, denn `system_clock` kann springen, z. B. bei einer Zeitsynchronisation.",
       "begruendungen": [
-        "Richtig.",
-        "Die Genauigkeit ist nicht das Problem, die Kontrolle schon.",
-        "Kürzere Zeiten verändern das getestete Verhalten und machen Tests flaky."
+        "Die aktuelle Zeit ist eine versteckte Abhängigkeit nach aussen. Hinter einem Port `IUhr` kann der Test die Zeit selbst vorstellen, ohne zu warten.",
+        "Die Genauigkeit ist nicht das Problem, sondern dass der Test die Zeit nicht kontrolliert.",
+        "Kürzere Zeiten verändern das getestete Verhalten, und echte Wartezeiten machen Tests langsam und unzuverlässig."
       ]
     },
     {
@@ -70,7 +78,8 @@
         "=",
         "now"
       ],
-      "erklaerung": "Die Fake-Uhr steht, bis der Test sie vorstellt. Die Produktions-Implementierung `SystemUhr` gibt einfach `std::chrono::steady_clock::now()` zurück. Sie ist so dünn, dass sie kaum eigene Tests braucht."
+      "erklaerung": "Die Fake-Uhr steht, bis der Test sie vorstellt. Die Produktions-Implementierung `SystemUhr` gibt einfach `std::chrono::steady_clock::now()` zurück. Sie ist so dünn, dass sie kaum eigene Tests braucht.",
+      "hinweis": "Wie heisst die Methode, die `FakeUhr` überschreibt? Und welcher Operator verschiebt einen Zeitpunkt um eine Dauer nach vorn?"
     },
     {
       "typ": "code-lesen",
@@ -89,17 +98,18 @@
         ]
       },
       "optionen": [
-        "Mikrosekunden. Es wird nicht gewartet, nur die Fake-Uhr vorgestellt",
-        "31 Minuten",
-        "Das hängt von der Last des Rechners ab"
+        "Mikrosekunden, denn es wird nur die Fake-Uhr vorgestellt",
+        "31 Minuten, weil die Uhr insgesamt so weit vorgestellt wird",
+        "Je nach Last des Rechners ein paar Sekunden bis Minuten"
       ],
       "korrekt": 0,
       "erklaerung": "Der Test prüft beide Seiten der Grenze, knapp davor und knapp danach, schnell und **deterministisch**: Er liefert bei jedem Lauf und auf jedem Rechner dasselbe Ergebnis. Vergleiche mit dem flaky Timer-Test aus Modul 4.2.",
       "begruendungen": [
-        "Richtig.",
-        "Mit einer echten Uhr wäre das so.",
-        "Ohne echte Zeit spielt die Last keine Rolle."
-      ]
+        "`vorstellen` ändert nur einen Wert in der Fake-Uhr. Es wird nirgends gewartet, deshalb ist der Test schnell und deterministisch.",
+        "Mit einer echten Uhr wäre das so. Die Fake-Uhr springt aber sofort.",
+        "Ohne echte Zeit spielt die Last keine Rolle: Das Ergebnis ist bei jedem Lauf gleich, und gewartet wird nie."
+      ],
+      "hinweis": "Was macht `vorstellen` intern mit der Fake-Uhr?"
     },
     {
       "typ": "zuordnen",
@@ -133,17 +143,31 @@
       "typ": "multiple-choice",
       "frage": "Wie testet man die Adapter selbst?",
       "optionen": [
-        "Mit wenigen Integrationstests gegen die echte Technik, z. B. eine echte SQLite-Datei oder ein CAN-Bus auf dem Prüfstand",
-        "Gar nicht, Adapter sind zu einfach für Tests",
-        "Mit denselben Fakes wie den Kern"
+        "Mit wenigen Integrationstests gegen die echte Technik",
+        "Gar nicht, Adapter sind zu einfach, um falsch zu sein",
+        "Mit denselben Fakes, die auch für den Kern benutzt werden"
       ],
       "korrekt": 0,
       "erklaerung": "Ein Fake würde genau das ersetzen, was man beim Adapter prüfen will: das Zusammenspiel mit der echten Technik. Weil die Adapter dünn sind, reichen wenige solche Tests. Sie laufen oft nicht bei jedem Commit, sondern in einer späteren Pipeline-Stufe.",
       "begruendungen": [
-        "Richtig.",
+        "Beim Adapter will man genau das Zusammenspiel mit echter Technik prüfen, etwa mit einer echten SQLite-Datei oder einem CAN-Bus auf dem Prüfstand.",
         "Auch einfache Übersetzung kann falsch sein, etwa bei Byte-Reihenfolge oder Einheiten.",
         "Dann testet man den Fake, nicht den Adapter."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "humble-adapter-erklaeren",
+      "frage": "Ein CAN-Adapter prüft heute selbst, ob ein empfangener Temperaturwert plausibel ist (zwischen −40 und 150 °C), und rechnet ihn in °C um. Ein Kollege will diese Prüfung mit Tests auf dem Prüfstand absichern. Was schlägst du stattdessen vor, und warum?",
+      "kernpunkte": [
+        "Plausibilitätsprüfung und Umrechnung sind Entscheidungen und gehören in den Kern",
+        "Der Adapter liest nur Bytes und reicht sie weiter (humble object)",
+        "Im Kern lassen sich Grenzfälle mit Unit-Tests in Millisekunden prüfen",
+        "Für den dünnen Adapter genügen wenige Integrationstests auf dem Prüfstand"
+      ],
+      "musterantwort": "Plausibilitätsprüfung und Umrechnung sind Entscheidungen und gehören in den Kern. Der Adapter sollte nur die Bytes vom Bus lesen und weiterreichen. Im Kern kann ich Grenzfälle wie −41 °C oder genau 150 °C mit Unit-Tests in Millisekunden prüfen, ohne Prüfstand. Für den dünnen Adapter genügen dann wenige Integrationstests, die nur das Zusammenspiel mit dem echten Bus prüfen.",
+      "erklaerung": "Prüfstandtests sind teuer, langsam und oft nicht jederzeit verfügbar. Je weniger Logik im Adapter steckt, desto weniger muss man dort prüfen.",
+      "hinweis": "Wo lässt sich ein Grenzfall wie −41 °C schneller und öfter testen: auf dem Prüfstand oder im Unit-Test?"
     }
   ],
   "praxis": "Ein guter Test dafür, ob eine Architektur testbar ist: Lässt sich der wichtigste fachliche Ablauf in einem Unit-Test durchspielen, der in Millisekunden läuft und keine Datei, kein Netz, keine Hardware und keine echte Uhr braucht? Wenn nicht, zeigt der Test, welcher Port fehlt. Im Review fallen besonders direkte Aufrufe von `now()`, `rand()` und Dateifunktionen im Kern auf.",

@@ -9,19 +9,27 @@
     "Gates mit Abhängigkeiten zwischen Jobs und Branch Protection umsetzen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Eine Pipeline, die Fehler meldet, aber nichts aufhält, ist nur eine Anzeige. Ohne verbindliche Schranken landen rote Änderungen trotzdem auf `main` oder in Produktion, meist unter Zeitdruck und „nur dieses eine Mal“.",
+    "kern": "Ein **Quality Gate** macht aus einem Prüfergebnis eine Schranke: Eine Änderung kommt nur weiter, wenn eine objektive Bedingung erfüllt ist. Typische Orte sind der Merge in den Hauptzweig und die Freigabe eines Releases.\n\nTechnisch entsteht ein Gate aus **Abhängigkeiten**: Ein späterer Job läuft nur, wenn die Jobs vor ihm erfolgreich waren. Auf der Plattform verhindert eine Schutzregel für den Hauptzweig, dass ohne grüne Pflichtprüfungen gemergt wird.\n\nEin Gate wirkt nur, wenn das Team ihm vertraut. Es muss sein:\n\n- **objektiv**: eine messbare Bedingung, keine Meinung\n- **zuverlässig**: rot nur bei einem echten Problem\n- **erreichbar**: Eine Schwelle, die heute niemand schafft, blockiert alle und erzeugt Schein-Lösungen.\n\nIst eine dieser Eigenschaften verletzt, suchen Menschen Wege am Gate vorbei.",
+    "merksatz": "Ein Gate ist so viel wert wie das Vertrauen in sein Rot.",
+    "spickzettel": [
+      "pipeline-stufen"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Was ist ein **Quality Gate**?",
       "optionen": [
-        "Eine automatisch geprüfte Bedingung, die erfüllt sein muss, bevor eine Änderung die nächste Stufe erreicht",
-        "Ein Meeting, in dem das Team über die Qualität eines Releases spricht",
-        "Ein Tool, das die Code-Qualität in Prozent angibt"
+        "Eine automatisch geprüfte Bedingung, ohne die eine Änderung nicht weiterkommt",
+        "Ein Meeting, in dem das Team vor dem Release über die Qualität entscheidet",
+        "Eine Kennzahl, die die Code-Qualität eines Projekts in Prozent angibt"
       ],
       "korrekt": 0,
       "erklaerung": "Ein Gate ist eine Schranke mit klarer, objektiver Bedingung: alle Tests grün, keine neuen Warnungen, mindestens ein Review. Ist sie nicht erfüllt, geht es nicht weiter, weder zum Merge noch zur Auslieferung.",
       "begruendungen": [
-        "Richtig.",
+        "Ein Gate ist eine Schranke mit klarer, objektiver Bedingung, etwa „alle Tests grün“. Ist sie nicht erfüllt, gibt es weder Merge noch Auslieferung.",
         "Ein Meeting kann eine Freigabe sein, ist aber kein automatisches Gate.",
         "Kennzahlen können Teil eines Gates sein, das Gate ist aber die Regel, die darauf aufbaut."
       ]
@@ -58,14 +66,14 @@
       "typ": "multiple-choice",
       "frage": "Ein Legacy-Projekt hat 30 % Testabdeckung. Das Management will ein Gate „Abdeckung mindestens 80 %“. Was ist sinnvoller?",
       "optionen": [
-        "Das Gate auf **neuen und geänderten** Code anwenden: Neuer Code braucht Tests, die alte Abdeckung darf nicht sinken",
-        "Das Gate sofort für das ganze Projekt einschalten",
-        "Ganz auf Abdeckung als Kriterium verzichten"
+        "Neuer und geänderter Code braucht Abdeckung, die gesamte darf nicht sinken",
+        "Das Gate sofort für das ganze Projekt verbindlich einschalten",
+        "Ganz auf Testabdeckung als Kriterium für Gates verzichten"
       ],
       "korrekt": 0,
       "erklaerung": "Ein Gate für das Gesamtprojekt würde jeden Pull Request blockieren, bis jemand monatelang Tests nachgerüstet hat, oft wertlose. Das Prinzip „neuer Code ist sauber“ (*clean as you code*) verbessert die Codebasis stetig dort, wo gearbeitet wird. Werkzeuge wie SonarQube unterstützen das direkt.",
       "begruendungen": [
-        "Richtig.",
+        "So verbessert sich die Codebasis dort, wo gearbeitet wird (*clean as you code*), ohne jeden Pull Request zu blockieren.",
         "Das blockiert alle und fördert Tests, die nur Zeilen ausführen, ohne etwas zu prüfen.",
         "Als Signal für ungetesteten neuen Code ist Abdeckung nützlich."
       ]
@@ -112,30 +120,31 @@
         ]
       },
       "optionen": [
-        "Nein. Ohne besondere Angabe läuft ein Job nur, wenn alle Jobs unter `needs` erfolgreich waren",
-        "Ja, die Bedingung `if` ist ja erfüllt",
-        "Ja, aber mit einer Warnung"
+        "Nein, er wird übersprungen, weil `test` nicht erfolgreich war",
+        "Ja, denn die Bedingung unter `if` ist auf `main` erfüllt",
+        "Ja, er läuft, und die Pipeline wird gelb statt rot angezeigt"
       ],
       "korrekt": 0,
       "erklaerung": "Eine `if`-Bedingung ohne Statusfunktion wird implizit mit `success()` verknüpft. Nur mit `always()` oder `failure()` in der Bedingung würde der Job trotzdem laufen. Genau so entsteht das Gate: Ohne grüne Tests keine Auslieferung.",
       "begruendungen": [
-        "Richtig.",
-        "Die Bedingung wird implizit mit „alle Abhängigkeiten erfolgreich“ verknüpft.",
+        "Eine `if`-Bedingung ohne Statusfunktion wird implizit mit `success()` verknüpft. Ist ein Job unter `needs` fehlgeschlagen, wird `deploy` übersprungen.",
+        "Die Bedingung wird zusätzlich mit „alle Abhängigkeiten erfolgreich“ verknüpft. Nur `always()` oder `failure()` in `if` würden das ändern.",
         "Der Job wird übersprungen, nicht mit Warnung ausgeführt."
-      ]
+      ],
+      "hinweis": "Was gilt für einen Job mit `needs`, wenn in `if` keine Statusfunktion wie `always()` steht?"
     },
     {
       "typ": "multiple-choice",
       "frage": "Ein Gate ist oft ohne echten Grund rot, deshalb mergen Admins regelmässig an ihm vorbei. Was tust du?",
       "optionen": [
-        "Das Gate zuverlässig machen, z. B. flaky Tests beheben. Ein Gate, das man umgeht, schützt nicht",
+        "Das Gate zuverlässig machen, etwa flaky Tests beheben",
         "Allen Entwicklern Admin-Rechte geben, damit niemand warten muss",
-        "Das Gate behalten und das Umgehen dulden"
+        "Das Gate behalten und das Umgehen durch Admins weiter dulden"
       ],
       "korrekt": 0,
       "erklaerung": "Jedes Umgehen trainiert das Team, rote Signale zu ignorieren. Irgendwann geht ein echter Fehler durch. Entweder wird das Gate zuverlässig, oder man schafft es bewusst ab. Ein dauerhaft umgangenes Gate ist schlechter als keines, weil es falsche Sicherheit vortäuscht.",
       "begruendungen": [
-        "Richtig.",
+        "Ein Gate, das man umgeht, schützt nicht. Erst wenn Rot verlässlich ein echtes Problem bedeutet, hält sich das Team daran.",
         "Damit gäbe es faktisch kein Gate mehr.",
         "Das ist der schlechteste Zustand: Aufwand ohne Schutz."
       ]
@@ -147,12 +156,15 @@
       "luecken": [
         {
           "loesungen": [
-            "Quality Gate"
+            "Quality Gate",
+            "Quality-Gate"
           ]
         },
         {
           "loesungen": [
-            "Branch Protection"
+            "Branch Protection",
+            "Branch-Protection",
+            "Branch Protection Rules"
           ]
         }
       ],
@@ -162,7 +174,22 @@
         "Runner",
         "Artefakt"
       ],
-      "erklaerung": "Neuere GitHub-Projekte nutzen dafür auch *Rulesets*, die mehrere Branches auf einmal abdecken. Das Prinzip ist dasselbe."
+      "erklaerung": "Neuere GitHub-Projekte nutzen dafür auch *Rulesets*, die mehrere Branches auf einmal abdecken. Das Prinzip ist dasselbe.",
+      "hinweis": "Der erste Begriff ist allgemein, der zweite eine Einstellung pro Branch auf GitHub."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "nolint-gate-erklaeren",
+      "frage": "Ein Team führt das Gate „keine neuen `clang-tidy`-Funde“ mit allen verfügbaren Regeln ein. Nach zwei Wochen fügen Entwickler massenhaft `// NOLINT` ein, um es zu passieren. Was ist schiefgelaufen, und wie hättest du das Gate eingeführt?",
+      "kernpunkte": [
+        "Viele Regeln mit Fehlalarmen machen das Gate unzuverlässig",
+        "Ein Gate, das als Hindernis erlebt wird, wird umgangen und schützt nicht mehr",
+        "Einführen: erst messen und anzeigen, Regeln mit vielen Fehlalarmen abschalten",
+        "Dann verbindlich für neuen Code, Ausnahmen begründet und sichtbar"
+      ],
+      "musterantwort": "Mit allen Regeln auf einmal meldet `clang-tidy` viele Funde, die das Team für Fehlalarme hält. Das Gate ist damit nicht zuverlässig, und ein Gate, das als Hindernis erlebt wird, wird umgangen, hier mit `NOLINT`. Ich hätte erst gemessen und angezeigt, Regeln mit vielen Fehlalarmen abgeschaltet und dann nur für neuen Code verbindlich gemacht. Ausnahmen brauchen eine Begründung im Kommentar und sind im Review sichtbar.",
+      "erklaerung": "`clang-tidy` kann `NOLINT` auf bestimmte Prüfungen beschränken, etwa `// NOLINT(bugprone-narrowing-conversions)`. Ein pauschales `NOLINT` ohne Prüfungsname und Grund ist ein Warnsignal im Review.",
+      "hinweis": "Was sagt es über ein Gate, wenn das Team lieber Ausnahmen schreibt, als die Funde zu beheben?"
     }
   ],
   "praxis": "Gates sind Teamvereinbarungen in Code-Form. Als Senior schlägst du sie vor, begründest sie und sorgst dafür, dass sie zuverlässig sind. Typische Einführung: erst messen und anzeigen, dann für neuen Code verbindlich machen, dann langsam verschärfen. Und: Jede Ausnahme wird dokumentiert, nicht still übergangen.",

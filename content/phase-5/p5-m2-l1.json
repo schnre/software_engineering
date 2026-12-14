@@ -9,21 +9,29 @@
     "Verlorene und falsche Aufwecksignale vermeiden"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Ein Thread soll warten, bis ein anderer ihm Arbeit gibt. Fragt er in einer Schleife dauernd nach, belegt er einen ganzen Kern und liest ohne Sperre, ein Data Race. Ein `sleep` in der Schleife macht die Reaktion dagegen träge.",
+    "kern": "Eine **Condition Variable** lässt einen Thread schlafen, bis ein anderer ihn weckt. Sie arbeitet immer mit zwei Partnern:\n\n- einem **Mutex**, der die gemeinsamen Daten schützt,\n- einer **Bedingung** (Prädikat), die sagt, worauf gewartet wird, z. B. „Warteschlange nicht leer“.\n\n`cv.wait(lock, prädikat)` prüft die Bedingung unter der Sperre. Ist sie falsch, gibt `wait` den Mutex frei und schläft ein, beides in einem untrennbaren Schritt. Beim Aufwachen sperrt es wieder und prüft erneut.\n\nDie Bedingung ist nötig, weil das Wecken allein unzuverlässig ist: Ein Signal vor dem `wait` geht verloren, und `wait` darf auch ohne Signal zurückkehren (*spurious wakeup*). Der Erzeuger ändert die Daten unter demselben Mutex; `notify_one()` darf danach ausserhalb der Sperre stehen.",
+    "merksatz": "Condition Variable nie ohne Mutex und nie ohne Prädikat: Geweckt wird mit `notify`, entschieden wird mit der Bedingung.",
+    "spickzettel": [
+      "synchronisation"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Ein Verbraucher-Thread wartet so auf Daten: `while (warteschlange.empty()) {}`. Was ist das Problem?",
       "optionen": [
-        "Er belegt einen CPU-Kern zu 100 % mit Nichtstun, und ohne Synchronisation ist der Zugriff ein Data Race",
-        "Kein Problem, so reagiert der Thread am schnellsten",
-        "Die Schleife wird vom Compiler entfernt, deshalb wartet er gar nicht"
+        "Er verbrennt einen Kern mit Warten und liest ohne Sperre: Data Race",
+        "Kein Problem: So reagiert der Thread am schnellsten auf neue Daten",
+        "Der Compiler entfernt die Schleife, sonst wäre es in Ordnung"
       ],
       "korrekt": 0,
       "erklaerung": "Aktives Warten (*busy waiting*) verbrennt Energie und Rechenzeit, die anderen Threads fehlt. Und weil `empty()` ohne Sperre gelesen wird, darf der Compiler sogar annehmen, dass sich der Wert nie ändert. Das richtige Werkzeug ist eine **Condition Variable**: Der Thread schläft, bis ihn jemand weckt.",
       "begruendungen": [
-        "Richtig.",
-        "Schnell vielleicht, aber teuer und fehlerhaft.",
-        "Das kann bei einem Data Race tatsächlich passieren. Das Hauptproblem bleibt aber das Data Race selbst."
+        "Aktives Warten belegt einen Kern zu 100 %. Und `empty()` ohne Sperre zu lesen, während ein anderer Thread schreibt, ist ein Data Race.",
+        "Schnell vielleicht, aber ein Kern ist dauernd belegt, und der unsynchronisierte Zugriff bleibt ein Data Race.",
+        "Das kann bei einem Data Race tatsächlich passieren. Das Hauptproblem bleibt aber das Data Race selbst, dazu die verschwendete Rechenzeit."
       ]
     },
     {
@@ -91,12 +99,17 @@
       "luecken": [
         {
           "loesungen": [
-            "unique_lock"
+            "unique_lock",
+            "unique_lock<std::mutex>"
           ]
         },
         {
           "loesungen": [
-            "!daten_.empty()"
+            "!daten_.empty()",
+            "! daten_.empty()",
+            "daten_.size() > 0",
+            "daten_.size()>0",
+            "!this->daten_.empty()"
           ]
         }
       ],
@@ -106,7 +119,8 @@
         "!daten_.empty()",
         "daten_.empty()"
       ],
-      "erklaerung": "Die Bedingung beschreibt, **worauf** gewartet wird: dass Daten da sind. `lock_guard` geht nicht, weil `wait` den Mutex freigeben und wieder sperren können muss. Das kann nur `unique_lock`."
+      "erklaerung": "Die Bedingung beschreibt, **worauf** gewartet wird: dass Daten da sind. `lock_guard` geht nicht, weil `wait` den Mutex freigeben und wieder sperren können muss. Das kann nur `unique_lock`.",
+      "hinweis": "`wait` muss den Mutex zwischendurch freigeben können. Und die Bedingung beschreibt, wann es weitergehen darf."
     },
     {
       "typ": "fehler-finden",
@@ -124,21 +138,22 @@
         ]
       },
       "fehlerZeile": 3,
-      "erklaerung": "Ohne Bedingung gibt es zwei Fehler. Erstens: Wurde `notify_one` schon **vor** dem `wait` aufgerufen, ist das Signal verloren (*lost wakeup*), und der Thread schläft ewig, obwohl Daten da sind. Zweitens: `wait` darf auch ohne `notify` zurückkehren (*spurious wakeup*). Dann ist die Warteschlange womöglich leer. Mit Prädikat sind beide Fälle abgedeckt."
+      "erklaerung": "Ohne Bedingung gibt es zwei Fehler. Erstens: Wurde `notify_one` schon **vor** dem `wait` aufgerufen, ist das Signal verloren (*lost wakeup*), und der Thread schläft ewig, obwohl Daten da sind. Zweitens: `wait` darf auch ohne `notify` zurückkehren (*spurious wakeup*). Dann ist die Warteschlange womöglich leer. Mit Prädikat sind beide Fälle abgedeckt.",
+      "hinweis": "Woran erkennt `pop()` nach dem Aufwachen, dass wirklich Daten da sind?"
     },
     {
       "typ": "multiple-choice",
       "frage": "Warum muss `push` die Warteschlange unter dem Mutex ändern, obwohl `notify_one` ausserhalb der Sperre steht?",
       "optionen": [
-        "Sonst könnte die Änderung genau zwischen der Prüfung der Bedingung und dem Einschlafen des Verbrauchers passieren, und das Signal ginge verloren",
-        "Weil `notify_one` sonst eine Exception wirft",
-        "Muss es gar nicht, die Condition Variable synchronisiert selbst"
+        "Sonst kann die Änderung zwischen Prüfen und Einschlafen fallen",
+        "Weil `notify_one` ohne gesperrten Mutex undefiniert ist",
+        "Muss es nicht: Die Condition Variable synchronisiert die Daten"
       ],
       "korrekt": 0,
       "erklaerung": "`wait` prüft die Bedingung und schläft ein, ohne den Mutex dazwischen freizugeben. Nur wenn auch der Erzeuger unter demselben Mutex ändert, kann seine Änderung nicht in diese Lücke fallen. Die Condition Variable selbst schützt keine Daten.",
       "begruendungen": [
-        "Richtig.",
-        "`notify_one` wirft nicht.",
+        "Der Verbraucher prüft die Bedingung und schläft unter dem Mutex ein. Ändert der Erzeuger ohne Mutex, können Änderung und Signal genau in diese Lücke fallen: Das Signal geht verloren.",
+        "`notify_one` darf auch ohne Sperre aufgerufen werden, wie hier im Code. Geschützt werden müssen die Daten, nicht das Signal.",
         "Die Condition Variable weckt nur. Den Schutz der Daten übernimmt der Mutex."
       ]
     },
@@ -164,6 +179,18 @@
         }
       ],
       "erklaerung": "Zum sauberen Herunterfahren setzt man unter der Sperre ein Flag `beenden_ = true`, ruft `notify_all()` auf und nimmt das Flag ins Prädikat auf: `return beenden_ || !daten_.empty();`. Sonst warten Verbraucher womöglich ewig auf Daten, die nie kommen."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "herunterfahren-wecken",
+      "frage": "Ein Logger-Thread wartet mit `cv_.wait(lock, [&] { return !daten_.empty(); })` auf Meldungen. Beim Beenden des Programms ruft `main` `join()` auf den Logger-Thread auf, und das Programm hängt. Warum, und was änderst du?",
+      "kernpunkte": [
+        "Der Logger schläft im `wait`, weil keine Meldungen mehr kommen und das Prädikat falsch bleibt",
+        "Ein Flag wie `beenden_` unter dem Mutex setzen und ins Prädikat aufnehmen",
+        "Danach `notify_all()` aufrufen, damit der wartende Thread aufwacht und die Bedingung neu prüft"
+      ],
+      "musterantwort": "Der Logger wartet auf Daten, die nie mehr kommen. Sein Prädikat bleibt falsch, also schläft er weiter, und `join()` wartet ewig auf ihn. Abhilfe: Unter dem Mutex ein Flag `beenden_ = true` setzen, danach `notify_all()` aufrufen und das Prädikat zu `beenden_ || !daten_.empty()` erweitern. Nach dem Aufwachen verlässt der Logger seine Schleife, sobald `beenden_` gesetzt und die Warteschlange leer ist.",
+      "hinweis": "Worauf wartet der Logger genau, und kann diese Bedingung beim Herunterfahren noch wahr werden?"
     }
   ],
   "praxis": "Thread-sichere Warteschlangen sind das Rückgrat vieler Systeme: Logger, Netzwerkempfang, Verarbeitungsketten. Im Review prüfst du bei jeder Condition Variable: Gibt es ein Prädikat? Wird die Bedingung unter demselben Mutex geändert? Wie wird beim Herunterfahren geweckt? Wer hier unsicher ist, nimmt besser eine bewährte Bibliothek als eine eigene Implementierung.",

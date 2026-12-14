@@ -9,21 +9,26 @@
     "Oszilloskop und Logikanalysator gezielt nutzen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Viele Fehler auf Mikrocontrollern hängen vom Zeitverhalten ab: Race Conditions, verpasste Fristen, überlaufende Queues. Genau diese Fehler verschwinden oft, sobald man sie mit `printf` oder Breakpoints beobachtet. Man braucht deshalb Beobachtungsmittel, die das System kaum stören.",
+    "kern": "Jede Beobachtung kostet Zeit. Entscheidend ist, **wie viel** im Verhältnis zu den Abläufen, die man sehen will:\n\n- Eine UART-Ausgabe überträgt jedes Zeichen einzeln, bei 115 200 Baud in rund 87 µs. Wer darauf wartet, verschiebt alle Abläufe.\n- Ein Ringpuffer im RAM, den die Probe im Hintergrund ausliest, oder eine eigene Trace-Leitung kosten nur wenige Instruktionen pro Meldung.\n- Ein Pin, der beim Eintritt gesetzt und beim Austritt gelöscht wird, kostet einen Schreibbefehl. Mit Messgeräten sieht man daran Dauer und Jitter.\n\nAuch Messgeräte unterscheiden sich darin, was sie sehen: Ein Logikanalysator tastet nur 0 und 1 ab und dekodiert Protokolle. Ein Oszilloskop zeigt den tatsächlichen Spannungsverlauf.\n\nRTOS-Tracing zeichnet Kontextwechsel, ISRs und Queue-Operationen als Zeitleiste auf.",
+    "merksatz": "Beobachte so leise wie möglich: Je weniger die Messung das Zeitverhalten ändert, desto ehrlicher ist das Bild."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Ein Fehler tritt nur auf, wenn kein Debugger angeschlossen ist. Sobald du `printf` einfügst, verschwindet er. Wie nennt man das?",
       "optionen": [
-        "Einen **Heisenbug**: Die Beobachtung verändert das Zeitverhalten und damit den Fehler",
-        "Einen Compilerfehler",
-        "Einen Hardwaredefekt"
+        "Ein Heisenbug: Die Beobachtung verändert das Zeitverhalten",
+        "Ein Compilerfehler, der nur mit eingeschalteter Optimierung auftritt",
+        "Ein Hardwaredefekt, etwa ein Wackelkontakt auf der Platine"
       ],
       "korrekt": 0,
       "erklaerung": "Typische Ursachen sind Race Conditions, fehlendes `volatile`, Stacküberläufe oder nicht initialisierte Variablen. Ein `printf` über die UART kostet bei 115 200 Baud fast 90 µs pro Zeichen und verschiebt alle Zeitabläufe. Darum braucht man Verfahren, die das System kaum beeinflussen.",
       "begruendungen": [
-        "Richtig.",
-        "Der Compiler macht hier, was der Code verlangt.",
-        "Ein Hardwaredefekt würde nicht durch `printf` verschwinden."
+        "Debugger und `printf` verschieben die Zeitabläufe, und damit verschwindet etwa eine Race Condition. Der Name spielt auf Heisenberg an: Das Messen verändert das Gemessene.",
+        "Optimierung kann einen Fehler sichtbar machen, ist aber selten selbst schuld. Meist steckt ein Fehler im Code dahinter, etwa fehlendes `volatile`.",
+        "Ein Hardwaredefekt würde nicht durch ein eingefügtes `printf` verschwinden."
       ]
     },
     {
@@ -55,17 +60,18 @@
         ]
       },
       "optionen": [
-        "Ein freier Pin zeigt mit einer einzigen Instruktion, wann die ISR läuft. Mit Oszilloskop oder Logikanalysator sieht man Dauer, Periode und Jitter",
-        "Das Makro schaltet eine Status-LED für den Benutzer",
-        "Es verlangsamt die ISR absichtlich"
+        "Ein freier Pin zeigt, wann die ISR läuft, für Messungen am Oszilloskop",
+        "Eine Status-LED zeigt dem Benutzer an, dass die Regelung arbeitet",
+        "Die Makros verzögern die ISR absichtlich, damit die Regelung stabil bleibt"
       ],
       "korrekt": 0,
       "erklaerung": "Pin-Toggling ist das einfachste und genaueste Zeit-Tracing, auf wenige Nanosekunden genau. Mit mehreren Pins sieht man auch das Zusammenspiel von ISRs und Tasks. Viele Boards haben dafür eigens einen Testpunkt-Header.",
       "begruendungen": [
-        "Richtig.",
+        "Ein Schreibbefehl ins BSRR kostet nur wenige Takte. Mit Oszilloskop oder Logikanalysator sieht man Dauer, Periode und Jitter der ISR.",
         "Eine LED würde man bei dieser Frequenz nicht blinken sehen.",
-        "Ein Schreibbefehl kostet nur wenige Takte."
-      ]
+        "Ein Schreibbefehl kostet nur wenige Takte und verzögert praktisch nichts."
+      ],
+      "hinweis": "Wie lange ist der Pin pro Aufruf gesetzt, und mit welchem Gerät könnte man das sichtbar machen?"
     },
     {
       "typ": "erklaerung",
@@ -76,14 +82,14 @@
       "typ": "multiple-choice",
       "frage": "Ein I²C-Sensor liefert manchmal falsche Werte. Du vermutest ein elektrisches Problem. Welches Messgerät nimmst du?",
       "optionen": [
-        "Ein **Oszilloskop**, um Flankensteilheit, Pegel und Störungen auf SDA und SCL zu sehen",
-        "Einen Logikanalysator, um die Bytes zu dekodieren",
-        "Ein Multimeter"
+        "Ein Oszilloskop, um Flanken, Pegel und Störungen zu sehen",
+        "Einen Logikanalysator, um die übertragenen Bytes zu dekodieren",
+        "Ein Multimeter, um die Spannung auf SDA und SCL zu messen"
       ],
       "korrekt": 0,
       "erklaerung": "Ein **Logikanalysator** zeigt nur 0 und 1 und dekodiert Protokolle. Perfekt für Logikfehler. Ob eine Flanke zu flach ist (zu schwache Pull-ups, zu lange Leitung) oder Störspitzen auftreten, sieht man nur mit dem **Oszilloskop**. Viele Oszilloskope können heute auch dekodieren.",
       "begruendungen": [
-        "Richtig.",
+        "Nur das Oszilloskop zeigt die analoge Signalform: zu flache Flanken durch schwache Pull-ups, Störspitzen, falsche Pegel.",
         "Er zeigt nur digitale Pegel, nicht die analoge Signalform.",
         "Ein Multimeter mittelt und zeigt keine schnellen Vorgänge."
       ]
@@ -99,6 +105,20 @@
         "Über die Feld-Telemetrie prüfen, ob die Abstürze verschwinden"
       ],
       "erklaerung": "Dieses Vorgehen setzt voraus, dass die Firmware vorbereitet ist: Fault-Handler, persistente Diagnosedaten, Versionsinformationen und das passende ELF mit Debug-Infos für jede ausgelieferte Version. Bewahre dieses ELF für jedes Release auf."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "printf-in-isr-erklaeren",
+      "frage": "Eine Regel-ISR verpasst gelegentlich ihre Periode von 100 µs. Ein Kollege will das untersuchen und baut `printf(\"ISR %lu\\n\", zeit)` über die UART mit 115 200 Baud in die ISR ein. Warum ist das keine gute Idee, und wie misst du stattdessen?",
+      "kernpunkte": [
+        "Ein UART-Zeichen dauert rund 87 µs, die Meldung ein Vielfaches der Periode",
+        "Die Messung verändert das Zeitverhalten und erzeugt oder versteckt den Fehler",
+        "Besser: Trace-Pin in der ISR setzen und löschen, mit Oszilloskop oder Logikanalysator messen",
+        "Alternativ RTT oder RTOS-Tracing, die nur wenige Instruktionen kosten"
+      ],
+      "musterantwort": "Bei 115 200 Baud dauert ein Zeichen rund 87 µs, die ganze Meldung also ein Vielfaches der Periode von 100 µs. Die Messung zerstört genau das Zeitverhalten, das untersucht werden soll, und kann den Fehler erzeugen oder verstecken. Besser setze ich am Anfang der ISR einen freien Pin und lösche ihn am Ende. Mit Oszilloskop oder Logikanalysator sehe ich dann Dauer, Periode und Ausreisser. Alternativ eignen sich RTT oder RTOS-Tracing.",
+      "erklaerung": "Dazu kommt: `printf` ist meist nicht für den Aufruf aus einer ISR gedacht, weil es Puffer und Sperren der Bibliothek benutzt. In ISRs gehört nur das Nötigste.",
+      "hinweis": "Wie lange dauert ein Zeichen bei 115 200 Baud im Vergleich zu 100 µs?"
     }
   ],
   "praxis": "Gute Diagnosefähigkeit wird eingebaut, nicht nachgerüstet: Logging mit Ebenen und geringem Overhead, Trace-Pins auf dem Board, RTT oder SWO herausgeführt, Fault-Handler, Zähler für verlorene Meldungen und volle Queues. Plane im Hardware-Design Testpunkte für die wichtigsten Signale mit ein. Das spart später Tage.",

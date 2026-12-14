@@ -1,0 +1,584 @@
+{
+  "$schema": "../../schema/spickzettel.schema.json",
+  "id": "ressourcen-und-besitz",
+  "titel": "Besitz, Lebenszeit, Smart Pointer, Rule of Zero",
+  "untertitel": "Wer gibt frei, und wie sagt der Code das?",
+  "phasen": [
+    2
+  ],
+  "einleitung": "Jede Ressource, ob Speicher, Datei, Mutex oder Socket, braucht genau einen klaren **Besitzer**, der sie freigibt. In modernem C++ drückt der **Typ** aus, wer besitzt und wer nur verweist.\n\nDie Entscheidungshilfe führt von der Situation zum passenden Werkzeug. Faustregel: zuerst Werte und Container, dann `unique_ptr`, erst danach `shared_ptr`. Alles, was nur verweist, besitzt nichts und darf nie länger leben als das Objekt.",
+  "entscheidung": {
+    "frage": "Was willst du ausdrücken?",
+    "zeilen": [
+      {
+        "wenn": "ein Objekt einfach als Teil einer Klasse oder Funktion brauchst",
+        "dann": "Als Wert",
+        "eintrag": "wert"
+      },
+      {
+        "wenn": "viele Elemente oder eine Grösse erst zur Laufzeit kennst",
+        "dann": "Container",
+        "eintrag": "container"
+      },
+      {
+        "wenn": "ein Heap-Objekt mit genau einem Besitzer brauchst, z. B. aus einer Fabrik",
+        "dann": "`std::unique_ptr`",
+        "eintrag": "unique-ptr"
+      },
+      {
+        "wenn": "den Besitz an eine andere Stelle übergeben willst",
+        "dann": "`std::move`",
+        "eintrag": "move"
+      },
+      {
+        "wenn": "mehrere Besitzer hast und offen ist, wer zuletzt fertig ist",
+        "dann": "`std::shared_ptr`",
+        "eintrag": "shared-ptr"
+      },
+      {
+        "wenn": "ein geteiltes Objekt beobachten willst, ohne es am Leben zu halten",
+        "dann": "`std::weak_ptr`",
+        "eintrag": "weak-ptr"
+      },
+      {
+        "wenn": "eine Funktion ein Objekt nur benutzen soll",
+        "dann": "Referenz als Parameter",
+        "eintrag": "referenz-parameter"
+      },
+      {
+        "wenn": "einen Ausschnitt aus Text oder einem Array nur lesen willst",
+        "dann": "`string_view` / `span`",
+        "eintrag": "view"
+      },
+      {
+        "wenn": "einen Mutex für einen Block sperren willst",
+        "dann": "`std::lock_guard`",
+        "eintrag": "lock-guard"
+      },
+      {
+        "wenn": "ein Handle aus einer C-Bibliothek verwalten willst",
+        "dann": "`unique_ptr` mit Deleter",
+        "eintrag": "unique-ptr-deleter"
+      },
+      {
+        "wenn": "eine eigene Ressource ohne passenden Standardtyp verwalten musst",
+        "dann": "Eigene RAII-Klasse",
+        "eintrag": "raii-klasse"
+      },
+      {
+        "wenn": "eine Klasse aus solchen Bausteinen zusammensetzt",
+        "dann": "Rule of Zero",
+        "eintrag": "rule-of-zero"
+      }
+    ]
+  },
+  "eintraege": [
+    {
+      "id": "wert",
+      "name": "Als Wert besitzen",
+      "kategorie": "Besitzen",
+      "kurz": "Das Objekt ist ein Member oder eine lokale Variable. Es lebt genau so lange wie sein Besitzer, ohne Heap und ohne Zeiger.",
+      "problem": "Unklare Lebenszeiten und vergessene `delete`: Ein Wert wird automatisch mit seinem Besitzer zerstört.",
+      "wann": [
+        "Die Grösse ist beim Kompilieren bekannt und nicht riesig",
+        "Das Objekt gehört fest zu genau einem Besitzer"
+      ],
+      "nichtWann": [
+        "Polymorphie über eine Basisklasse: Als Wert wird abgeschnitten (Slicing)",
+        "Sehr grosse Objekte als lokale Variablen: Der Stack ist klein"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "class Regler {",
+          "    Sensor sensor_;     // gehört dem Regler",
+          "    Filter filter_;",
+          "};"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 2,
+            "text": "Wird mit dem `Regler` erzeugt und zerstört, kein `new`, kein `delete`."
+          }
+        ]
+      },
+      "kosten": "Keiner. Kopieren und Verschieben folgen aus den Membern.",
+      "verwandt": [
+        "container",
+        "rule-of-zero"
+      ],
+      "lektionen": [
+        "p2-m1-l1",
+        "p2-m3-l3"
+      ]
+    },
+    {
+      "id": "container",
+      "name": "`std::vector` und andere Container",
+      "kategorie": "Besitzen",
+      "kurz": "Ein Container besitzt seine Elemente: kleines Verwaltungsobjekt im Besitzer, Daten auf dem Heap, Freigabe im Destruktor.",
+      "problem": "`new[]`/`delete[]` von Hand, zu grosse Arrays auf dem Stack und Lecks bei Exceptions.",
+      "wann": [
+        "Anzahl oder Grösse steht erst zur Laufzeit fest",
+        "Grosse Datenmengen, die nicht auf den Stack passen"
+      ],
+      "nichtWann": [
+        "Du hältst Referenzen oder Iteratoren auf Elemente, während der Container wächst: Sie werden ungültig"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "std::vector<double> messwerte(2'000'000);",
+          "double& erster = messwerte[0];",
+          "messwerte.push_back(1.0);  // erster kann jetzt hängen"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "16 MB auf dem Heap, auf dem Stack nur rund 24 Byte."
+          },
+          {
+            "zeile": 3,
+            "text": "Wächst der Vektor, verschiebt er die Elemente, und alte Verweise werden ungültig."
+          }
+        ]
+      },
+      "kosten": "Eine Heap-Allokation; Verweise auf Elemente überleben Änderungen am Container nicht immer.",
+      "verwandt": [
+        "wert",
+        "view"
+      ],
+      "lektionen": [
+        "p2-m1-l1",
+        "p2-m1-l2",
+        "p2-m6-l2"
+      ]
+    },
+    {
+      "id": "unique-ptr",
+      "name": "`std::unique_ptr`",
+      "kategorie": "Besitzen",
+      "kurz": "Genau ein Besitzer eines Heap-Objekts. Nicht kopierbar, nur verschiebbar, gibt im Destruktor frei. So klein und schnell wie ein roher Zeiger.",
+      "problem": "Rohe Zeiger mit dem Kommentar „Aufrufer muss löschen“ und doppeltes oder vergessenes `delete`.",
+      "wann": [
+        "Polymorphe Objekte, die über eine Basisklasse verwaltet werden",
+        "Fabrikfunktionen, die ein neues Objekt an den Aufrufer übergeben"
+      ],
+      "nichtWann": [
+        "Ein Wert oder Container würde genügen",
+        "Eine Funktion soll das Objekt nur benutzen: dann `T&`"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "std::unique_ptr<Sensor> erzeugeSensor() {",
+          "    return std::make_unique<Sensor>();",
+          "}",
+          "auto s = erzeugeSensor();"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Der Rückgabetyp sagt: Der Aufrufer wird Besitzer."
+          },
+          {
+            "zeile": 4,
+            "text": "Am Ende des Blocks gibt `s` den Sensor frei."
+          }
+        ]
+      },
+      "kosten": "Keine Laufzeitkosten gegenüber einem rohen Zeiger. Polymorphe Basisklassen brauchen einen virtuellen Destruktor.",
+      "verwandt": [
+        "move",
+        "shared-ptr",
+        "unique-ptr-deleter"
+      ],
+      "lektionen": [
+        "p2-m2-l3",
+        "p2-m4-l2"
+      ]
+    },
+    {
+      "id": "move",
+      "name": "Besitz übergeben mit `std::move`",
+      "kategorie": "Übergeben",
+      "kurz": "`std::move` kennzeichnet ein Objekt als verschiebbar. Der Move-Konstruktor übernimmt dann die Ressource, das Quellobjekt bleibt gültig, aber unspezifiziert zurück.",
+      "problem": "Teure Kopien von Objekten, die danach nicht mehr gebraucht werden, und nicht kopierbare Besitzer wie `unique_ptr`.",
+      "wann": [
+        "Ein lokales Objekt wird in einen Container oder Member übergeben und danach nicht mehr benutzt",
+        "Ein `unique_ptr` wechselt den Besitzer"
+      ],
+      "nichtWann": [
+        "Bei `return lokal;`: Das verhindert die Optimierung NRVO",
+        "Bei `const`-Objekten: Es wird still kopiert",
+        "Wenn du das Objekt danach noch liest"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "auto a = std::make_unique<Sensor>();",
+          "auto b = std::move(a);      // a ist jetzt nullptr",
+          "archiv.push_back(std::move(text));"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 2,
+            "text": "Erst der Move-Konstruktor von `unique_ptr` überträgt den Besitz."
+          },
+          {
+            "zeile": 3,
+            "text": "`text` ist danach gültig, aber leer oder unbestimmt."
+          }
+        ]
+      },
+      "kosten": "Das Quellobjekt darf nur noch zugewiesen, geleert oder zerstört werden. Move-Konstruktoren sollten `noexcept` sein.",
+      "verwandt": [
+        "unique-ptr",
+        "rule-of-zero"
+      ],
+      "lektionen": [
+        "p2-m3-l1",
+        "p2-m3-l2"
+      ]
+    },
+    {
+      "id": "shared-ptr",
+      "name": "`std::shared_ptr`",
+      "kategorie": "Besitzen",
+      "kurz": "Geteilter Besitz: Ein Kontrollblock zählt die Besitzer, der letzte gibt das Objekt frei.",
+      "problem": "Ein Objekt wird von mehreren Stellen gebraucht, und es ist nicht vorhersagbar, welche zuletzt fertig ist.",
+      "wann": [
+        "Mehrere Threads oder asynchrone Aufgaben nutzen dasselbe Objekt mit offenem Ende",
+        "Ein Cache gibt Objekte heraus, die länger leben können als der Cache-Eintrag"
+      ],
+      "nichtWann": [
+        "„Zur Sicherheit“: Das verschleiert, wem was gehört",
+        "Funktionsparameter, die nur lesen: dann `const T&`",
+        "Zwei Objekte halten sich gegenseitig: Zyklus und Leck"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "auto a = std::make_shared<Bild>();",
+          "auto b = a;   // Zähler 2",
+          "b.reset();    // Zähler 1, a besitzt noch"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Objekt und Kontrollblock in einer Allokation."
+          },
+          {
+            "zeile": 2,
+            "text": "Jede Kopie erhöht den Zähler atomar."
+          }
+        ]
+      },
+      "kosten": "Kontrollblock pro Objekt und atomare Zähleroperationen bei jeder Kopie. Lebenszeiten werden schwerer vorhersagbar.",
+      "verwandt": [
+        "unique-ptr",
+        "weak-ptr"
+      ],
+      "lektionen": [
+        "p2-m2-l3"
+      ]
+    },
+    {
+      "id": "weak-ptr",
+      "name": "`std::weak_ptr`",
+      "kategorie": "Beobachten",
+      "kurz": "Beobachtet ein von `shared_ptr` verwaltetes Objekt, ohne den Zähler zu erhöhen. `lock()` liefert einen `shared_ptr`, falls das Objekt noch lebt.",
+      "problem": "Zyklen aus `shared_ptr`, die nie freigegeben werden, und Beobachter, die ein Objekt künstlich am Leben halten.",
+      "wann": [
+        "Rückverweise, etwa vom Kind zu den Eltern",
+        "Caches und Beobachter, die nicht über die Lebenszeit bestimmen sollen"
+      ],
+      "nichtWann": [
+        "Das Objekt wird nicht von `shared_ptr` verwaltet",
+        "Klar ist, dass der Besitzer immer länger lebt: Dann genügt ein roher, nicht besitzender Zeiger"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "struct Beobachter {",
+          "    std::weak_ptr<Sensor> quelle;",
+          "    int lies() const {",
+          "        if (auto s = quelle.lock()) return s->wert;",
+          "        return -1;   // Sensor existiert nicht mehr",
+          "    }",
+          "};"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 2,
+            "text": "Hält den Sensor nicht am Leben."
+          },
+          {
+            "zeile": 4,
+            "text": "`lock()` liefert für die Dauer des Blocks einen echten Besitzer oder `nullptr`."
+          }
+        ]
+      },
+      "kosten": "Jeder Zugriff braucht `lock()` und eine Prüfung.",
+      "verwandt": [
+        "shared-ptr"
+      ],
+      "lektionen": [
+        "p2-m2-l3"
+      ]
+    },
+    {
+      "id": "referenz-parameter",
+      "name": "Referenz als Parameter",
+      "kategorie": "Verweisen",
+      "kurz": "`const T&` heisst: nur lesen, Objekt muss existieren. `T&` heisst: Objekt des Aufrufers verändern. Beide besitzen nichts.",
+      "problem": "Funktionen, die unnötig einen Smart Pointer verlangen und damit allen Aufrufern ein Besitzmodell aufzwingen.",
+      "wann": [
+        "Die Funktion benutzt das Objekt nur während des Aufrufs",
+        "Das Objekt muss existieren; `T*` nur, wenn `nullptr` erlaubt ist"
+      ],
+      "nichtWann": [
+        "Die Funktion speichert den Verweis über den Aufruf hinaus: Dann muss der Besitz geklärt sein",
+        "Rückgabe einer Referenz auf eine lokale Variable: Sie hängt sofort"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "void zeige(const Sensor& s);       // liest nur",
+          "void kalibriere(Sensor& s);        // verändert",
+          "void verbinde(Sensor* s);          // darf nullptr sein"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Funktioniert mit Wert, `unique_ptr` und `shared_ptr` des Aufrufers gleichermassen."
+          }
+        ]
+      },
+      "kosten": "Keiner, solange der Verweis den Aufruf nicht überlebt.",
+      "verwandt": [
+        "view",
+        "unique-ptr"
+      ],
+      "lektionen": [
+        "p2-m2-l1"
+      ]
+    },
+    {
+      "id": "view",
+      "name": "`std::string_view` und `std::span`",
+      "kategorie": "Verweisen",
+      "kurz": "Nicht besitzende Sicht auf zusammenhängende Daten: intern nur Zeiger und Länge.",
+      "problem": "Unnötige Kopien beim Übergeben von Text und Arrays an Funktionen, die nur lesen.",
+      "wann": [
+        "Funktionsparameter, die Text oder Arrays nur während des Aufrufs lesen"
+      ],
+      "nichtWann": [
+        "Als Member einer Klasse: Das Objekt überlebt die Daten leicht",
+        "Aus einem Temporärobjekt: Es stirbt am Ende des Ausdrucks"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "double mittelwert(std::span<const double> werte);",
+          "std::string_view sv = std::string(\"temp\");  // hängt sofort"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Nimmt `std::vector`, `std::array` und C-Arrays ohne Kopie."
+          },
+          {
+            "zeile": 2,
+            "text": "Undefined Behavior: Das temporäre `std::string` ist nach dieser Zeile zerstört."
+          }
+        ]
+      },
+      "kosten": "Keine Kopie, aber auch keine Garantie, dass die Daten noch leben.",
+      "verwandt": [
+        "referenz-parameter",
+        "container"
+      ],
+      "lektionen": [
+        "p2-m2-l1"
+      ]
+    },
+    {
+      "id": "lock-guard",
+      "name": "`std::lock_guard` und `std::scoped_lock`",
+      "kategorie": "RAII",
+      "kurz": "Sperrt einen Mutex im Konstruktor und gibt ihn im Destruktor frei, bei jedem Verlassen des Blocks.",
+      "problem": "Vergessene `unlock()`-Aufrufe bei frühen `return` oder Exceptions, die zu Deadlocks führen.",
+      "wann": [
+        "Ein Mutex soll für genau einen Block gesperrt sein",
+        "Mehrere Mutexe gleichzeitig: `std::scoped_lock` sperrt sie ohne Deadlock"
+      ],
+      "nichtWann": [
+        "Du musst zwischendurch entsperren oder mit einer Condition Variable warten: dann `std::unique_lock`"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "bool abheben(int betrag) {",
+          "    std::lock_guard sperre(m);",
+          "    if (betrag > konto) return false;",
+          "    konto -= betrag;",
+          "    return true;",
+          "}"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 2,
+            "text": "Sperrt hier."
+          },
+          {
+            "zeile": 3,
+            "text": "Auch dieses frühe `return` gibt den Mutex frei."
+          }
+        ]
+      },
+      "kosten": "Keiner gegenüber `lock()`/`unlock()`; der gesperrte Bereich reicht bis zum Blockende.",
+      "verwandt": [
+        "raii-klasse"
+      ],
+      "lektionen": [
+        "p2-m2-l2"
+      ]
+    },
+    {
+      "id": "unique-ptr-deleter",
+      "name": "`unique_ptr` mit eigenem Deleter",
+      "kategorie": "RAII",
+      "kurz": "Ein `unique_ptr` kann statt `delete` eine beliebige Aufräumfunktion aufrufen, z. B. `fclose` für ein C-Handle.",
+      "problem": "Handles aus C-Bibliotheken (`FILE*`, SQLite, Hersteller-HAL), die von Hand geschlossen werden müssen.",
+      "wann": [
+        "Das Handle ist ein Zeiger und hat eine einzige Freigabefunktion",
+        "Du brauchst schnell RAII ohne eigene Klasse"
+      ],
+      "nichtWann": [
+        "Das Handle ist kein Zeiger, z. B. ein `int`-Dateideskriptor: dann eine eigene RAII-Klasse"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "struct DateiSchliessen {",
+          "    void operator()(std::FILE* f) const noexcept { std::fclose(f); }",
+          "};",
+          "using DateiPtr = std::unique_ptr<std::FILE, DateiSchliessen>;",
+          "DateiPtr f(std::fopen(\"log.txt\", \"w\"));"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 2,
+            "text": "Wird im Destruktor aufgerufen, aber nur, wenn der Zeiger nicht null ist."
+          },
+          {
+            "zeile": 5,
+            "text": "Verschiebbar, nicht kopierbar, schliesst automatisch."
+          }
+        ]
+      },
+      "kosten": "Ein kleiner Hilfstyp pro Handle-Art.",
+      "verwandt": [
+        "unique-ptr",
+        "raii-klasse"
+      ],
+      "lektionen": [
+        "p2-m2-l2"
+      ]
+    },
+    {
+      "id": "raii-klasse",
+      "name": "Eigene RAII-Klasse",
+      "kategorie": "RAII",
+      "kurz": "Konstruktor erwirbt, Destruktor gibt frei. Kopieren verbieten oder sauber definieren, Verschieben erlauben: Rule of Five an genau einer Stelle.",
+      "problem": "Ressourcen ohne passenden Standardtyp: Sockets, Dateideskriptoren, Hardware-Sperren.",
+      "wann": [
+        "Keine Standardklasse und kein `unique_ptr` mit Deleter passt",
+        "Die Ressource soll mit eigener Schnittstelle gekapselt werden"
+      ],
+      "nichtWann": [
+        "Ein Standardtyp passt schon: `vector`, `fstream`, `lock_guard`, `jthread`"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "class Socket {",
+          "public:",
+          "    explicit Socket(int fd) : fd_(fd) {}",
+          "    ~Socket() { if (fd_ >= 0) ::close(fd_); }",
+          "    Socket(const Socket&) = delete;",
+          "    Socket& operator=(const Socket&) = delete;",
+          "    Socket(Socket&& o) noexcept : fd_(std::exchange(o.fd_, -1)) {}",
+          "    Socket& operator=(Socket&& o) noexcept { std::swap(fd_, o.fd_); return *this; }",
+          "private:",
+          "    int fd_;",
+          "};"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 5,
+            "text": "Die erzeugte Kopie würde nur die Nummer kopieren, und zwei Objekte würden schliessen."
+          },
+          {
+            "zeile": 7,
+            "text": "Das Quellobjekt bekommt `-1` und schliesst nichts mehr."
+          },
+          {
+            "zeile": 8,
+            "text": "Der alte Socket landet in `o` und wird mit ihm geschlossen."
+          }
+        ]
+      },
+      "kosten": "Die heikle Logik steht einmal im Code und muss sorgfältig getestet werden.",
+      "verwandt": [
+        "lock-guard",
+        "unique-ptr-deleter",
+        "rule-of-zero"
+      ],
+      "lektionen": [
+        "p2-m2-l2",
+        "p2-m3-l3"
+      ]
+    },
+    {
+      "id": "rule-of-zero",
+      "name": "Rule of Zero",
+      "kategorie": "Entwurf",
+      "kurz": "Klassen, die Ressourcen nur über Member wie Container, Smart Pointer und RAII-Klassen besitzen, schreiben keine einzige spezielle Memberfunktion.",
+      "problem": "Handgeschriebene Destruktoren, Kopier- und Move-Operationen, die bei jedem neuen Member angepasst werden müssen, und still unterdrückte Move-Operationen.",
+      "wann": [
+        "Fast immer: bei jeder Klasse, die keine Ressource direkt verwaltet"
+      ],
+      "nichtWann": [
+        "Die Klasse ist selbst der RAII-Baustein für eine Ressource: dann Rule of Five",
+        "Du würdest einen Destruktor nur fürs Logging schreiben: Das unterdrückt die Move-Operationen"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "class Verbindung {",
+          "    std::string host_;",
+          "    std::vector<char> puffer_;",
+          "    Socket socket_;",
+          "};  // kein Destruktor, keine Kopier- oder Move-Funktionen"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 4,
+            "text": "Weil `Socket` nur verschiebbar ist, wird auch `Verbindung` automatisch nur verschiebbar."
+          }
+        ]
+      },
+      "kosten": "Keiner; das Verhalten der Klasse folgt aus ihren Membern.",
+      "verwandt": [
+        "wert",
+        "raii-klasse",
+        "move"
+      ],
+      "lektionen": [
+        "p2-m3-l3"
+      ]
+    }
+  ]
+}

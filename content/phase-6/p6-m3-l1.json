@@ -9,20 +9,25 @@
     "Typische Fehler bei Eingängen wie fehlende Pull-ups und Prellen erkennen"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Nach dem Reset ist ein Mikrocontroller auf Stromsparen eingestellt: Fast jede Peripherie ist abgeschaltet. Wer das nicht weiss, schreibt korrekte Register-Werte ins Leere und sucht stundenlang nach einem Fehler, den kein Debugger meldet.",
+    "kern": "Jede Peripherie braucht einen **Takt**. Er stammt aus einem Oszillator, wird über eine **PLL** vervielfacht und über Busse verteilt. Für jede Peripherie gibt es ein Freigabe-Bit, beim STM32 im *Reset and Clock Control* (RCC). Ohne Takt ignoriert die Peripherie Schreibzugriffe.\n\nEin **GPIO-Pin** (general purpose input/output) hat eine Betriebsart:\n\n- **Eingang**: Ohne äussere Beschaltung „schwebt“ er (*floating*) und liest Störungen. Ein **Pull-up** oder **Pull-down** gibt ihm einen definierten Ruhepegel.\n- **Ausgang Push-Pull** treibt aktiv High und Low, **Open-Drain** zieht nur nach Low.\n- **Alternativ-Funktion** übergibt den Pin einer Peripherie wie UART oder Timer.\n\nMechanische Taster **prellen**: Der Kontakt schliesst und öffnet in den ersten Millisekunden mehrmals. Einzelne Pins ändert man über Set-/Reset-Register wie `BSRR`, ohne vorher zu lesen.",
+    "merksatz": "Erst Takt an, dann Pin konfigurieren, Eingänge nie schweben lassen und Taster entprellen."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Du konfigurierst PA5 als Ausgang und setzt den Pin. Die LED bleibt dunkel, und die GPIO-Register lesen sich im Debugger immer als 0. Was ist die wahrscheinlichste Ursache?",
       "optionen": [
         "Der Takt für GPIO-Port A ist im RCC nicht eingeschaltet",
-        "Die LED ist kaputt",
+        "Der Pin ist als Eingang statt als Ausgang konfiguriert",
         "GPIO-Register kann man im Debugger grundsätzlich nicht lesen"
       ],
       "korrekt": 0,
       "erklaerung": "Um Strom zu sparen, sind nach dem Reset fast alle Peripherie-Takte **aus**. Ohne Takt ignoriert der Port jeden Schreibzugriff, und Lesen liefert 0. Der erste Schritt jeder Initialisierung ist deshalb das Einschalten des Takts, beim STM32 im *Reset and Clock Control* (RCC).",
       "begruendungen": [
-        "Richtig. Einer der häufigsten Anfängerfehler.",
-        "Möglich, aber dann liessen sich die Register trotzdem schreiben und lesen.",
+        "Nach dem Reset sind fast alle Peripherie-Takte aus. Ohne Takt ignoriert der Port Schreibzugriffe, und Lesen liefert 0.",
+        "Dann liessen sich die Register trotzdem schreiben und lesen. Dass alles 0 bleibt, spricht gegen den Pin-Modus.",
         "Der Debugger kann Register lesen, sofern die Peripherie getaktet ist."
       ]
     },
@@ -62,14 +67,14 @@
       "typ": "multiple-choice",
       "frage": "Warum schreibt man beim STM32 `GPIOA->BSRR = (1u << 5);` statt `GPIOA->ODR |= (1u << 5);`, wenn auch Interrupts Pins desselben Ports ändern?",
       "optionen": [
-        "`BSRR` setzt das Bit mit einem einzigen Schreibzugriff, ohne vorher zu lesen. Gleichzeitige Änderungen anderer Pins gehen nicht verloren",
+        "`BSRR` setzt das Bit, ohne vorher das Register zu lesen",
         "`BSRR` ist schneller, weil es ein 64-Bit-Register ist",
-        "`ODR` darf man nicht beschreiben"
+        "`ODR` darf man laut Referenzhandbuch nicht beschreiben"
       ],
       "korrekt": 0,
       "erklaerung": "In `BSRR` setzen die unteren 16 Bits Pins, die oberen 16 Bits löschen sie. Nullen bewirken nichts. Damit ist das Setzen oder Löschen einzelner Pins von Natur aus unteilbar, und das Lese-Ändere-Schreibe-Problem aus Modul 6.1 entfällt.",
       "begruendungen": [
-        "Richtig.",
+        "Ein einziger Schreibzugriff setzt genau die Bits, die 1 sind; Nullen bewirken nichts. Gleichzeitige Änderungen anderer Pins durch einen Interrupt gehen so nicht verloren.",
         "`BSRR` ist ein 32-Bit-Register.",
         "`ODR` lässt sich beschreiben, nur nicht unteilbar für einzelne Bits."
       ]
@@ -87,7 +92,8 @@
       },
       "luecken": [{ "loesungen": ["|="] }, { "loesungen": ["5"] }],
       "auswahl": ["|=", "=", "5", "16"],
-      "erklaerung": "Mit `=` statt `|=` würden alle anderen Takte auf diesem Bus abgeschaltet. Das Zurücklesen in Zeile 2 ist ein bekannter Trick: Laut Errata mancher STM32 braucht es nach dem Einschalten ein paar Takte, bevor die Peripherie reagiert."
+      "erklaerung": "Mit `=` statt `|=` würden alle anderen Takte auf diesem Bus abgeschaltet. Das Zurücklesen in Zeile 2 ist ein bekannter Trick: Laut Errata mancher STM32 braucht es nach dem Einschalten ein paar Takte, bevor die Peripherie reagiert.",
+      "hinweis": "Das Einschalten darf die anderen Bits in `AHB1ENR` nicht verändern, und die Lösch-Bits in `BSRR` beginnen bei Bit 16."
     },
     {
       "typ": "fehler-finden",
@@ -102,23 +108,37 @@
         ]
       },
       "fehlerZeile": 3,
-      "erklaerung": "Ist der Taster offen, hängt der Eingang in der Luft (*floating*) und fängt jede Störung ein. Mit internem Pull-up (`PUPDR` für Pin 0 auf `01`) liegt er definiert auf High, und ein Druck zieht ihn auf Low. Zeile 4 wertet dann richtig aus."
+      "erklaerung": "Ist der Taster offen, hängt der Eingang in der Luft (*floating*) und fängt jede Störung ein. Mit internem Pull-up (`PUPDR` für Pin 0 auf `01`) liegt er definiert auf High, und ein Druck zieht ihn auf Low. Zeile 4 wertet dann richtig aus.",
+      "hinweis": "Welchen Pegel hat PA0, solange der Taster offen ist?"
     },
     {
       "typ": "multiple-choice",
       "frage": "Ein Tastendruck löst manchmal drei oder vier Ereignisse aus. Was steckt dahinter?",
       "optionen": [
-        "Mechanisches Prellen: Der Kontakt schliesst und öffnet in den ersten Millisekunden mehrmals. Abhilfe ist Entprellen in Software oder ein RC-Glied",
-        "Ein Fehler im Interrupt-Controller",
-        "Zu niedrige Taktfrequenz"
+        "Der mechanische Kontakt prellt beim Schliessen",
+        "Der Interrupt-Controller meldet Flanken mehrfach",
+        "Die Taktfrequenz des Mikrocontrollers ist zu niedrig"
       ],
       "korrekt": 0,
       "erklaerung": "Mechanische Kontakte prellen typischerweise einige Millisekunden lang. In Software entprellt man, indem man einen Zustand erst übernimmt, wenn er z. B. 20 ms stabil war, oder indem man nach der ersten Flanke eine Weile nicht mehr reagiert. Der Zustand gehört in eine kleine Zustandsmaschine (Modul 10.4).",
       "begruendungen": [
-        "Richtig.",
-        "Der Interrupt-Controller meldet korrekt jede Flanke.",
+        "Ein mechanischer Kontakt schliesst und öffnet in den ersten Millisekunden mehrmals. Abhilfe ist Entprellen in Software oder ein RC-Glied.",
+        "Der Interrupt-Controller meldet korrekt jede Flanke. Es gibt tatsächlich mehrere.",
         "Ein schnellerer Takt würde noch mehr Flanken sehen."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "takt-zuerst",
+      "frage": "Ein neuer Treiber für UART2 sendet nichts. Im Debugger bleiben alle UART2-Register auf 0, obwohl der Code sie beschreibt. Was prüfst du zuerst, warum ist der Chip so gebaut, und welche Falle lauert bei der Korrektur?",
+      "kernpunkte": [
+        "Zuerst prüfen, ob der Takt für UART2 im RCC eingeschaltet ist",
+        "Nach dem Reset sind die meisten Peripherie-Takte aus, um Strom zu sparen",
+        "Mit `|=` einschalten, denn `=` schaltet die anderen Takte am Bus ab"
+      ],
+      "musterantwort": "Register, die sich nicht beschreiben lassen und als 0 gelesen werden, deuten auf eine Peripherie ohne Takt. Nach dem Reset sind fast alle Takte aus, damit der Chip wenig Strom braucht. Also prüfe ich zuerst das Freigabe-Bit für UART2 im RCC. Beim Einschalten nehme ich `|=`: Ein `=` würde alle anderen Peripherie-Takte am selben Bus abschalten, und dann fällt die nächste Peripherie aus.",
+      "erklaerung": "Danach kommen die nächsten Verdächtigen: Die Pins müssen auf die richtige Alternativ-Funktion gestellt sein, und für die Baudrate muss der Takt stimmen, den die Peripherie tatsächlich bekommt.",
+      "hinweis": "Was ist nach dem Reset mit den meisten Peripherie-Blöcken los, und wie liest sich eine Peripherie in diesem Zustand?"
     }
   ],
   "praxis": "Bei „Die Hardware tut nichts“ prüfst du in dieser Reihenfolge: Ist der Takt an? Ist der Pin im richtigen Modus und mit der richtigen Alternativfunktion? Stimmen Pull-ups? Erst danach lohnt sich der Blick in die eigene Logik. Im Debugger hilft eine Ansicht der Peripherie-Register (SVD-Datei), mit der du jedes Bit mit Namen siehst.",

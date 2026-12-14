@@ -9,19 +9,24 @@
     "Mit geänderten Entscheidungen richtig umgehen"
   ],
   "dauerMinuten": 5,
+  "theorie": {
+    "warum": "Code zeigt, *was* entschieden wurde, aber selten *warum*. Zwei Jahre später erinnert sich niemand mehr, und eine gute Entscheidung wird rückgängig gemacht oder eine schlechte bleibt, weil sich keiner traut.",
+    "kern": "Ein **Architecture Decision Record** (ADR, nach Michael Nygard) ist ein kurzes Dokument zu genau einer Entscheidung. Es hat einen festen Aufbau: Titel und Nummer, Status und Datum, **Kontext** (Problem und Randbedingungen), **Entscheidung** und **Konsequenzen** (was leichter und was schwerer wird, welche Alternativen verworfen wurden).\n\nADRs liegen im Repository, etwa unter `docs/adr/`, und werden wie Code per Pull Request besprochen.\n\nDer wichtigste Mechanismus: ADRs sind ein **Logbuch**. Sie zeigen, was zu welchem Zeitpunkt mit welchem Wissen entschieden wurde. Ändert sich eine Entscheidung, bleibt das alte ADR als Zeugnis stehen, und ein neues erklärt den neuen Stand.\n\nEin ADR lohnt sich für Entscheidungen, die viele betreffen oder schwer rückgängig zu machen sind.",
+    "merksatz": "Ein ADR hält das Warum fest, und alte ADRs bleiben als Logbuch stehen."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Zwei Jahre nach dem Projektstart fragt eine neue Kollegin, warum der interne Nachrichtenbus UDP statt TCP verwendet. Niemand erinnert sich. Was hätte geholfen?",
       "optionen": [
-        "Ein kurzes Dokument zur Entscheidung, mit Kontext, Begründung und Konsequenzen, abgelegt im Repository",
-        "Ein Kommentar `// UDP` im Code",
-        "Die Entscheidung im Chat zu besprechen"
+        "Ein kurzes Dokument zur Entscheidung mit Kontext und Begründung im Repository",
+        "Ein Kommentar `// UDP` an der Stelle im Code, wo der Bus geöffnet wird",
+        "Die Entscheidung damals ausführlich im Team-Chat zu besprechen"
       ],
       "korrekt": 0,
       "erklaerung": "Code zeigt, **was** entschieden wurde, aber selten **warum**. Ohne das Warum wird eine gute Entscheidung später rückgängig gemacht, oder eine schlechte nicht, weil niemand sich traut. Ein **Architecture Decision Record** (ADR) hält genau das fest.",
       "begruendungen": [
-        "Richtig.",
+        "Code zeigt, was entschieden wurde, aber selten warum. Ein Architecture Decision Record hält Kontext, Begründung und verworfene Alternativen fest, auffindbar neben dem Code.",
         "Der Kommentar sagt, was passiert, nicht warum, und nichts über verworfene Alternativen.",
         "Chats sind nach kurzer Zeit nicht mehr auffindbar."
       ]
@@ -70,14 +75,14 @@
       "typ": "multiple-choice",
       "frage": "Eine Entscheidung aus ADR 0007 wird zwei Jahre später geändert. Was passiert mit ADR 0007?",
       "optionen": [
-        "Es bleibt unverändert, bekommt aber den Status „Ersetzt durch 0023“. Das neue ADR 0023 erklärt die neue Entscheidung",
+        "Es bleibt, wie es ist, und bekommt den Status „Ersetzt durch 0023“",
         "Es wird überschrieben, damit nur der aktuelle Stand dokumentiert ist",
-        "Es wird gelöscht"
+        "Es wird gelöscht, weil es nicht mehr gilt und nur verwirrt"
       ],
       "korrekt": 0,
       "erklaerung": "ADRs sind ein **Logbuch**: Sie zeigen, was zu welchem Zeitpunkt mit welchem Wissen entschieden wurde. Diese Geschichte ist wertvoll, etwa wenn man verstehen will, warum ein Teil des Codes noch nach der alten Entscheidung gebaut ist.",
       "begruendungen": [
-        "Richtig.",
+        "ADRs sind ein Logbuch. Das neue ADR 0023 erklärt die neue Entscheidung, das alte zeigt weiter, was damals mit welchem Wissen entschieden wurde.",
         "Dann geht verloren, warum es früher anders war.",
         "Auch Löschen zerstört die Nachvollziehbarkeit."
       ]
@@ -98,9 +103,9 @@
       ],
       "erklaerung": "Ein ADR lohnt sich für Entscheidungen, die schwer rückgängig zu machen sind, viele betreffen oder später Fragen aufwerfen werden. Eine gute Faustregel: Wenn die Diskussion im Team länger als eine halbe Stunde dauerte, sollte das Ergebnis aufgeschrieben werden.",
       "begruendungen": [
-        "Richtig. Betrifft alle und ist teuer zu ändern.",
-        "Richtig. Eine Querschnittsentscheidung für die ganze Codebasis.",
-        "Richtig. Lizenz, Pflege und Kopplung sind langfristige Fragen.",
+        "Das Build-System betrifft alle im Team und ist später sehr teuer zu ändern.",
+        "Die Fehlerbehandlung ist eine Querschnittsentscheidung, die sich durch die ganze Codebasis zieht.",
+        "Bei einer grossen Abhängigkeit sind Lizenz, Pflege und Kopplung langfristige Fragen, die man später nachlesen will.",
         "Das klärt ein Review in einem Satz."
       ]
     },
@@ -126,7 +131,8 @@
         "gelöscht",
         "archiviert"
       ],
-      "erklaerung": "Kleine Korrekturen wie Tippfehler oder ein fehlender Link sind natürlich erlaubt. Inhaltlich bleibt ein angenommenes ADR aber, wie es ist."
+      "erklaerung": "Kleine Korrekturen wie Tippfehler oder ein fehlender Link sind natürlich erlaubt. Inhaltlich bleibt ein angenommenes ADR aber, wie es ist.",
+      "hinweis": "Ein angenommenes ADR bleibt inhaltlich, wie es ist. Was passiert stattdessen, wenn sich die Entscheidung ändert?"
     },
     {
       "typ": "erklaerung",
@@ -149,6 +155,20 @@
         ]
       },
       "text": "Ein ADR muss nicht lang sein. Wichtig ist, dass jemand ohne Vorwissen versteht, was entschieden wurde und warum."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "adr-expected-erklaeren",
+      "frage": "Dein Team hat entschieden, Fehler mit `std::expected` statt mit Exceptions zu melden. Skizziere die Kernaussagen eines ADR dazu: Was gehört in Kontext, Entscheidung und Konsequenzen?",
+      "kernpunkte": [
+        "Kontext: Problem und Randbedingungen, etwa ein Zielsystem ohne Exceptions",
+        "Entscheidung: knapp, etwa „Fehler kommen als `std::expected<T, Fehler>` zurück“",
+        "Konsequenzen: was leichter und was schwerer wird, etwa sichtbare Fehlerpfade, aber mehr Prüfcode",
+        "Verworfene Alternativen mit Grund, etwa Exceptions oder `int`-Fehlercodes"
+      ],
+      "musterantwort": "Kontext: Die Firmware läuft auf Mikrocontrollern, auf denen Exceptions abgeschaltet sind, und Fehlerpfade sollen im Code sichtbar sein. Entscheidung: Funktionen, die fehlschlagen können, geben `std::expected<T, Fehler>` zurück. Konsequenzen: Fehlerpfade sind explizit und testbar, dafür braucht jeder Aufrufer Prüfcode. Verworfen: Exceptions, weil sie auf dem Ziel abgeschaltet sind, und `int`-Fehlercodes, weil man sie leicht ignoriert.",
+      "erklaerung": "Die verworfenen Alternativen sind oft der wertvollste Teil: Sie verhindern, dass dieselbe Diskussion in einem Jahr von vorne beginnt. Ein gutes ADR passt auf eine Bildschirmseite.",
+      "hinweis": "Was würde eine neue Kollegin in zwei Jahren wissen wollen, wenn sie fragt, warum es hier keine Exceptions gibt?"
     }
   ],
   "praxis": "ADRs sind eines der einfachsten Werkzeuge, mit denen ein Senior einem Team langfristig hilft. Ein guter Start: Bei der nächsten wichtigen Diskussion das Ergebnis als ADR vorschlagen, per Pull Request, damit alle es kommentieren können. Nach einigen Monaten hat das Projekt ein nachvollziehbares Gedächtnis, und neue Teammitglieder lesen sich in einer Stunde ein, statt wochenlang zu fragen.",

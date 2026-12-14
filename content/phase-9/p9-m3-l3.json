@@ -9,21 +9,29 @@
     "Eine neue Abhängigkeit kritisch bewerten"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Kaum ein C++-Projekt kommt ohne fremde Bibliotheken aus, etwa für Formatierung, Logging oder Tests. Wer sie einfach ins Repository kopiert, weiss nach zwei Jahren nicht mehr, welche Version drinsteckt und ob Sicherheitsfixes fehlen.",
+    "kern": "Es gibt mehrere Wege: Quellcode kopieren (**Vendoring**), beim Konfigurieren herunterladen (CMake **FetchContent**), einen **Paketmanager** wie vcpkg oder Conan nutzen oder Pakete der Linux-Distribution verwenden.\n\nEin Paketmanager löst drei Probleme: Er hält die **Version** sichtbar fest, er löst die **transitiven Abhängigkeiten** auf, und er kann gebaute Pakete **zwischenspeichern**. Reproduzierbar wird das erst, wenn die genauen Versionen im Repository stehen, in einer vcpkg-Baseline oder einem Conan-Lockfile. Dann baut derselbe Commit in einem Jahr mit denselben Bibliotheken.\n\nIn CMake merkst du davon wenig: vcpkg klinkt sich über eine Toolchain-Datei ein, gefunden wird mit `find_package`.\n\nJede neue Abhängigkeit ist eine langfristige Verpflichtung: Lizenz, Pflege, Sicherheitslücken und alles, was sie selbst mitbringt.",
+    "merksatz": "Eine Bibliothek holt man einmal ins Projekt, pflegen muss man sie jahrelang: Version festhalten, Lizenz prüfen, Updates bewusst einspielen.",
+    "spickzettel": [
+      "abhaengigkeiten"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Was ist der wichtigste Vorteil eines Paketmanagers wie vcpkg oder Conan gegenüber Quellcode, den man ins eigene Repository kopiert hat?",
       "optionen": [
-        "Versionen sind ausdrücklich festgelegt, Updates und mitgebrachte Abhängigkeiten werden verwaltet, und Binärpakete lassen sich zwischenspeichern",
-        "Der Code wird automatisch schneller",
-        "Man muss die Lizenzen der Bibliotheken nicht mehr beachten"
+        "Versionen sind festgelegt, mitgebrachte Abhängigkeiten werden aufgelöst",
+        "Der Code muss nie mehr selbst kompiliert werden, es gibt nur Binärpakete",
+        "Man muss sich um die Lizenzen der Bibliotheken nicht mehr selbst kümmern"
       ],
       "korrekt": 0,
       "erklaerung": "Kopierter Code (*Vendoring*) veraltet still: Niemand weiss mehr, welche Version es ist und ob Sicherheitsfixes fehlen. Ein Paketmanager macht die Version sichtbar, löst die Abhängigkeiten der Abhängigkeiten auf und kann vorgebaute Pakete wiederverwenden.",
       "begruendungen": [
-        "Richtig.",
-        "Der Code ist derselbe.",
-        "Lizenzen gelten immer, egal wie man die Bibliothek bekommt."
+        "Kopierter Code veraltet still: Niemand weiss mehr, welche Version es ist und ob Sicherheitsfixes fehlen. Ein Paketmanager macht die Version sichtbar und löst transitive Abhängigkeiten auf.",
+        "vcpkg baut standardmässig aus den Quellen, und Conan nutzt ein vorgebautes Paket nur, wenn es eines für das Profil gibt. Zwischenspeichern hilft, ersetzt das Kompilieren aber nicht.",
+        "Lizenzen gelten immer, egal wie man die Bibliothek bekommt. Ein Paketmanager kann sie höchstens auflisten."
       ]
     },
     {
@@ -114,15 +122,15 @@
       "typ": "multiple-choice",
       "frage": "Warum gehört eine `builtin-baseline` bzw. ein Lockfile ins Repository?",
       "optionen": [
-        "Damit jeder Build dieselben Versionen verwendet, heute wie in einem Jahr, lokal wie in der CI",
-        "Damit der Paketmanager schneller herunterlädt",
-        "Weil der Paketmanager sonst nicht startet"
+        "Damit jeder Build dieselben Versionen nutzt, lokal wie in der CI-Pipeline",
+        "Damit der Paketmanager Pakete schneller aus dem Cache laden kann",
+        "Weil der Paketmanager ohne diese Datei gar nicht starten kann"
       ],
       "korrekt": 0,
       "erklaerung": "Ohne feste Versionen kann derselbe Commit morgen mit einer neueren Bibliotheksversion bauen und sich anders verhalten. Das ist das Prinzip der reproduzierbaren Builds aus Modul 1.6. Updates passieren dann bewusst, in einem eigenen Pull Request, der die Tests durchläuft.",
       "begruendungen": [
-        "Richtig.",
-        "Die Geschwindigkeit bleibt gleich.",
+        "Ohne feste Versionen kann derselbe Commit morgen mit einer neueren Bibliothek bauen und sich anders verhalten. Das widerspricht reproduzierbaren Builds.",
+        "Die Download-Geschwindigkeit bleibt gleich. Es geht darum, welche Version geladen wird, nicht wie schnell.",
         "Die Paketmanager starten auch ohne, sind dann aber nicht reproduzierbar."
       ]
     },
@@ -142,9 +150,9 @@
       ],
       "erklaerung": "Jede Abhängigkeit ist eine langfristige Verpflichtung: Updates, Sicherheitslücken, Lizenzpflichten, Kompilierzeit. Besonders die Lizenz ist kritisch: Eine GPL-Bibliothek kann verlangen, dass das ganze Produkt unter GPL gestellt wird. Beliebtheit ist dagegen nur ein schwaches Signal.",
       "begruendungen": [
-        "Richtig. Das ist entscheidend für kommerzielle Produkte.",
-        "Richtig. Unbetreute Bibliotheken werden zum Sicherheitsrisiko.",
-        "Richtig. Eine kleine Bibliothek mit 40 Abhängigkeiten ist eine grosse Abhängigkeit.",
+        "Eine GPL-Bibliothek kann verlangen, dass das ganze ausgelieferte Produkt unter GPL gestellt wird. Das muss vor dem Einbinden geklärt sein.",
+        "Unbetreute Bibliotheken werden zum Sicherheitsrisiko, weil gemeldete Lücken niemand mehr schliesst.",
+        "Eine kleine Bibliothek mit 40 eigenen Abhängigkeiten ist in Wahrheit eine grosse Abhängigkeit.",
         "Sterne sagen wenig über Qualität, Pflege oder Lizenz aus."
       ]
     },
@@ -177,7 +185,22 @@
         "PREFIX_PATH",
         "OPTIONAL"
       ],
-      "erklaerung": "vcpkg klinkt sich über eine Toolchain-Datei ein, denselben Mechanismus wie beim Cross-Kompilieren. Mit Manifest installiert es beim Konfigurieren automatisch die Pakete aus `vcpkg.json`. `REQUIRED` sorgt dafür, dass ein fehlendes Paket sofort auffällt statt erst beim Linken."
+      "erklaerung": "vcpkg klinkt sich über eine Toolchain-Datei ein, denselben Mechanismus wie beim Cross-Kompilieren. Mit Manifest installiert es beim Konfigurieren automatisch die Pakete aus `vcpkg.json`. `REQUIRED` sorgt dafür, dass ein fehlendes Paket sofort auffällt statt erst beim Linken.",
+      "hinweis": "Mit welchem CMake-Mechanismus bindet man auch einen Cross-Compiler ein? Und was unterscheidet ein Paket, das gefunden werden kann, von einem, das gefunden werden muss?"
+    },
+    {
+      "typ": "erklaeren",
+      "id": "fetchcontent-master-erklaeren",
+      "frage": "Ein Teammitglied will eine JSON-Bibliothek einbinden und schlägt vor, mit FetchContent und `GIT_TAG master` einfach immer den neuesten Stand von GitHub zu laden. Was spricht dagegen, und was schlägst du vor?",
+      "kernpunkte": [
+        "`master` ändert sich: Derselbe Commit baut später mit anderem Bibliothekscode",
+        "Builds sind nicht reproduzierbar, Fehler tauchen ohne eigene Änderung auf",
+        "Eine feste Version angeben: Commit-Hash, Tag, Baseline oder Lockfile",
+        "Updates bewusst in einem eigenen Pull Request einspielen, der die Tests durchläuft"
+      ],
+      "musterantwort": "`master` ist ein beweglicher Stand: Derselbe Commit unseres Projekts baut nächste Woche womöglich mit anderem Bibliothekscode. Damit sind Builds nicht reproduzierbar, und Fehler tauchen auf, ohne dass wir etwas geändert haben. Besser ist eine feste Version, also ein Commit-Hash bei FetchContent oder ein Paketmanager mit Baseline oder Lockfile. Updates kommen dann bewusst in einem eigenen Pull Request, der die Tests durchläuft.",
+      "erklaerung": "Die CMake-Dokumentation rät für `GIT_TAG` zu einem Commit-Hash, weil Branches und sogar Tags nachträglich verschoben werden können. Ein Hash zeigt immer auf denselben Stand.",
+      "hinweis": "Was passiert beim Bauen eines alten Commits, wenn auf `master` der Bibliothek etwas Neues landet?"
     }
   ],
   "praxis": "Abhängigkeiten zu verwalten, ist eine Daueraufgabe: Versionen aktuell halten (z. B. mit Renovate oder Dependabot), auf Sicherheitsmeldungen reagieren, Lizenzen prüfen, eine SBOM erzeugen. Als Senior wirst du oft gefragt, ob eine neue Bibliothek „rein darf“. Die Fragen aus dieser Lektion sind eine gute Checkliste dafür, und die Antwort gehört in ein kurzes ADR.",

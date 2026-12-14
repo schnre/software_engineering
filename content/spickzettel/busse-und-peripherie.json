@@ -1,0 +1,333 @@
+{
+  "$schema": "../../schema/spickzettel.schema.json",
+  "id": "busse-und-peripherie",
+  "titel": "Busse und Peripherie: UART, SPI, I²C, CAN",
+  "untertitel": "Welche Schnittstelle für welche Verbindung",
+  "phasen": [
+    6
+  ],
+  "einleitung": "Die Schnittstellen unterscheiden sich vor allem in drei Fragen: **Woher kommt der Takt?** (asynchron oder vom Master), **Wie wird ein Gerät ausgewählt?** (Punkt zu Punkt, Chip-Select, Adresse, Identifier) und **Wie robust ist die Leitung?** (Logikpegel auf der Platine oder differentiell über Kabel).\n\nDie Entscheidungshilfe führt von der Aufgabe zur Schnittstelle. Jeder Eintrag zeigt ein Beispiel, den Preis und die Lektionen, in denen du es übst.",
+  "entscheidung": {
+    "frage": "Was willst du verbinden?",
+    "zeilen": [
+      {
+        "wenn": "genau zwei Geräte verbinden oder eine Debug-Konsole brauchst",
+        "dann": "UART",
+        "eintrag": "uart"
+      },
+      {
+        "wenn": "ein Gerät mit ±12-V-Schnittstelle anschliessen musst",
+        "dann": "UART über RS-232-Pegelwandler",
+        "eintrag": "rs485"
+      },
+      {
+        "wenn": "mehrere Geräte über lange Leitungen in der Industrie verbindest",
+        "dann": "RS-485, oft mit Modbus",
+        "eintrag": "rs485"
+      },
+      {
+        "wenn": "ein Display, Flash oder einen schnellen ADC auf der Platine anbindest",
+        "dann": "SPI",
+        "eintrag": "spi"
+      },
+      {
+        "wenn": "viele langsame Sensoren mit wenigen Pins anbinden willst",
+        "dann": "I²C",
+        "eintrag": "i2c"
+      },
+      {
+        "wenn": "mehrere Steuergeräte über Kabel in störender Umgebung vernetzt",
+        "dann": "CAN",
+        "eintrag": "can"
+      },
+      {
+        "wenn": "wichtige Nachrichten garantiert vor unwichtigen durchkommen sollen",
+        "dann": "CAN mit kleinen IDs für wichtige Nachrichten",
+        "eintrag": "can"
+      },
+      {
+        "wenn": "mehr als 8 Byte pro CAN-Nachricht brauchst",
+        "dann": "CAN FD",
+        "eintrag": "can"
+      },
+      {
+        "wenn": "bei hohen Datenraten Bytes verlierst oder die CPU nur noch Interrupts bedient",
+        "dann": "DMA",
+        "eintrag": "dma"
+      },
+      {
+        "wenn": "nur Datensalat empfängst",
+        "dann": "Baudrate, Format, SPI-Modus und TX/RX-Verdrahtung prüfen"
+      },
+      {
+        "wenn": "am I²C-Bus niemand antwortet",
+        "dann": "Pull-ups, Versorgung und 7-Bit- statt 8-Bit-Adresse prüfen",
+        "eintrag": "i2c"
+      }
+    ]
+  },
+  "eintraege": [
+    {
+      "id": "uart",
+      "name": "UART",
+      "kategorie": "Punkt zu Punkt",
+      "kurz": "Asynchron über zwei Datenleitungen (TX, RX) und Masse. Ohne Taktleitung: Beide Seiten müssen Baudrate und Rahmenformat kennen.",
+      "problem": "Zwei Geräte sollen einfach Bytes austauschen, etwa Mikrocontroller und PC, GPS- oder Funkmodul, oder eine Debug-Konsole.",
+      "wann": [
+        "Genau zwei Teilnehmer",
+        "Debug-Ausgaben und Kommandozeilen",
+        "Module mit fertigem Befehlssatz (GPS, Funk, Modem)"
+      ],
+      "nichtWann": [
+        "Viele Geräte am selben Leitungspaar: Dafür gibt es I²C oder CAN",
+        "Hohe Datenraten bei ungenauen Taktquellen auf beiden Seiten"
+      ],
+      "code": {
+        "sprache": "text",
+        "datei": "rahmen-8n1.txt",
+        "zeilen": [
+          "Ruhe  Start  D0 D1 D2 D3 D4 D5 D6 D7  Stopp  Ruhe",
+          "High  Low    ---- 8 Datenbits ----   High   High",
+          "",
+          "115 200 Baud / 10 Bit pro Rahmen = 11 520 Byte/s"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Niederwertigstes Bit zuerst. Das Startbit synchronisiert den Empfänger für genau dieses Byte."
+          },
+          {
+            "zeile": 4,
+            "text": "Mit 8 statt 10 Bit gerechnet, unterschätzt man den Bedarf um 20 %."
+          }
+        ]
+      },
+      "kosten": "Kein Bus, keine Adressen, keine Bestätigung. Fehler in Baudrate oder Verdrahtung (TX an TX) zeigen sich nur als Datensalat oder Stille.",
+      "verwandt": [
+        "rs485",
+        "spi"
+      ],
+      "lektionen": [
+        "p6-m5-l1"
+      ]
+    },
+    {
+      "id": "rs485",
+      "name": "Pegel: TTL, RS-232, RS-485",
+      "kategorie": "Physik",
+      "kurz": "UART beschreibt das Rahmenformat, nicht die Spannung. Auf der Platine 3,3-V-Logik, RS-232 mit ±12 V, RS-485 differentiell mit mehreren Teilnehmern.",
+      "problem": "Ein UART soll über ein längeres Kabel oder an ein Gerät mit anderem Pegel. Direkt verbunden, wird der Mikrocontroller im schlimmsten Fall zerstört.",
+      "wann": [
+        "RS-232: Anschluss an ältere Geräte mit serieller Schnittstelle, über einen Pegelwandler",
+        "RS-485: lange Leitungen in der Industrie, mehrere Teilnehmer, oft mit dem Protokoll Modbus"
+      ],
+      "nichtWann": [
+        "Kurze Strecken auf derselben Platine: Dann genügen die Logikpegel direkt"
+      ],
+      "code": {
+        "sprache": "text",
+        "datei": "verdrahtung.txt",
+        "zeilen": [
+          "MCU TX (3,3 V)  ->  Pegelwandler  ->  RS-232 TX (±12 V)",
+          "MCU TX         ->  RS-485-Treiber ->  A/B (differentiell)"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Nie direkt: ±12 V an einem 3,3-V-Pin kann ihn zerstören."
+          },
+          {
+            "zeile": 2,
+            "text": "Differentiell: Der Empfänger wertet die Spannungsdifferenz zwischen A und B aus, Störungen wirken auf beide Leitungen gleich."
+          }
+        ]
+      },
+      "kosten": "Ein zusätzlicher Treiber-Chip pro Teilnehmer. Bei RS-485 muss die Software regeln, wer wann sendet.",
+      "verwandt": [
+        "uart",
+        "can"
+      ],
+      "lektionen": [
+        "p6-m5-l1"
+      ]
+    },
+    {
+      "id": "spi",
+      "name": "SPI",
+      "kategorie": "Platine",
+      "kurz": "Synchron: Der Master liefert den Takt SCK, mit jedem Takt wandert ein Bit in jede Richtung (MOSI, MISO). Eine Chip-Select-Leitung pro Slave.",
+      "problem": "Ein Display, ein Flash-Speicher oder ein schneller ADC braucht viele Daten pro Sekunde, schneller als I²C es kann.",
+      "wann": [
+        "Hohe Datenraten auf der Platine (Display, Flash, SD-Karte, schnelle Sensoren)",
+        "Wenige Geräte, sodass eine CS-Leitung pro Gerät kein Problem ist",
+        "Gleichzeitig senden und empfangen (vollduplex)"
+      ],
+      "nichtWann": [
+        "Viele Geräte und wenige freie Pins: Jedes braucht eine eigene CS-Leitung",
+        "Lange Leitungen ausserhalb der Platine"
+      ],
+      "code": {
+        "sprache": "text",
+        "datei": "spi-modi.txt",
+        "zeilen": [
+          "Modus  CPOL  CPHA  Takt in Ruhe  abgetastet an",
+          "0      0     0     Low           erster (steigender) Flanke",
+          "1      0     1     Low           zweiter (fallender) Flanke",
+          "2      1     0     High          erster (fallender) Flanke",
+          "3      1     1     High          zweiter (steigender) Flanke"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Master und Slave müssen denselben Modus verwenden. Das Datenblatt des Slaves nennt ihn, oft nur als Timing-Diagramm."
+          },
+          {
+            "zeile": 2,
+            "text": "Modus 0 ist der häufigste."
+          }
+        ]
+      },
+      "kosten": "Vier Leitungen plus eine CS pro weiterem Gerät. Keine Adressen und keine Bestätigung: Ob der Slave überhaupt da ist, sieht man nur an den Daten.",
+      "verwandt": [
+        "i2c",
+        "dma"
+      ],
+      "lektionen": [
+        "p6-m5-l1"
+      ]
+    },
+    {
+      "id": "i2c",
+      "name": "I²C",
+      "kategorie": "Platine",
+      "kurz": "Zwei Open-Drain-Leitungen (SDA, SCL) mit Pull-ups für viele Geräte. Der Master adressiert per 7-Bit-Adresse, das Gerät bestätigt mit ACK.",
+      "problem": "Ein Dutzend langsamer Sensoren, Uhren und EEPROMs soll an einen Mikrocontroller, ohne für jedes Gerät eigene Pins zu opfern.",
+      "wann": [
+        "Viele langsame Geräte auf derselben Platine",
+        "Konfigurationsregister lesen und schreiben",
+        "Wenige Pins frei"
+      ],
+      "nichtWann": [
+        "Hohe Datenraten wie bei Displays oder Flash: SPI ist deutlich schneller",
+        "Lange Kabel: Die Leitungskapazität begrenzt die Strecke",
+        "Zwei Geräte mit derselben festen Adresse"
+      ],
+      "code": {
+        "sprache": "text",
+        "datei": "i2c-adresse.txt",
+        "zeilen": [
+          "Datenblatt: Schreibadresse 0x90  (Adresse samt R/W-Bit)",
+          "7-Bit-Adresse: 0x90 >> 1 = 0x48  (das erwarten die meisten Bibliotheken)",
+          "",
+          "i2cdetect -y 1   zeigt alle Adressen, die mit ACK antworten"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Die „8-Bit-Adresse“ ist die 7-Bit-Adresse um eins nach links geschoben, das R/W-Bit steht im niederwertigsten Bit."
+          },
+          {
+            "zeile": 4,
+            "text": "Zeigt die Tabelle gar nichts, fehlen oft die Pull-ups oder die Versorgung."
+          }
+        ]
+      },
+      "kosten": "Langsamer als SPI (typisch 100 kHz, 400 kHz, 1 MHz). Ein hängender Slave kann den ganzen Bus blockieren.",
+      "verwandt": [
+        "spi",
+        "can"
+      ],
+      "lektionen": [
+        "p6-m5-l2",
+        "p6-m3-l1"
+      ]
+    },
+    {
+      "id": "can",
+      "name": "CAN und CAN FD",
+      "kategorie": "Feldbus",
+      "kurz": "Differentiell über CAN-H und CAN-L, Abschluss mit 120 Ω an beiden Enden. Nachrichten tragen Identifier, die zugleich ihre Priorität sind.",
+      "problem": "Mehrere Steuergeräte in einem Fahrzeug oder einer Maschine sollen über Meter von Kabel neben Motoren zuverlässig Nachrichten austauschen, und jeder darf jederzeit senden.",
+      "wann": [
+        "Mehrere gleichberechtigte Steuergeräte",
+        "Störungsreiche Umgebung, längere Kabel",
+        "Wichtige Nachrichten müssen garantiert zuerst durchkommen"
+      ],
+      "nichtWann": [
+        "Grosse Datenmengen wie Bilder: Ethernet passt besser",
+        "Sensoren auf derselben Platine: I²C oder SPI sind einfacher"
+      ],
+      "code": {
+        "sprache": "text",
+        "datei": "arbitrierung.txt",
+        "zeilen": [
+          "ID 0x0F0 = 000 1111 0000",
+          "ID 0x120 = 001 0010 0000",
+          "             ^ erstes unterschiedliches Bit",
+          "0x0F0 sendet dominante 0 und gewinnt; 0x120 hört auf und sendet später"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 3,
+            "text": "Die IDs werden vom höchstwertigen Bit an verglichen."
+          },
+          {
+            "zeile": 4,
+            "text": "Verlustfrei: Die Nachricht mit der kleineren ID läuft ungestört weiter."
+          }
+        ]
+      },
+      "kosten": "Klassisches CAN: höchstens 8 Datenbyte pro Nachricht und 1 Mbit/s; CAN FD bis 64 Byte und höhere Datenrate. Transceiver-Chip und korrekter Abschluss nötig.",
+      "verwandt": [
+        "rs485",
+        "i2c"
+      ],
+      "lektionen": [
+        "p6-m5-l2"
+      ]
+    },
+    {
+      "id": "dma",
+      "name": "DMA für Schnittstellen",
+      "kategorie": "Entlastung",
+      "kurz": "Der DMA-Controller kopiert Daten zwischen Peripherie und Speicher, ohne dass die CPU jedes Byte anfasst.",
+      "problem": "Bei hohen Datenraten löst jedes Byte einen Interrupt aus. Die CPU ist dann hauptsächlich mit Abholen beschäftigt, und bei Verzögerungen gehen Bytes verloren.",
+      "wann": [
+        "Datenströme von UART, SPI oder ADC mit hoher Rate",
+        "Grosse Blöcke, etwa ein Bildschirminhalt über SPI",
+        "Empfang in einen Ringpuffer mit Halb- und Voll-Interrupt"
+      ],
+      "nichtWann": [
+        "Einzelne Bytes in grossen Abständen: Ein Interrupt pro Byte ist einfacher",
+        "Der Puffer könnte während der Übertragung ungültig werden (lokale Variable)"
+      ],
+      "code": {
+        "sprache": "text",
+        "datei": "ablauf.txt",
+        "zeilen": [
+          "Quelle: USART2->DR   Ziel: puffer[0..255]   Anzahl: 256",
+          "Halb-Interrupt  -> CPU verarbeitet puffer[0..127]",
+          "Voll-Interrupt  -> CPU verarbeitet puffer[128..255], DMA schreibt vorne weiter"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Die CPU konfiguriert nur Quelle, Ziel und Anzahl."
+          },
+          {
+            "zeile": 2,
+            "text": "Während die CPU die eine Hälfte verarbeitet, füllt der DMA die andere."
+          }
+        ]
+      },
+      "kosten": "Mehr Konfiguration und neue Fehlerklassen: Puffer muss leben, solange der DMA schreibt; auf Chips mit Cache muss der Cache passend behandelt werden.",
+      "verwandt": [
+        "uart",
+        "spi"
+      ],
+      "lektionen": [
+        "p6-m6-l2"
+      ]
+    }
+  ]
+}

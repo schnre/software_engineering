@@ -9,6 +9,14 @@
     "Fremde Actions sicher einbinden"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Viele Teams nutzen neben Jenkins auch GitHub Actions oder GitLab CI. Die Begriffe sind andere, die Konzepte dieselben: Auslöser, Jobs, Abhängigkeiten, Maschinen zum Bauen, Artefakte und Geheimnisse. Wer die Konzepte kennt, findet sich in jedem System schnell zurecht.",
+    "kern": "Ein **Workflow** ist eine YAML-Datei in `.github/workflows/`. `on:` legt fest, bei welchen Ereignissen er läuft, etwa `push` oder `pull_request`. Er besteht aus **Jobs**, und jeder Job aus **Steps**: einem Befehl (`run:`) oder einer fertigen Action (`uses:`).\n\nZwei Regeln bestimmen den Ablauf:\n\n- Jobs ohne `needs` starten **sofort und parallel**. Abhängigkeiten mit `needs` bilden die Reihenfolge.\n- Jeder Job läuft auf einem eigenen, frischen **Runner** und teilt kein Dateisystem mit anderen Jobs. Er beginnt leer, sogar ohne den Code des Repositorys. Ergebnisse gibt man über Artefakte oder Caches weiter.\n\nFremde Actions laufen mit Zugriff auf deinen Code und oft auf Secrets. Welcher Code geladen wird, bestimmt der Verweis nach dem `@`: Branches und Tags lassen sich verschieben, ein vollständiger Commit-Hash nicht.",
+    "merksatz": "Ohne `needs` parallel, jeder Job beginnt leer, und fremder Code wird auf einen Hash festgelegt.",
+    "spickzettel": [
+      "pipeline-stufen"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
@@ -21,7 +29,7 @@
       "korrekt": 0,
       "erklaerung": "Ein **Runner** ist die Maschine, auf der ein Job läuft. GitHub stellt fertige Runner bereit (`ubuntu-latest`, `windows-latest`, `macos-latest`). Für eigene Hardware wie Prüfstände oder spezielle Toolchains installiert man **self-hosted runner**, ganz ähnlich wie Jenkins-Agents.",
       "begruendungen": [
-        "Richtig.",
+        "Ein Runner ist die Maschine, auf der ein Job läuft, gewählt mit `runs-on`. Eigene Hardware bindet man als *self-hosted runner* an, ähnlich wie einen Jenkins-Agent.",
         "Ein Step ist ein einzelner Befehl innerhalb eines Jobs, eher wie ein `sh` in Jenkins.",
         "Ein Workflow entspricht einem Jenkinsfile."
       ]
@@ -102,16 +110,17 @@
       },
       "optionen": [
         "`build` und `lint` parallel, `test` erst nach erfolgreichem `build`",
-        "Alle drei nacheinander in der angegebenen Reihenfolge",
-        "Nur `build`, die anderen warten"
+        "Alle drei nacheinander in der Reihenfolge, in der sie in der Datei stehen",
+        "Nur `build`, weil `lint` und `test` auf ihn warten"
       ],
       "korrekt": 0,
       "erklaerung": "Ohne `needs` starten Jobs sofort und parallel. `needs` bildet die Abhängigkeiten und damit die Reihenfolge. So entsteht derselbe Graph, den man in Jenkins mit Stages und `parallel` baut.",
       "begruendungen": [
-        "Richtig.",
+        "Ohne `needs` starten Jobs sofort und parallel. `test` wartet wegen `needs: build`, bis `build` erfolgreich war.",
         "Die Reihenfolge in der Datei spielt keine Rolle.",
-        "`lint` hat keine Abhängigkeit und startet sofort."
-      ]
+        "`lint` hat kein `needs` und startet sofort."
+      ],
+      "hinweis": "Welche Jobs haben ein `needs`, und was gilt für Jobs ohne?"
     },
     {
       "typ": "lueckentext",
@@ -149,7 +158,8 @@
         "pull",
         "clone"
       ],
-      "erklaerung": "Ohne `actions/checkout` ist der Runner leer. Anders als Jenkins checkt GitHub Actions das Repository nicht automatisch aus."
+      "erklaerung": "Ohne `actions/checkout` ist der Runner leer. Anders als Jenkins checkt GitHub Actions das Repository nicht automatisch aus.",
+      "hinweis": "Die erste Lücke ist das Ereignis beim Hochladen von Commits, die zweite holt den Code auf den Runner."
     },
     {
       "typ": "erklaerung",
@@ -160,17 +170,31 @@
       "typ": "multiple-choice",
       "frage": "Warum empfiehlt GitHub, fremde Actions auf einen vollständigen Commit-Hash festzulegen (`uses: firma/action@3f9c2ab…`) statt auf `@main`?",
       "optionen": [
-        "Ein Branch oder Tag kann später auf anderen Code zeigen. Ein kompromittiertes Repository könnte so Schadcode in deine Pipeline bringen",
-        "Hashes werden schneller geladen",
-        "Mit `@main` funktioniert die Action nicht"
+        "Ein Tag oder Branch kann später auf anderen, womöglich bösartigen Code zeigen",
+        "Mit einem Hash wird die Action schneller geladen und zwischengespeichert",
+        "Mit `@main` lädt GitHub eine Action nur in öffentlichen Repositories"
       ],
       "korrekt": 0,
       "erklaerung": "Eine Action läuft mit Zugriff auf deinen Code und oft auf Secrets. Das ist ein **Lieferketten-Risiko**: Wird das Repository der Action übernommen, kann ein verschobener Tag beliebigen Code einschleusen. Das ist bereits passiert. Ein Commit-Hash ist unveränderlich. Tools wie Dependabot halten ihn aktuell.",
       "begruendungen": [
-        "Richtig.",
-        "Die Geschwindigkeit ist gleich.",
-        "`@main` funktioniert, ist aber ein Sicherheitsrisiko."
+        "Ein Commit-Hash ist unveränderlich. Wird das Repository der Action übernommen, kann ein verschobener Tag sonst Schadcode mit Zugriff auf Code und Secrets einschleusen.",
+        "Die Ladezeit ist gleich, es geht um Unveränderlichkeit.",
+        "`@main` funktioniert überall. Das Problem ist, dass sich der Inhalt jederzeit ändern kann."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "jobs-isoliert-erklaeren",
+      "frage": "Ein Workflow hat die Jobs `build` und `test`. `build` kompiliert nach `build/`, `test` hat `needs: build` und ruft `ctest --test-dir build` auf. Trotzdem meldet `test`, das Verzeichnis `build` gebe es nicht. Erkläre, warum, und wie du es löst.",
+      "kernpunkte": [
+        "Jeder Job läuft auf einem eigenen, frischen Runner",
+        "Jobs teilen kein Dateisystem, `needs` legt nur die Reihenfolge fest",
+        "Lösung: `build/` mit `upload-artifact` hochladen und in `test` mit `download-artifact` holen",
+        "Alternative: Build und Test als Steps im selben Job"
+      ],
+      "musterantwort": "`needs` sorgt nur dafür, dass `test` nach `build` startet. Jeder Job läuft aber auf einem eigenen, frischen Runner, und das Verzeichnis `build/` liegt auf dem Runner von `build`. Ich lade es in `build` mit `actions/upload-artifact` hoch und hole es in `test` mit `actions/download-artifact`. Ist die Trennung nicht nötig, lege ich Build und Test als Steps in denselben Job.",
+      "erklaerung": "In Jenkins teilen Stages auf demselben Agent den Workspace. Dieser Unterschied ist eine der häufigsten Stolperfallen beim Umstieg. Die Isolation hat aber einen Vorteil: Jeder Job startet in einer sauberen Umgebung.",
+      "hinweis": "Auf welcher Maschine läuft `test`, und was liegt dort beim Start?"
     }
   ],
   "praxis": "Viele Teams haben gleichzeitig Jenkins (für Hardware und interne Systeme) und GitHub Actions oder GitLab CI (für Open Source und Cloud). Wer die Konzepte kennt (Trigger, Jobs, Abhängigkeiten, Runner, Artefakte, Secrets), findet sich in jedem System schnell zurecht. Im Review achtest du bei Workflows auf feste Versionen von Actions, minimale Rechte (`permissions:`) und darauf, dass Secrets nicht in Pull Requests aus Forks gelangen.",

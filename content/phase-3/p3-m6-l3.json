@@ -9,6 +9,11 @@
     "Für ein Projekt einen passenden Sprachstandard begründen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "C++ ändert sich regelmässig. Wer nicht weiss, welcher Standard was gebracht hat, liest alten Code falsch, verwendet Sprachmittel, die der Projekt-Compiler nicht kann, oder verpasst einfachere Lösungen.",
+    "kern": "Seit C++11 erscheint der Standard in einem festen Takt (train model): Was bis zum Stichtag nicht fertig ist, fährt mit dem nächsten Zug. Entwickelt wird er von der ISO-Arbeitsgruppe WG21 über nummerierte Vorschläge (Papers).\n\nGrobe Orientierung:\n\n- **C++11** begründete das moderne C++, C++14 und C++17 bauten darauf auf.\n- **C++20** war wieder ein grosser Schritt mit mehreren neuen Sprachmitteln.\n- **C++23** und **C++26** bringen weitere Bibliothekstypen und neue Sprachmittel.\n\nEin veröffentlichter Standard heisst nicht, dass jeder Compiler ihn vollständig kann. Ob etwas verfügbar ist, fragt man im Code ab, z. B. `__cpp_concepts` für ein Sprachmittel oder `__cpp_lib_expected` aus `<version>` für einen Bibliothekstyp. In regulierten Projekten ist der Compiler qualifiziert, ein neuer Standard bedeutet dort einen Toolchain-Wechsel mit Kosten.",
+    "merksatz": "Was nutzbar ist, entscheiden Compiler und Abfragen im Code, nicht die Jahreszahl des Standards."
+  },
   "schritte": [
     {
       "typ": "zuordnen",
@@ -25,16 +30,16 @@
       "typ": "multiple-choice",
       "frage": "Was ist die wichtigste Neuerung von C++26 für Bibliotheksautoren und Serialisierung?",
       "optionen": [
-        "**Statische Reflexion**: Code kann zur Übersetzungszeit die Member eines Typs durchlaufen und daraus Code erzeugen",
-        "Ein Garbage Collector",
-        "Die Abschaffung von Zeigern"
+        "Statische Reflexion: Code kann beim Übersetzen die Member eines Typs durchlaufen",
+        "Ein optionaler Garbage Collector, der Speicherlecks in Bibliotheken automatisch verhindert",
+        "Contracts, die Vor- und Nachbedingungen beim Übersetzen vollständig beweisen"
       ],
       "korrekt": 0,
       "erklaerung": "Mit Reflexion (`^^T` liefert eine Beschreibung eines Typs) kann man Serialisierer, Enum-zu-String-Umwandlungen, Bindings und Vergleiche generisch schreiben, ohne Makros oder Codegeneratoren. Das wird viel Boilerplate in Embedded- und Kommunikationscode ersetzen, sobald die Compiler es unterstützen.",
       "begruendungen": [
-        "Richtig.",
-        "C++ hat keinen Garbage Collector und bekommt auch keinen.",
-        "Zeiger bleiben, Rückwärtskompatibilität ist ein Grundprinzip."
+        "Mit Reflexion (`^^T`) lassen sich Serialisierer und Enum-zu-String-Umwandlungen generisch schreiben, ohne Makros oder Codegeneratoren.",
+        "C++ hat keinen Garbage Collector. Die minimale GC-Unterstützung aus C++11 wurde mit C++23 sogar entfernt.",
+        "Contracts kommen mit C++26, prüfen Bedingungen aber vor allem zur Laufzeit und helfen beim Serialisieren nicht."
       ]
     },
     {
@@ -60,32 +65,33 @@
         ]
       },
       "optionen": [
-        "Er verwendet `std::expected`, wenn die Standardbibliothek es anbietet, und sonst eine kompatible Bibliothek",
-        "Er prüft, ob der Code Exceptions verwendet",
-        "Er wählt die C++-Version beim Übersetzen"
+        "Er nimmt `std::expected`, wenn die Standardbibliothek es anbietet, sonst eine kompatible Bibliothek",
+        "Er schaltet den Compiler automatisch auf C++23 um, falls `__cpp_lib_expected` noch nicht definiert ist",
+        "Er prüft, ob das Projekt Exceptions verwendet, und wählt danach die Fehlerbehandlung"
       ],
       "korrekt": 0,
       "erklaerung": "Der Header `<version>` stellt alle Bibliotheks-Feature-Makros bereit. Das Muster erlaubt es, neue Typen früh zu verwenden und mit älteren Toolchains kompatibel zu bleiben. In Embedded-Projekten mit mehreren Compilern (GCC für das Ziel, Clang für Tests) ist das häufig nötig.",
       "begruendungen": [
-        "Richtig.",
-        "Es geht um die Verfügbarkeit eines Bibliothekstyps.",
-        "Die Sprachversion wird mit `-std=` gewählt, nicht im Code."
-      ]
+        "`<version>` definiert `__cpp_lib_expected`, wenn die Bibliothek `std::expected` kennt. Sonst greift der `#else`-Zweig mit einem kompatiblen Ersatz.",
+        "Die Sprachversion wird mit `-std=` gewählt. Präprozessor-Abfragen können sie nicht ändern.",
+        "Es geht um die Verfügbarkeit eines Bibliothekstyps, nicht um Exceptions."
+      ],
+      "hinweis": "Was stellt `<version>` bereit, und wann ist die Bedingung in Zeile 3 wahr?"
     },
     {
       "typ": "multiple-choice",
       "frage": "Ein Embedded-Projekt verwendet einen zertifizierten Compiler, der C++17 unterstützt. Das Team möchte Concepts verwenden. Was ist die beste Reaktion?",
       "optionen": [
-        "Die Vorteile gegen die Kosten eines Toolchain-Wechsels und einer neuen Zertifizierung abwägen. Bis dahin `if constexpr` und `static_assert` mit Type Traits verwenden",
-        "Sofort auf den neuesten GCC wechseln",
-        "Concepts mit Makros nachbauen"
+        "Nutzen gegen Kosten von Toolchain-Wechsel und Requalifizierung abwägen, bis dahin Traits nutzen",
+        "Sofort auf den neuesten GCC wechseln, weil neuere Compiler auch weniger Fehler haben",
+        "Concepts mit Präprozessor-Makros nachbauen, damit der Code später leicht umstellbar ist"
       ],
       "korrekt": 0,
       "erklaerung": "In regulierten Branchen (Modul 12.1) ist die Toolchain Teil der Qualifizierung. Ein Wechsel kostet Zeit und Geld. Viele Vorteile neuer Standards lassen sich mit älteren Mitteln teilweise erreichen. Eine solche Entscheidung gehört in einen ADR (Modul 10.7), mit Begründung und Zeitpunkt für die Überprüfung.",
       "begruendungen": [
-        "Richtig.",
-        "Das kann eine Zertifizierung ungültig machen.",
-        "Das ergibt schwer lesbaren Code ohne die eigentlichen Vorteile."
+        "In regulierten Projekten ist die Toolchain qualifiziert. `if constexpr`, `static_assert` und Type Traits holen viel vom Nutzen auch unter C++17.",
+        "Ein ungeplanter Wechsel kann die Qualifizierung ungültig machen und kostet Zeit und Geld.",
+        "Das ergibt schwer lesbaren Code ohne die eigentlichen Vorteile wie lesbare Fehlermeldungen."
       ]
     },
     {
@@ -94,7 +100,22 @@
       "text": "Ein neuer C++-Standard erscheint alle {{?}} Jahre. Ob ein Sprachmittel verfügbar ist, prüft man mit {{?}}.",
       "luecken": [{ "loesungen": ["drei"] }, { "loesungen": ["Feature-Test-Makros"] }],
       "auswahl": ["drei", "Feature-Test-Makros", "zwei", "Compilerwarnungen"],
-      "erklaerung": "Der Rhythmus seit C++11: 2011, 2014, 2017, 2020, 2023, 2026."
+      "erklaerung": "Der Rhythmus seit C++11: 2011, 2014, 2017, 2020, 2023, 2026.",
+      "hinweis": "Zähl die Jahre zwischen C++11, C++14 und C++17. Wie fragt man im Code ab, ob ein Compiler etwas kann?"
+    },
+    {
+      "typ": "erklaeren",
+      "id": "standard-wechsel-pruefen",
+      "frage": "Dein Team will von C++17 auf C++20 wechseln, vor allem wegen Concepts. Was klärst du, bevor ihr `-std=c++20` setzt, und warum reicht ein Blick auf die Compiler-Version nicht?",
+      "kernpunkte": [
+        "Alle eingesetzten Compiler müssen die gewünschten Features vollständig können",
+        "Auch statische Analyse, IDE und Tests müssen den Standard verstehen",
+        "In regulierten Projekten kostet der Wechsel eine Requalifizierung",
+        "Den konkreten Nutzen benennen, z. B. Concepts statt SFINAE"
+      ],
+      "musterantwort": "Ich prüfe für jeden eingesetzten Compiler, etwa GCC für das Ziel und Clang für Tests, ob er Concepts vollständig unterstützt, nicht nur die Versionsnummer. Statische Analyse, IDE und Formatierer müssen den neuen Code ebenfalls verstehen. In einem regulierten Projekt kommt die Requalifizierung der Toolchain dazu. Dem stelle ich den konkreten Nutzen gegenüber, etwa lesbarere Fehlermeldungen als mit SFINAE, und halte die Entscheidung in einem ADR fest.",
+      "erklaerung": "Die Unterstützungstabellen auf cppreference zeigen pro Feature, ab welcher Compiler-Version es verfügbar ist. Feature-Test-Makros wie `__cpp_concepts` bestätigen es im Build selbst.",
+      "hinweis": "Denk an alle Werkzeuge, die den Code lesen, nicht nur an einen Compiler."
     }
   ],
   "praxis": "Als Senior-Entwickler gestaltest du mit, welcher Standard im Projekt gilt und welche Sprachmittel erwünscht sind. Wichtig ist nicht, jede Neuerung sofort einzusetzen, sondern die wirksamsten: `span`, `optional`, `variant`, Concepts und `constexpr` machen Code sicherer und klarer. Ein Blick in die Konferenzvorträge (CppCon, Meeting C++, C++Now) hält dich auf dem Laufenden.",

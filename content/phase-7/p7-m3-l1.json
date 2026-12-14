@@ -9,21 +9,26 @@
     "Den Speicherbedarf zur Übersetzungszeit festlegen"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Ein Gerät, das jahrelang läuft, darf nicht nach Wochen ausfallen, weil eine Speicheranforderung scheitert. Auf dem PC fällt das kaum auf, im Feld ist es ein Ausfall, den kein Test gezeigt hat. Viele Embedded-Regelwerke verbieten deshalb dynamischen Speicher nach dem Start.",
+    "kern": "Ein allgemeiner Heap muss Blöcke **jeder Grösse** liefern. Nach vielen Anforderungen und Freigaben ist der freie Speicher in Lücken zerstückelt (**Fragmentierung**). Eine Anforderung braucht aber ein **zusammenhängendes** Stück. Wie lange die Suche danach dauert, ist ausserdem nicht vorhersagbar.\n\nOhne Heap legt man den Speicher **beim Bauen** fest: Objekte sind `static` oder global, und der Linker meldet, wenn das RAM nicht reicht. Wo Objekte zur Laufzeit entstehen und vergehen, hilft ein **Pool**: eine feste Anzahl Blöcke **gleicher** Grösse. Jeder freie Block passt für jede Anforderung, also entstehen keine unbrauchbaren Lücken. Der Pool hält nur rohe Bytes; ein Objekt wird erst bei Bedarf in einen Block hineinkonstruiert und beim Freigeben ausdrücklich zerstört.\n\nEin Pool kann leer werden. Das Design muss festlegen, was dann passiert. Und wie jede gemeinsame Datenstruktur braucht er Schutz, wenn mehrere Tasks ihn benutzen.",
+    "merksatz": "Gleich grosse Blöcke fragmentieren nicht, und Speicher, der beim Bauen feststeht, meldet Engpässe schon beim Linken."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Ein Gerät soll jahrelang ohne Neustart laufen. Warum ist `new`/`malloc` im laufenden Betrieb dort problematisch?",
       "optionen": [
-        "Fragmentierung kann irgendwann eine Anforderung scheitern lassen, obwohl genug Speicher frei ist, und die Laufzeit ist nicht vorhersagbar",
-        "Weil `new` auf Mikrocontrollern nicht existiert",
-        "Weil der Heap immer langsamer ist als der Stack"
+        "Fragmentierung kann eine Anforderung scheitern lassen, obwohl genug frei ist",
+        "`new` gibt es auf Mikrocontrollern nicht, der Compiler lehnt es dort ab",
+        "Der Heap ist grundsätzlich langsamer als der Stack und bremst die Regelung aus"
       ],
       "korrekt": 0,
       "erklaerung": "Nach vielen Anforderungen und Freigaben unterschiedlicher Grösse ist der freie Speicher in kleine Lücken zerstückelt (**Fragmentierung**). Eine grössere Anforderung scheitert dann, vielleicht erst nach Wochen im Feld. Dazu kommt die schwankende Laufzeit. Darum verbieten MISRA C++, AUTOSAR C++14 und viele Firmenregeln dynamischen Speicher nach der Initialisierung.",
       "begruendungen": [
-        "Richtig.",
-        "`new` funktioniert, wenn ein Heap eingerichtet ist.",
-        "Die Geschwindigkeit ist nicht das Hauptproblem, sondern die Vorhersagbarkeit."
+        "Nach vielen Anforderungen unterschiedlicher Grösse fehlt irgendwann ein zusammenhängendes Stück, vielleicht erst nach Monaten. Dazu kommt die schwankende Laufzeit der Suche.",
+        "`new` funktioniert, sobald ein Heap eingerichtet ist. Das Problem zeigt sich erst im Langzeitbetrieb.",
+        "Die Geschwindigkeit ist nicht das Hauptproblem, sondern die Vorhersagbarkeit von Erfolg und Laufzeit."
       ]
     },
     {
@@ -61,17 +66,18 @@
         ]
       },
       "optionen": [
-        "Er reserviert Platz für N Objekte und konstruiert sie bei Bedarf mit Placement-new in freien Blöcken. Ist der Pool leer, kommt `nullptr` zurück",
-        "Er ruft intern `new` für jedes Objekt auf",
-        "Er konstruiert sofort N Objekte vom Typ T"
+        "Er hält rohen Speicher für N Objekte und konstruiert sie erst in `erzeuge`",
+        "Er legt jedes Objekt mit einem gewöhnlichen `new` auf dem Heap an",
+        "Er konstruiert in seinem Konstruktor sofort N Objekte vom Typ `T`"
       ],
       "korrekt": 0,
       "erklaerung": "**Placement-new** (`new (p) T(...)`) konstruiert ein Objekt an einer vorgegebenen Adresse, ohne Speicher anzufordern. Gegenstück ist der explizite Destruktoraufruf. Der Speicher ist roh (`std::byte`), deshalb muss `T` keinen Standardkonstruktor haben. In echtem Code kommen Thread-Sicherheit und ein Smart Pointer mit eigenem Deleter hinzu.",
       "begruendungen": [
-        "Richtig.",
+        "`speicher_` enthält nur Bytes. `erzeuge` konstruiert mit Placement-new in einen freien Block und liefert `nullptr`, wenn keiner mehr frei ist.",
         "Es gibt kein gewöhnliches `new`, nur Placement-new in vorhandenen Speicher.",
-        "Konstruiert wird erst in `erzeuge`."
-      ]
+        "Der Konstruktor füllt nur die Liste der freien Indizes. Konstruiert wird erst in `erzeuge`."
+      ],
+      "hinweis": "Was steht in `speicher_`: fertige Objekte oder nur Bytes? Und was macht Zeile 9?"
     },
     {
       "typ": "fehler-finden",
@@ -87,22 +93,23 @@
         ]
       },
       "fehlerZeile": 3,
-      "erklaerung": "Wird eine Task nach dem Lesen von `anzahlFrei_` und vor dem Herunterzählen unterbrochen, lesen beide denselben Index. Prüfung und Entnahme (Zeilen 2 und 3) müssen zusammen atomar sein: mit einem Mutex, einem kurzen kritischen Abschnitt (`taskENTER_CRITICAL`) oder einer lockfreien Freiliste."
+      "erklaerung": "Wird eine Task nach dem Lesen von `anzahlFrei_` und vor dem Herunterzählen unterbrochen, lesen beide denselben Index. Prüfung und Entnahme (Zeilen 2 und 3) müssen zusammen atomar sein: mit einem Mutex, einem kurzen kritischen Abschnitt (`taskENTER_CRITICAL`) oder einer lockfreien Freiliste.",
+      "hinweis": "Welche Zeile liest gemeinsamen Zustand und verändert ihn, ohne dass eine andere Task dazwischen ausgeschlossen ist?"
     },
     {
       "typ": "multiple-choice",
       "frage": "Wie stellt man sicher, dass ein Objekt nicht versehentlich auf dem Heap landet?",
       "optionen": [
-        "`operator new` der Klasse löschen: `static void* operator new(std::size_t) = delete;`",
-        "Den Konstruktor privat machen",
-        "Das Objekt `const` deklarieren"
+        "In der Klasse `operator new` löschen (`= delete`)",
+        "Den Konstruktor der Klasse `private` machen",
+        "Das Objekt überall als `const` oder `constexpr` deklarieren"
       ],
       "korrekt": 0,
       "erklaerung": "Mit gelöschtem `operator new` scheitert `new Klasse` beim Übersetzen. Zusätzlich kann man im ganzen Projekt die globalen `operator new` so definieren, dass sie nach der Initialisierung einen Fehler auslösen, oder `malloc` beim Linken gar nicht mitliefern. Dann fällt jede versteckte Allokation sofort auf, auch in Bibliotheken.",
       "begruendungen": [
-        "Richtig.",
-        "Dann kann man es auch nicht statisch anlegen.",
-        "`const` sagt nichts über den Speicherort."
+        "Dann scheitert jeder Ausdruck `new Klasse` schon beim Übersetzen, statische und lokale Objekte bleiben aber erlaubt.",
+        "Dann kann man das Objekt auch nicht mehr statisch oder lokal anlegen.",
+        "`const` und `constexpr` sagen nichts darüber, wo ein Objekt liegt."
       ]
     },
     {
@@ -120,9 +127,24 @@
       "typ": "lueckentext",
       "frage": "Ergänze.",
       "text": "Ein Pool mit Blöcken gleicher Grösse verhindert {{?}}. Objekte werden darin mit {{?}} konstruiert.",
-      "luecken": [{ "loesungen": ["Fragmentierung"] }, { "loesungen": ["Placement-new"] }],
+      "luecken": [{ "loesungen": ["Fragmentierung"] }, { "loesungen": ["Placement-new", "Placement new", "Placement-New"] }],
       "auswahl": ["Fragmentierung", "Placement-new", "Speicherlecks", "malloc"],
-      "erklaerung": "Lecks verhindert ein Pool nicht von selbst. Wer vergisst freizugeben, hat irgendwann einen leeren Pool. Immerhin ist das deterministisch und leicht zu diagnostizieren: Man zählt die belegten Blöcke."
+      "erklaerung": "Lecks verhindert ein Pool nicht von selbst. Wer vergisst freizugeben, hat irgendwann einen leeren Pool. Immerhin ist das deterministisch und leicht zu diagnostizieren: Man zählt die belegten Blöcke.",
+      "hinweis": "Was passiert mit dem freien Speicher, wenn nur Blöcke einer Grösse kommen und gehen?"
+    },
+    {
+      "typ": "erklaeren",
+      "id": "fragmentierung-feld-erklaeren",
+      "frage": "Ein Gerät legt empfangene Nachrichten von 20 bis 900 Byte mit `new` an und gibt sie nach der Verarbeitung frei. Im Labor läuft es wochenlang. Im Feld scheitert nach Monaten eine Anforderung über 900 Byte, obwohl laut Statistik 30 KB frei sind. Erkläre das und schlage eine heapfreie Lösung vor.",
+      "kernpunkte": [
+        "Unterschiedlich grosse Blöcke zerstückeln den freien Speicher (Fragmentierung)",
+        "Es gibt kein zusammenhängendes freies Stück von 900 Byte, obwohl die Summe reicht",
+        "Lösung: Pools mit Blöcken fester Grösse, z. B. je einer für kleine und grosse Nachrichten",
+        "Blockzahl aus der Höchstzahl gleichzeitiger Nachrichten, Reaktion auf leeren Pool festgelegt"
+      ],
+      "musterantwort": "Die 30 KB sind in viele kleine Lücken zerstückelt, weil Nachrichten unterschiedlicher Grösse angelegt und freigegeben wurden. Eine Anforderung braucht aber 900 zusammenhängende Byte, und die gibt es nicht mehr. Besser sind Pools mit fester Blockgrösse, etwa einer mit 64-Byte- und einer mit 1-KB-Blöcken. Die Anzahl Blöcke leitet man aus der Höchstzahl gleichzeitiger Nachrichten ab und legt fest, was bei leerem Pool passiert.",
+      "erklaerung": "Im Labor fehlt oft die Mischung aus Grössen und die Laufzeit, die eine Fragmentierung sichtbar machen. Mit Pools wird der Engpass deterministisch: Man kann belegte Blöcke zählen und den vollen Fall gezielt testen.",
+      "hinweis": "Muss der freie Speicher für eine Anforderung nur insgesamt reichen oder an einem Stück vorhanden sein?"
     }
   ],
   "praxis": "In sicherheitskritischen Projekten ist der Speicherbedarf Teil der Architektur: Eine Tabelle legt fest, wie viele Nachrichten, Verbindungen oder Messwerte maximal gleichzeitig existieren, und daraus folgen die Pool- und Containergrössen. Was passiert, wenn ein Pool leer ist, muss entschieden sein: verwerfen, ältestes überschreiben oder in einen sicheren Zustand gehen.",

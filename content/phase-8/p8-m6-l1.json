@@ -9,19 +9,27 @@
     "Begründen, warum kleine Pull Requests besser sind"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Wie lange Branches leben, entscheidet, ob CI im Alltag funktioniert. Und wer Geräte ausliefert, muss alte Versionen oft jahrelang mit Fixes versorgen, ohne die neue Entwicklung mitzuliefern. Ohne klare Strategie gehen Fixes verloren, oder Merges werden zur Qual.",
+    "kern": "Alle Strategien beantworten zwei Fragen: **Wie lange** lebt Arbeit getrennt vom Hauptzweig? Und **von wo** wird ausgeliefert?\n\n- Je länger ein Branch lebt, desto mehr weicht er ab: mehr Konflikte, grössere Reviews, später entdeckte Integrationsfehler. Strategien für CI halten Branches deshalb kurz und verstecken Unfertiges hinter Feature Flags.\n- Werden alte Versionen gepflegt, bekommt jede einen eigenen **Release-Branch**. Ein Fix muss dann in **jede** betroffene Linie, sonst kehrt der Fehler mit der nächsten Version zurück. Einzelne Commits überträgt man gezielt; ein Merge würde die ganze neue Entwicklung mitbringen.\n\nAuch für Pull Requests gilt: klein schlägt gross. Bei wenigen hundert Zeilen findet ein Review Fehler, bei Tausenden bleibt es oberflächlich.",
+    "merksatz": "Branches kurz leben lassen, Pull Requests klein halten, und jeden Fix in jede gepflegte Linie bringen.",
+    "spickzettel": [
+      "pipeline-stufen"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Welche Branching-Strategie passt am besten zu Continuous Integration?",
       "optionen": [
-        "Trunk-based Development: sehr kurzlebige Branches, mindestens täglich in `main` integriert",
+        "Trunk-based Development mit sehr kurzlebigen Branches, täglich in `main`",
         "Feature-Branches, die bis zur Fertigstellung des ganzen Features leben",
         "Ein eigener Branch pro Entwickler, der einmal pro Monat gemergt wird"
       ],
       "korrekt": 0,
       "erklaerung": "CI heisst häufig integrieren. Das geht nur mit Branches, die Stunden bis wenige Tage leben. Grössere Funktionen werden in kleine Schritte zerlegt und bei Bedarf hinter einem Feature Flag versteckt.",
       "begruendungen": [
-        "Richtig.",
+        "CI heisst häufig integrieren. Das geht nur mit Branches, die Stunden bis wenige Tage leben. Unfertiges versteckt man hinter Feature Flags.",
         "Je länger ein Branch lebt, desto teurer wird das Zusammenführen.",
         "Das ist das Gegenteil von Continuous Integration."
       ]
@@ -58,14 +66,14 @@
       "typ": "multiple-choice",
       "frage": "Kunden nutzen Version 2.3. Auf `main` wird gerade 2.5 entwickelt. In 2.3 wird ein Sicherheitsfehler gefunden. Wie gehst du vor?",
       "optionen": [
-        "Fix auf `main` umsetzen und per `cherry-pick` auf `release/2.3` übernehmen (oder umgekehrt), dann von dort 2.3.1 bauen",
-        "Allen Kunden den aktuellen Stand von `main` ausliefern",
-        "Den Fix nur auf `release/2.3` umsetzen, `main` braucht ihn nicht"
+        "Fix auf `main` und per `cherry-pick` auf `release/2.3`, dann 2.3.1 bauen",
+        "Allen Kunden den aktuellen Stand von `main` als neue Version ausliefern",
+        "Den Fix nur auf `release/2.3` umsetzen, denn `main` wird ohnehin 2.5"
       ],
       "korrekt": 0,
       "erklaerung": "Der Fix muss in **beide** Linien, sonst taucht der Fehler in 2.5 wieder auf. Viele Teams fixen zuerst auf `main` (*upstream first*) und übertragen dann. So geht kein Fix verloren. `main` an Kunden auszuliefern, bringt ungetestete neue Funktionen mit.",
       "begruendungen": [
-        "Richtig.",
+        "Der Fix muss in beide Linien, sonst kommt der Fehler mit 2.5 zurück. Viele Teams fixen zuerst auf `main` (*upstream first*), es geht aber auch umgekehrt.",
         "`main` enthält unfertige und ungetestete Änderungen für 2.5.",
         "Dann käme der Fehler mit 2.5 zurück."
       ]
@@ -84,7 +92,8 @@
       "luecken": [
         {
           "loesungen": [
-            "switch"
+            "switch",
+            "checkout"
           ]
         },
         {
@@ -99,7 +108,8 @@
         "merge",
         "rebase"
       ],
-      "erklaerung": "`cherry-pick` kopiert einen einzelnen Commit auf den aktuellen Branch. `-x` fügt in die Commit-Nachricht einen Hinweis auf den Original-Commit ein. So lässt sich später nachvollziehen, woher der Fix kam. Ein `merge` von `main` würde alle Änderungen für 2.5 mitbringen."
+      "erklaerung": "`cherry-pick` kopiert einen einzelnen Commit auf den aktuellen Branch. `-x` fügt in die Commit-Nachricht einen Hinweis auf den Original-Commit ein. So lässt sich später nachvollziehen, woher der Fix kam. Ein `merge` von `main` würde alle Änderungen für 2.5 mitbringen.",
+      "hinweis": "Zuerst wechselst du auf den Release-Branch, dann kopierst du einen einzelnen Commit."
     },
     {
       "typ": "erklaerung",
@@ -110,17 +120,31 @@
       "typ": "multiple-choice",
       "frage": "Ein Branch lebt seit sechs Wochen und hat 3000 geänderte Zeilen. Welche Probleme sind zu erwarten?",
       "optionen": [
-        "Viele Konflikte beim Mergen, ein kaum noch sinnvoll prüfbares Review und spät entdeckte Integrationsfehler",
-        "Keine, Git kann jede Änderung automatisch zusammenführen",
-        "Nur, dass der Branch-Name veraltet ist"
+        "Viele Konflikte, ein kaum prüfbares Review und spät entdeckte Integrationsfehler",
+        "Keine, Git führt auch grosse Änderungen automatisch und korrekt zusammen",
+        "Vor allem wird der Build des Branches langsamer, weil er so viele einzelne Commits enthält"
       ],
       "korrekt": 0,
       "erklaerung": "In sechs Wochen hat sich `main` stark verändert. Konflikte, semantische Fehler und ein Review, das niemand gründlich machen kann, sind die Folge. Besser wäre es gewesen, früh Teilstücke zu integrieren. Jetzt hilft oft nur noch, den Branch nachträglich in kleinere Pull Requests zu zerlegen.",
       "begruendungen": [
-        "Richtig.",
-        "Git merkt textuelle Konflikte, aber keine semantischen.",
-        "Der Name ist das kleinste Problem."
+        "In sechs Wochen hat sich `main` stark verändert: Textkonflikte, semantische Fehler und ein Review, das niemand mehr gründlich machen kann.",
+        "Git erkennt textuelle Konflikte, aber keine semantischen.",
+        "Die Zahl der Commits beeinflusst die Build-Zeit kaum. Die Probleme liegen beim Integrieren und Prüfen."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "fix-nur-im-release-erklaeren",
+      "frage": "Ein Team pflegt die Versionen 3.1 und 3.2 für Kunden, auf `main` entsteht 4.0. Ein Entwickler behebt einen Sicherheitsfehler auf `release/3.1` und liefert 3.1.4 aus. Monate später taucht derselbe Fehler in 4.0 wieder auf. Erkläre, wie das passieren konnte und welche Regel es verhindert.",
+      "kernpunkte": [
+        "Der Fix wurde nur auf einer Linie gemacht, nicht auf `release/3.2` und `main`",
+        "Jede gepflegte Linie ist ein eigener Verlauf, Fixes wandern nicht von selbst",
+        "Regel: zuerst auf `main` fixen (*upstream first*), dann per `cherry-pick -x` übertragen",
+        "Jeder Fix wird gegen die Liste aller gepflegten Linien geprüft"
+      ],
+      "musterantwort": "Jede gepflegte Version ist ein eigener Verlauf. Der Fix stand nur auf `release/3.1` und wanderte weder nach `release/3.2` noch nach `main`, also kam der Fehler mit 4.0 zurück. Die Regel *upstream first* verhindert das: zuerst auf `main` fixen, dann mit `cherry-pick -x` in jede gepflegte Linie übertragen. Dazu gehört eine Liste der gepflegten Versionen, gegen die jeder Fix geprüft wird.",
+      "erklaerung": "`-x` vermerkt den Original-Commit in der Nachricht. So lässt sich später für jede Version nachweisen, welche Fixes sie enthält, etwa bei einer Sicherheitsmeldung.",
+      "hinweis": "Wie kommt ein Commit von `release/3.1` nach `main` und nach `release/3.2`?"
     }
   ],
   "praxis": "Die Branching-Strategie bestimmt, wie gut CI funktioniert. Wenn du in einem Team die Wahl hast, schlage kurze Branches und kleine Pull Requests vor. Bei Produkten mit gepflegten Altversionen gehört eine klare Regel dazu, wie Fixes übertragen werden, sonst verschwindet irgendwann ein Sicherheitsfix aus einer Version.",

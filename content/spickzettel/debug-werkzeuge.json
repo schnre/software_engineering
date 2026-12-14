@@ -1,0 +1,494 @@
+{
+  "$schema": "../../schema/spickzettel.schema.json",
+  "id": "debug-werkzeuge",
+  "titel": "Welches Werkzeug für welchen Fehler",
+  "untertitel": "gdb, Core Dump, Sanitizer, Valgrind, Warnungen, clang-tidy, bisect",
+  "phasen": [
+    4
+  ],
+  "einleitung": "Jedes Werkzeug sieht nur eine bestimmte Art von Fehler, und das zu einem bestimmten Zeitpunkt:\n\n- **Beim Übersetzen**: Compiler-Warnungen und clang-tidy finden Muster im Quelltext, ohne das Programm auszuführen.\n- **Beim Ausführen**: Sanitizer und Valgrind beobachten jeden Zugriff, finden aber nur, was die Tests tatsächlich auslösen.\n- **Nach dem Fehler**: gdb, Core Dumps und `git bisect` helfen, einen bekannten Fehler einzugrenzen.\n\nDie Entscheidungshilfe führt vom Symptom zum Werkzeug. Oft lohnt sich eine Kombination: Sanitizer in der CI, gdb für die Analyse.",
+  "entscheidung": {
+    "frage": "Was beobachtest du?",
+    "zeilen": [
+      {
+        "wenn": "ein Programm lokal abstürzt und du es selbst starten kannst",
+        "dann": "gdb",
+        "eintrag": "gdb"
+      },
+      {
+        "wenn": "eine Variable unerwartet einen falschen Wert bekommt",
+        "dann": "gdb mit Watchpoint",
+        "eintrag": "gdb"
+      },
+      {
+        "wenn": "der Absturz beim Kunden passiert und nicht nachstellbar ist",
+        "dann": "Core Dump mit passenden Symbolen",
+        "eintrag": "core-dump"
+      },
+      {
+        "wenn": "es in Version A ging und in Version B nicht mehr",
+        "dann": "`git bisect`",
+        "eintrag": "git-bisect"
+      },
+      {
+        "wenn": "der Fehler nur mit einer bestimmten grossen Eingabe auftritt",
+        "dann": "Eingabe halbieren bis zum minimalen Beispiel",
+        "eintrag": "halbieren"
+      },
+      {
+        "wenn": "Speicher überschrieben oder nach dem Freigeben benutzt wird",
+        "dann": "AddressSanitizer",
+        "eintrag": "asan"
+      },
+      {
+        "wenn": "sich das Verhalten mit der Optimierungsstufe oder durch eine Debug-Ausgabe ändert",
+        "dann": "UBSan und ASan",
+        "eintrag": "ubsan"
+      },
+      {
+        "wenn": "Ergebnisse mit mehreren Threads von Lauf zu Lauf schwanken",
+        "dann": "ThreadSanitizer",
+        "eintrag": "tsan"
+      },
+      {
+        "wenn": "du ein fremdes Binary ohne Neukompilierung prüfen musst",
+        "dann": "Valgrind",
+        "eintrag": "valgrind"
+      },
+      {
+        "wenn": "Fehlerklassen schon vor dem ersten Lauf ausschliessen willst",
+        "dann": "Compiler-Warnungen mit `-Werror`",
+        "eintrag": "warnungen"
+      },
+      {
+        "wenn": "Muster wie Use-after-move im ganzen Projekt finden willst",
+        "dann": "clang-tidy",
+        "eintrag": "clang-tidy"
+      }
+    ]
+  },
+  "eintraege": [
+    {
+      "id": "gdb",
+      "name": "gdb",
+      "kategorie": "Nach dem Fehler",
+      "kurz": "Hält ein laufendes Programm an und zeigt Zeile, Variablen und Aufrufstapel.",
+      "problem": "Mit `printf` rät man, wo Ausgaben hingehören, und übersetzt immer wieder neu.",
+      "wann": [
+        "Ein Absturz lässt sich lokal auslösen",
+        "Du willst den Ablauf Schritt für Schritt verfolgen",
+        "Ein Wert ändert sich unerwartet: Watchpoint"
+      ],
+      "nichtWann": [
+        "Der Fehler verschwindet im Debugger (Heisenbug): erst Sanitizer",
+        "Es geht um Data Races: Haltepunkte verändern das Timing"
+      ],
+      "code": {
+        "sprache": "bash",
+        "zeilen": [
+          "g++ -g -Og app.cpp -o app",
+          "gdb ./app",
+          "(gdb) break regler.cpp:42 if id_ == 7",
+          "(gdb) run",
+          "(gdb) bt",
+          "(gdb) watch obj.zustand_"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "`-g` schreibt Debug-Informationen, `-Og` hält den Code debugfreundlich."
+          },
+          {
+            "zeile": 3,
+            "text": "Bedingter Haltepunkt: nur beim interessanten Objekt."
+          },
+          {
+            "zeile": 5,
+            "text": "Aufrufstapel: Die Ursache liegt oft beim Aufrufer."
+          },
+          {
+            "zeile": 6,
+            "text": "Hält an, sobald jemand den Wert schreibt."
+          }
+        ]
+      },
+      "kosten": "Kaum Laufzeitkosten bis zum Haltepunkt. Optimierte Builds zeigen springende Zeilen und `<optimized out>`.",
+      "verwandt": [
+        "core-dump",
+        "asan"
+      ],
+      "lektionen": [
+        "p4-m3-l1"
+      ]
+    },
+    {
+      "id": "core-dump",
+      "name": "Core Dump",
+      "kategorie": "Nach dem Fehler",
+      "kurz": "Momentaufnahme des Prozessspeichers beim Absturz, nachträglich mit gdb auswertbar.",
+      "problem": "Abstürze beim Kunden lassen sich im Labor oft nicht nachstellen.",
+      "wann": [
+        "Der Absturz passiert im Feld, in der Nacht oder selten",
+        "Das exakt ausgelieferte Binary und seine Debug-Symbole sind archiviert"
+      ],
+      "nichtWann": [
+        "Symbole fehlen oder das Binary wurde neu gebaut: gdb zeigt `??` oder falsche Zeilen",
+        "Der Speicher enthält personenbezogene Daten und es gibt keine Regelung dafür"
+      ],
+      "code": {
+        "sprache": "bash",
+        "zeilen": [
+          "ulimit -c unlimited",
+          "coredumpctl gdb",
+          "gdb ./app core",
+          "addr2line -e app -f -C 0x11e9"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Erlaubt Core-Dateien in dieser Shell."
+          },
+          {
+            "zeile": 2,
+            "text": "Mit systemd-coredump: den letzten Absturz direkt öffnen."
+          },
+          {
+            "zeile": 3,
+            "text": "Ohne systemd: Binary und Core zusammen laden."
+          },
+          {
+            "zeile": 4,
+            "text": "Eine Adresse aus einem Log in Funktion und Zeile übersetzen."
+          }
+        ]
+      },
+      "kosten": "Speicherplatz für die Core-Dateien und eine Pipeline, die pro Release die Debug-Symbole aufbewahrt.",
+      "verwandt": [
+        "gdb"
+      ],
+      "lektionen": [
+        "p4-m3-l2"
+      ]
+    },
+    {
+      "id": "git-bisect",
+      "name": "`git bisect`",
+      "kategorie": "Eingrenzen",
+      "kurz": "Binäre Suche über Commits: findet den ersten schlechten Commit in etwa log₂(n) Schritten.",
+      "problem": "Zwischen einer guten und einer schlechten Version liegen Hunderte Commits.",
+      "wann": [
+        "Es gibt einen bekannten guten und einen bekannten schlechten Stand",
+        "Der Fehler lässt sich mit einem Skript automatisch prüfen"
+      ],
+      "nichtWann": [
+        "Der Fehler tritt nur zufällig auf: Ein einzelner grüner Lauf beweist dann nichts",
+        "Viele Commits dazwischen bauen nicht (dann mit `skip` oder Exit-Code 125)"
+      ],
+      "code": {
+        "sprache": "bash",
+        "zeilen": [
+          "git bisect start",
+          "git bisect bad",
+          "git bisect good v2.3",
+          "git bisect run ./teste.sh",
+          "git bisect reset"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 2,
+            "text": "Der aktuelle Stand ist fehlerhaft."
+          },
+          {
+            "zeile": 3,
+            "text": "Dieser Stand war in Ordnung."
+          },
+          {
+            "zeile": 4,
+            "text": "Exit-Code 0 heisst gut, 125 überspringen, sonst schlecht."
+          }
+        ]
+      },
+      "kosten": "Pro Schritt ein Build und ein Testlauf. Bei 400 Commits etwa neun.",
+      "verwandt": [
+        "halbieren"
+      ],
+      "lektionen": [
+        "p4-m3-l3"
+      ]
+    },
+    {
+      "id": "halbieren",
+      "name": "Eingabe halbieren",
+      "kategorie": "Eingrenzen",
+      "kurz": "Die fehlerauslösende Eingabe wiederholt verkleinern, bis ein minimales Beispiel übrig bleibt.",
+      "problem": "Der Fehler zeigt sich nur mit einer grossen Datei, Konfiguration oder Nachrichtenfolge.",
+      "wann": [
+        "Der Fehler ist mit einer bestimmten Eingabe zuverlässig reproduzierbar",
+        "Das minimale Beispiel soll danach als Testfall bleiben"
+      ],
+      "nichtWann": [
+        "Der Fehler braucht zwei weit getrennte Stellen: dann in kleineren Stücken verkleinern",
+        "Der Fehler ist nicht reproduzierbar: erst das klären"
+      ],
+      "code": {
+        "sprache": "bash",
+        "zeilen": [
+          "head -c 25M kunde.log > teil.log",
+          "./parser teil.log || echo \"Absturz bleibt\""
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Die erste Hälfte der Datei abtrennen."
+          },
+          {
+            "zeile": 2,
+            "text": "Stürzt es weiter ab, mit dieser Hälfte weitermachen, sonst mit der anderen."
+          }
+        ]
+      },
+      "kosten": "Wenige Durchläufe: 50 MB sind nach rund 25 Halbierungen bei wenigen Byte.",
+      "verwandt": [
+        "git-bisect"
+      ],
+      "lektionen": [
+        "p4-m3-l3"
+      ]
+    },
+    {
+      "id": "asan",
+      "name": "AddressSanitizer (ASan)",
+      "kategorie": "Beim Ausführen",
+      "kurz": "Der Compiler prüft jeden Speicherzugriff und bricht beim ersten ungültigen mit einem genauen Bericht ab.",
+      "problem": "Pufferüberläufe und Zugriffe auf freigegebenen Speicher stürzen oft erst viel später oder gar nicht ab.",
+      "wann": [
+        "In jedem Testlauf der CI, zusammen mit UBSan",
+        "Bei Abstürzen, deren Ort keinen Sinn ergibt",
+        "Beim Fuzzing"
+      ],
+      "nichtWann": [
+        "Für ausgelieferte Builds: langsamer, mehr Speicher, nicht als Härtung gedacht",
+        "Zusammen mit TSan: die beiden schliessen sich aus"
+      ],
+      "code": {
+        "sprache": "bash",
+        "zeilen": [
+          "g++ -g -fsanitize=address,undefined -fno-omit-frame-pointer \\",
+          "    app.cpp -o app",
+          "./app"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Die Option gehört auch zum Linken, sonst fehlt die Laufzeitbibliothek."
+          },
+          {
+            "zeile": 3,
+            "text": "Der Bericht nennt Zugriff, Freigabe und Anlage mit Stacktrace."
+          }
+        ]
+      },
+      "kosten": "Etwa doppelte Laufzeit und ein Mehrfaches an Speicher. Findet nur, was die Tests ausführen.",
+      "verwandt": [
+        "ubsan",
+        "valgrind",
+        "tsan"
+      ],
+      "lektionen": [
+        "p4-m4-l1"
+      ]
+    },
+    {
+      "id": "ubsan",
+      "name": "UndefinedBehaviorSanitizer (UBSan)",
+      "kategorie": "Beim Ausführen",
+      "kurz": "Meldet undefiniertes Verhalten wie Überlauf vorzeichenbehafteter Zahlen, ungültige Shifts oder Nullzeiger.",
+      "problem": "Undefiniertes Verhalten zeigt sich oft erst mit Optimierung oder auf einer anderen Plattform.",
+      "wann": [
+        "Immer zusammen mit ASan in der CI",
+        "Wenn ein Fehler mit `-O2` auftritt, mit `-O0` aber nicht"
+      ],
+      "nichtWann": [
+        "Als einziges Werkzeug: Es sieht nur die Fälle, die es instrumentiert, nicht jede Art von UB"
+      ],
+      "code": {
+        "sprache": "bash",
+        "zeilen": [
+          "g++ -g -fsanitize=undefined -fno-sanitize-recover=all app.cpp -o app"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Ohne `-fno-sanitize-recover` meldet UBSan nur und läuft weiter. In der CI soll der Lauf scheitern."
+          }
+        ]
+      },
+      "kosten": "Deutlich günstiger als ASan, deshalb fast immer mit dabei.",
+      "verwandt": [
+        "asan"
+      ],
+      "lektionen": [
+        "p4-m4-l1"
+      ]
+    },
+    {
+      "id": "tsan",
+      "name": "ThreadSanitizer (TSan)",
+      "kategorie": "Beim Ausführen",
+      "kurz": "Meldet Data Races: zwei Zugriffe aus verschiedenen Threads ohne Synchronisation, mindestens einer schreibend.",
+      "problem": "Data Races zeigen sich selten, abhängig von Timing und Last, und verschwinden oft im Debugger.",
+      "wann": [
+        "Für jeden Code mit Threads, in einem eigenen CI-Job",
+        "Wenn Ergebnisse zwischen Läufen schwanken"
+      ],
+      "nichtWann": [
+        "Im selben Build wie ASan",
+        "Wenn die Tests keine echte Nebenläufigkeit erzeugen: Dann sieht TSan nichts"
+      ],
+      "code": {
+        "sprache": "bash",
+        "zeilen": [
+          "g++ -g -O1 -fsanitize=thread zaehler.cpp -o zaehler",
+          "./zaehler"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Eigener Build, nicht mit `address` kombinierbar."
+          },
+          {
+            "zeile": 2,
+            "text": "Der Bericht zeigt beide Zugriffe mit Stacktrace."
+          }
+        ]
+      },
+      "kosten": "Etwa 5- bis 15-fache Laufzeit und deutlich mehr Speicher.",
+      "verwandt": [
+        "asan",
+        "valgrind"
+      ],
+      "lektionen": [
+        "p4-m4-l2"
+      ]
+    },
+    {
+      "id": "valgrind",
+      "name": "Valgrind (memcheck)",
+      "kategorie": "Beim Ausführen",
+      "kurz": "Führt ein unverändertes Binary auf einer virtuellen CPU aus und beobachtet jeden Befehl.",
+      "problem": "Manche Binaries lassen sich nicht neu übersetzen, etwa Bibliotheken von Dritten.",
+      "wann": [
+        "Fremde oder alte Binaries ohne Sanitizer-Build",
+        "Verwendung nicht initialisierter Werte, mit `--track-origins=yes`",
+        "Profiling mit callgrind, Heap-Verlauf mit massif"
+      ],
+      "nichtWann": [
+        "Eigener Code, den man mit Sanitizern bauen kann: die sind schneller",
+        "Mikrocontroller-Firmware: Valgrind läuft nur auf unterstützten Desktop- und Server-Plattformen"
+      ],
+      "code": {
+        "sprache": "bash",
+        "zeilen": [
+          "valgrind --track-origins=yes ./pruefung",
+          "valgrind --leak-check=full ./app"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Zeigt zusätzlich, wo ein nicht initialisierter Wert entstanden ist."
+          },
+          {
+            "zeile": 2,
+            "text": "Am Ende eine Liste der Lecks, z. B. `definitely lost`."
+          }
+        ]
+      },
+      "kosten": "Typisch 10- bis 50-mal langsamer, keine Neukompilierung nötig.",
+      "verwandt": [
+        "asan",
+        "tsan"
+      ],
+      "lektionen": [
+        "p4-m4-l2"
+      ]
+    },
+    {
+      "id": "warnungen",
+      "name": "Compiler-Warnungen",
+      "kategorie": "Beim Übersetzen",
+      "kurz": "Der Compiler meldet verdächtige Muster wie verdeckte Variablen, Vorzeichenvergleiche oder fehlende `case`.",
+      "problem": "Viele Fehler sind im Quelltext sichtbar, aber zwischen Hunderten Zeilen unauffällig.",
+      "wann": [
+        "Immer, mit einem festen Satz Optionen und `-Werror` in der CI",
+        "In Legacy-Code mit Baseline: keine neuen Warnungen, alte Modul für Modul abbauen"
+      ],
+      "nichtWann": [
+        "Warnungen aus Bibliotheken von Dritten: deren Pfade als `SYSTEM` einbinden statt alles abzuschalten"
+      ],
+      "code": {
+        "sprache": "cmake",
+        "zeilen": [
+          "target_compile_options(app PRIVATE",
+          "  -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Werror)",
+          "target_include_directories(app SYSTEM PRIVATE extern/json/include)"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 2,
+            "text": "`-Wall` heisst nicht alle Warnungen. `-Werror` hält den Stand bei null."
+          },
+          {
+            "zeile": 3,
+            "text": "Keine Warnungen aus fremden Headern, eigener Code bleibt streng."
+          }
+        ]
+      },
+      "kosten": "Keine Laufzeitkosten. Etwas Aufwand beim Bereinigen und bei Compiler-Updates.",
+      "verwandt": [
+        "clang-tidy"
+      ],
+      "lektionen": [
+        "p4-m5-l1"
+      ]
+    },
+    {
+      "id": "clang-tidy",
+      "name": "clang-tidy",
+      "kategorie": "Beim Übersetzen",
+      "kurz": "Statische Analyse, die den Code wie ein Compiler versteht und Hunderte Prüfungen in Gruppen kennt.",
+      "problem": "Typische Fehlermuster wie Use-after-move oder unnötige Kopien entgehen dem Compiler.",
+      "wann": [
+        "In der CI auf allen geänderten Dateien",
+        "Gezielt mit `bugprone-*`, dazu ausgewählte `performance-*` und `modernize-*`"
+      ],
+      "nichtWann": [
+        "Als Ersatz für Tests: Es sieht nur Muster, nicht das Verhalten",
+        "Für Format: dafür gibt es clang-format"
+      ],
+      "code": {
+        "sprache": "bash",
+        "zeilen": [
+          "cmake -S . -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
+          "clang-tidy -p build src/sitzung.cpp"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "clang-tidy braucht dieselben Optionen wie der Build, aus `compile_commands.json`."
+          },
+          {
+            "zeile": 2,
+            "text": "Ein Fund wie `bugprone-use-after-move` nennt Zeile und Check."
+          }
+        ]
+      },
+      "kosten": "Längere CI-Läufe. Fehlalarme gezielt mit `NOLINT(check)` und Begründung unterdrücken.",
+      "verwandt": [
+        "warnungen"
+      ],
+      "lektionen": [
+        "p4-m5-l2"
+      ]
+    }
+  ]
+}

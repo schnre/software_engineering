@@ -14,6 +14,15 @@ export interface LeitnerKarte {
   gemeistert?: true;
 }
 
+/** Bestes Ergebnis eines Modul-Checks (ADR 0012). Gefestigt ab GEFESTIGT_AB. */
+export interface ModulCheckStand {
+  /** Bester Anteil richtiger Antworten, 0..1. */
+  beste: number;
+  /** Tag des letzten Durchgangs. */
+  am: string;
+  durchgaenge: number;
+}
+
 export interface Streak {
   aktuell: number;
   laengste: number;
@@ -42,6 +51,11 @@ export interface Fortschritt {
   perfekt: number; // fehlerfrei abgeschlossene Lektionsdurchgänge
   aktivitaet: Record<string, number>; // Tag -> XP
   einstellungen: Einstellungen;
+  /**
+   * Modul-Id -> bestes Ergebnis des Modul-Checks. Im gespeicherten Format optional:
+   * Ältere Stände ohne das Feld laden ohne Versionssprung (ADR 0012).
+   */
+  modulChecks: Record<string, ModulCheckStand>;
 }
 
 export function leererFortschritt(): Fortschritt {
@@ -55,6 +69,7 @@ export function leererFortschritt(): Fortschritt {
     perfekt: 0,
     aktivitaet: {},
     einstellungen: { thema: 'system', erkunden: false, tagesziel: 20 },
+    modulChecks: {},
   };
 }
 
@@ -137,6 +152,16 @@ export function normalisieren(roh: unknown, kontext?: MigrationsKontext): Fortsc
     if (e.thema === 'hell' || e.thema === 'dunkel' || e.thema === 'system') f.einstellungen.thema = e.thema;
     f.einstellungen.erkunden = e.erkunden === true;
     if (typeof e.tagesziel === 'number' && TAGESZIELE.includes(e.tagesziel)) f.einstellungen.tagesziel = e.tagesziel;
+  }
+  if (istObjekt(roh.modulChecks)) {
+    for (const [modul, m] of Object.entries(roh.modulChecks)) {
+      if (!istObjekt(m) || typeof m.am !== 'string' || !TAG.test(m.am)) continue;
+      f.modulChecks[modul] = {
+        beste: zahl(m.beste, 0, 0, 1),
+        am: m.am,
+        durchgaenge: Math.round(zahl(m.durchgaenge, 1, 1)),
+      };
+    }
   }
   if (roh.version !== VERSION && kontext) abgeschlosseneEinplanen(f, kontext.lernpfad, kontext.heute);
   return f;

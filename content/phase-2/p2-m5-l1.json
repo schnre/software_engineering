@@ -9,6 +9,14 @@
     "Templates mit Concepts einschränken"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Templates sind die Grundlage der Standardbibliothek. Sie erklären aber auch typische Ärgernisse: `undefined reference` auf eine Template-Funktion, seitenlange Fehlermeldungen und Builds, die mit jedem neuen Header langsamer werden.",
+    "kern": "Ein Template ist ein **Bauplan**, kein Code. Code entsteht erst bei der **Instanziierung** mit konkreten Typen, und zwar in der Übersetzungseinheit, die das Template benutzt. Dafür muss der Compiler dort die **Definition** sehen, nicht nur eine Deklaration. Deshalb stehen Template-Definitionen in Headern.\n\nFür jeden verwendeten Satz von Typen entsteht eine eigene Instanz. Benutzen mehrere Übersetzungseinheiten dieselbe Instanz, wird sie mehrfach erzeugt und als **schwaches Symbol** markiert; der Linker behält eine. Das ist erlaubt, solange alle gleich sind. Der Preis: Jede Übersetzungseinheit parst, instanziiert und optimiert erneut.\n\nSeit C++20 beschreiben **Concepts**, was ein Typ können muss, z. B. `template <std::integral T>`. Passt ein Typ nicht, meldet der Compiler das direkt beim Aufruf statt tief im Inneren des Templates.",
+    "merksatz": "Ein Template wird dort zu Code, wo es benutzt wird, und dort muss seine Definition sichtbar sein.",
+    "spickzettel": [
+      "build-fehler"
+    ]
+  },
   "schritte": [
     {
       "typ": "terminal-deuten",
@@ -22,14 +30,14 @@
         ]
       },
       "optionen": [
-        "In `maximum.cpp` wurde `maximum<int>` nie gebraucht und deshalb auch nie erzeugt. `main.cpp` sieht die Definition nicht",
-        "Templates lassen sich grundsätzlich nicht linken",
+        "`maximum<int>` wurde in keiner Übersetzungseinheit erzeugt",
+        "Templates lassen sich grundsätzlich nicht über Dateien hinweg linken",
         "Es fehlt `inline` vor der Deklaration in `maximum.h`"
       ],
       "korrekt": 0,
       "erklaerung": "Ein Template ist ein Bauplan, kein Code. Code entsteht erst bei der **Instanziierung** mit konkreten Typen, und zwar in der Übersetzungseinheit, die das Template benutzt. `main.cpp` braucht `maximum<int>`, sieht aber nur die Deklaration. `maximum.cpp` sieht die Definition, braucht aber kein `maximum<int>`. So entsteht die Instanz nirgends.",
       "begruendungen": [
-        "Richtig. Deshalb stehen Template-Definitionen in Headern.",
+        "`main.cpp` braucht die Instanz, sieht aber nur die Deklaration. `maximum.cpp` sieht die Definition, braucht `maximum<int>` aber nicht. So erzeugt niemand die Instanz.",
         "Instanzen sind normale Funktionen und werden normal gelinkt.",
         "`inline` allein löst das Problem nicht, die Definition muss sichtbar sein."
       ]
@@ -66,9 +74,10 @@
       "erklaerung": "`maximum<int>` (zweimal benutzt, einmal erzeugt), `maximum<double>` und `maximum<long>`. Es zählen die Typen, nicht die Aufrufe. Mit `-O2` werden so kleine Funktionen allerdings meist inlined und tauchen im Binary gar nicht als eigene Funktion auf.",
       "begruendungen": [
         "Für jeden Typ entsteht eine eigene Instanz.",
-        "Richtig: int, double, long.",
+        "Es zählen die verschiedenen Typen, nicht die Aufrufe: `maximum<int>`, `maximum<double>` und `maximum<long>`.",
         "Die beiden `int`-Aufrufe teilen sich eine Instanz."
-      ]
+      ],
+      "hinweis": "Zähle nicht die Aufrufe, sondern die verschiedenen Typen, die für `T` eingesetzt werden. Welchen Typ setzt Zeile 8 ausdrücklich ein?"
     },
     {
       "typ": "lueckentext",
@@ -102,7 +111,8 @@
         "extern",
         "typename"
       ],
-      "erklaerung": "`template int maximum<int>(int, int);` zwingt den Compiler, diese Instanz hier zu erzeugen. Dann reicht in `main.cpp` die Deklaration. Der Preis: Nur diese Typen funktionieren. Umgekehrt verhindert `extern template int maximum<int>(int, int);` in anderen Dateien, dass die Instanz dort nochmals erzeugt wird. Das spart Kompilierzeit."
+      "erklaerung": "`template int maximum<int>(int, int);` zwingt den Compiler, diese Instanz hier zu erzeugen. Dann reicht in `main.cpp` die Deklaration. Der Preis: Nur diese Typen funktionieren. Umgekehrt verhindert `extern template int maximum<int>(int, int);` in anderen Dateien, dass die Instanz dort nochmals erzeugt wird. Das spart Kompilierzeit.",
+      "hinweis": "Welches Schlüsselwort zwingt den Compiler, eine Instanz genau hier zu erzeugen, und welches würde das gerade verhindern?"
     },
     {
       "typ": "terminal-deuten",
@@ -115,14 +125,14 @@
         ]
       },
       "optionen": [
-        "Weak: Mehrere Object-Files dürfen das Symbol haben, der Linker behält eines",
-        "Warnung: Die Instanz ist fehlerhaft",
+        "Weak: Mehrere Dateien dürfen es haben, eine bleibt",
+        "Warnung: Der Compiler hat die Instanz nur unvollständig erzeugt",
         "Write: Das Symbol liegt in beschreibbarem Speicher"
       ],
       "korrekt": 0,
       "erklaerung": "Template-Instanzen und `inline`-Funktionen sind **schwache Symbole** in eigenen Sektionen (COMDAT). Dadurch verstossen mehrfache Instanzen nicht gegen die ODR. Voraussetzung ist, dass alle identisch sind. Unterscheiden sie sich, z. B. durch verschiedene `#define` vor dem Include, wählt der Linker still eine aus.",
       "begruendungen": [
-        "Richtig.",
+        "`W` steht für ein schwaches Symbol (weak). Jede Übersetzungseinheit darf die Instanz enthalten, der Linker behält eine und verwirft die übrigen.",
         "`nm` zeigt keine Warnungen an.",
         "Beschreibbare Daten wären `D` oder `B`."
       ]
@@ -160,33 +170,48 @@
         ]
       },
       "optionen": [
-        "Compilerfehler beim Aufruf: Die Bedingung `std::integral<double>` ist nicht erfüllt",
-        "`r` ist `1.75`",
-        "`r` ist `1`, weil zu `int` umgewandelt wird"
+        "Compilerfehler, weil `std::integral<double>` nicht erfüllt ist",
+        "`r` ist `1.75`, das Concept wird nur bei Ganzzahlen geprüft",
+        "`r` ist `1`, weil `3.5` passend zu `int` umgewandelt wird"
       ],
       "korrekt": 0,
       "erklaerung": "Der Compiler leitet `T = double` ab und prüft dann das Concept. Die Meldung lautet sinngemäss *constraints not satisfied … the expression `is_integral_v<T>` evaluated to false*. Das ist kurz und zeigt genau den Aufruf, der falsch ist.",
       "begruendungen": [
-        "Richtig.",
+        "`T` wird als `double` abgeleitet, und `std::integral<double>` ist falsch. Der Compiler meldet den Fehler direkt beim Aufruf.",
         "Ohne Concept wäre das so.",
         "Eine Umwandlung findet nicht statt, `T` wird aus dem Argument abgeleitet."
-      ]
+      ],
+      "hinweis": "Welcher Typ wird für `T` abgeleitet, und erfüllt er die Bedingung in Zeile 1?"
     },
     {
       "typ": "multiple-choice",
       "frage": "Warum verlängern Templates in grossen Projekten die Kompilierzeit so stark?",
       "optionen": [
-        "Jede Übersetzungseinheit parst die Header-Definitionen und instanziiert und optimiert die benutzten Templates erneut",
-        "Templates werden zur Laufzeit kompiliert",
-        "Der Linker muss Templates neu übersetzen"
+        "Jede Übersetzungseinheit instanziiert und optimiert sie erneut",
+        "Templates werden beim Programmstart nachträglich kompiliert",
+        "Der Linker muss jede Template-Instanz nochmals übersetzen"
       ],
       "korrekt": 0,
       "erklaerung": "Bei 2000 `.cpp`-Dateien, die alle `<vector>` und eigene Template-Header einbinden, wird dieselbe Arbeit tausendfach gemacht. Gegenmittel: Header schlank halten, `extern template` für häufige Instanzen, vorkompilierte Header und C++20-Module, die Schnittstellen nur einmal übersetzen.",
       "begruendungen": [
-        "Richtig.",
+        "Template-Definitionen stehen in Headern. Jede Übersetzungseinheit, die sie einbindet, parst sie und erzeugt und optimiert die benutzten Instanzen erneut.",
         "Templates sind ein reines Kompilierzeit-Konzept.",
         "Der Linker wählt nur unter fertigen Instanzen aus."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "template-in-cpp-erklaeren",
+      "frage": "Deine Bibliothek enthält `template <typename T> class Ringpuffer`. Ein Kollege will die Implementierung aus dem Header in `ringpuffer.cpp` verschieben, damit der Header kurz bleibt. Was passiert dann bei Nutzern, und welche Möglichkeiten gibt es?",
+      "kernpunkte": [
+        "Instanzen entstehen in der Übersetzungseinheit, die das Template benutzt",
+        "Dort muss die Definition sichtbar sein; aus der `.cpp` sieht sie kein Nutzer",
+        "Folge: `undefined reference` auf die benötigten Instanzen beim Linken",
+        "Optionen: Definition im Header, oder explizite Instanziierung für feste Typen in der `.cpp`"
+      ],
+      "musterantwort": "Ein Template wird dort instanziiert, wo es benutzt wird, und dafür braucht der Compiler die Definition. Steht sie nur in `ringpuffer.cpp`, sieht der Nutzer nur Deklarationen, und `ringpuffer.cpp` selbst braucht keine Instanzen. Beim Linken fehlen deshalb z. B. die Funktionen von `Ringpuffer<int>`. Üblich ist, die Definition im Header zu lassen. Alternativ instanziiert man in der `.cpp` ausdrücklich, etwa `template class Ringpuffer<int>;`, dann funktionieren aber nur diese Typen.",
+      "erklaerung": "Manche Projekte trennen trotzdem optisch: Die Definitionen stehen in einer `ringpuffer_impl.h`, die am Ende von `ringpuffer.h` eingebunden wird. Für den Compiler ist das dasselbe wie eine Definition im Header.",
+      "hinweis": "Wo entsteht der Code für `Ringpuffer<int>`, und was muss der Compiler dort sehen?"
     }
   ],
   "praxis": "Typische Alltagssituationen: ein `undefined reference` auf eine Template-Instanz (Definition steht in der `.cpp`), seitenlange Fehlermeldungen aus der Standardbibliothek (die erste Zeile mit *required from here* in deinem eigenen Code ist meist die relevante) und Builds, die mit jedem neuen Template-Header langsamer werden. Mit `-ftime-trace` (Clang) siehst du, welche Header und Instanziierungen die Zeit fressen.",

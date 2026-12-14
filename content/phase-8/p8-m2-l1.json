@@ -9,21 +9,29 @@
     "Ein Artefakt eindeutig versionieren"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Eine Pipeline, die eine Stunde braucht oder einen Tippfehler erst nach dem Hardware-Test meldet, wird umgangen. Und ein Artefakt, von dem niemand weiss, aus welchem Commit es stammt, lässt sich bei einem Kundenfehler nicht nachvollziehen.",
+    "kern": "Eine Pipeline ordnet Prüfungen nach **Kosten und Abhängigkeiten**: Was schnell ist und nichts voraussetzt, läuft zuerst und parallel. Was das gebaute Programm oder teure Ressourcen wie Prüfstände braucht, läuft danach. So meldet die Pipeline einen offensichtlichen Fehler nach Sekunden statt nach einer halben Stunde (*fail fast*).\n\nEine **Build-Matrix** erzeugt aus wenigen Achsen viele Jobs: Jede Kombination der Achsenwerte ist ein Job. So sieht man früh, wenn nur ein Compiler oder eine Plattform Probleme macht.\n\nAm Ende steht ein **Artefakt**, das man eindeutig zurückverfolgen kann: Seine Version führt auf genau einen Commit, eine Prüfsumme zeigt, dass die Datei unverändert ist, und eine Liste der Abhängigkeiten (SBOM) zeigt, was drinsteckt. Lokale, nicht committete Änderungen machen diese Rückverfolgung wertlos.\n\nCaches, Parallelität und weitergereichte Artefakte halten die Pipeline schnell.",
+    "merksatz": "Billig und schnell zuerst, teuer zuletzt, und am Ende ein Artefakt, das genau einen Commit kennt.",
+    "spickzettel": [
+      "pipeline-stufen"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Warum laufen in einer Pipeline die schnellen Prüfungen wie Formatierung und Kompilieren zuerst?",
       "optionen": [
-        "Damit offensichtliche Fehler nach Sekunden auffallen, statt erst nach einer halben Stunde Systemtests",
-        "Weil langsame Prüfungen sonst nicht starten können",
-        "Weil Jenkins die Stufen alphabetisch sortiert"
+        "Damit offensichtliche Fehler nach Sekunden auffallen, nicht nach einer halben Stunde",
+        "Weil der CI-Server Stufen nur nacheinander in der Reihenfolge der Datei ausführt",
+        "Weil schnelle Prüfungen zuverlässiger sind und deshalb mehr Gewicht haben"
       ],
       "korrekt": 0,
       "erklaerung": "Das Prinzip heisst **fail fast**: billige Prüfungen zuerst, teure zuletzt. Ein Tippfehler soll nicht erst nach 30 Minuten Hardware-Test auffallen. Unabhängige Prüfungen laufen ausserdem **parallel**.",
       "begruendungen": [
-        "Richtig.",
-        "Technisch könnten sie auch zuerst laufen, es wäre nur verschwenderisch.",
-        "Die Reihenfolge legst du selbst fest."
+        "Das Prinzip heisst *fail fast*: Billige Prüfungen zuerst, damit ein Tippfehler nicht erst nach 30 Minuten Hardware-Test auffällt.",
+        "Unabhängige Stufen können parallel laufen, und die Reihenfolge legst du selbst fest.",
+        "Es geht nicht um Gewicht, sondern um die Zeit bis zur ersten Rückmeldung."
       ]
     },
     {
@@ -83,18 +91,19 @@
         ]
       },
       "optionen": [
+        "2",
         "4",
-        "5",
-        "2"
+        "5"
       ],
-      "korrekt": 0,
+      "korrekt": 1,
       "fest": true,
       "erklaerung": "2 Compiler × 2 Build-Typen = 4 Kombinationen. Der `include`-Eintrag passt genau zu einer bestehenden Kombination (clang-17, Debug) und ergänzt dort nur das Feld `sanitize`. Er erzeugt keinen neuen Job. Erst ein `include`, das zu keiner Kombination passt, würde einen fünften Job anlegen.",
       "begruendungen": [
-        "Richtig.",
-        "Das `include` passt zu einer bestehenden Kombination und ergänzt sie nur.",
-        "Die Werte der beiden Achsen werden miteinander kombiniert."
-      ]
+        "Die Werte der beiden Achsen werden miteinander kombiniert, nicht nebeneinander gestellt.",
+        "2 Compiler × 2 Build-Typen = 4. Das `include` passt zur bestehenden Kombination clang-17/Debug und ergänzt dort nur `sanitize`.",
+        "Das `include` passt zu einer bestehenden Kombination und ergänzt sie nur, statt einen Job anzulegen."
+      ],
+      "hinweis": "Passt der `include`-Eintrag zu einer Kombination, die es schon gibt?"
     },
     {
       "typ": "erklaerung",
@@ -105,16 +114,16 @@
       "typ": "multiple-choice",
       "frage": "Was muss ein ausgeliefertes Artefakt unbedingt haben?",
       "optionen": [
-        "Eine eindeutige Version, die auf den Commit zurückführt, und eine Prüfsumme",
-        "Einen Dateinamen mit dem Datum des Builds",
-        "Eine möglichst kleine Dateigrösse"
+        "Eine eindeutige Version, die auf den Commit führt, und eine Prüfsumme",
+        "Einen Dateinamen mit Datum und Uhrzeit des Builds als Version",
+        "Den Namen des Entwicklers, der den Build gestartet hat"
       ],
       "korrekt": 0,
       "erklaerung": "Meldet ein Kunde einen Fehler in „Version 2.4.1“, muss eindeutig sein, aus welchem Commit diese Version gebaut wurde und welche Abhängigkeiten sie enthält. Die Prüfsumme (z. B. SHA-256) beweist, dass die Datei unterwegs nicht verändert wurde. Oft kommt eine digitale Signatur hinzu.",
       "begruendungen": [
-        "Richtig.",
-        "Ein Datum sagt nicht, welcher Code enthalten ist, und zwei Builds am selben Tag wären nicht unterscheidbar.",
-        "Die Grösse ist zweitrangig."
+        "Nur so lässt sich bei einem Fehler in „Version 2.4.1“ sagen, welcher Code drinsteckt. Die Prüfsumme zeigt, dass die Datei unverändert ist.",
+        "Ein Datum sagt nicht, welcher Code enthalten ist, und zwei Builds kurz nacheinander wären kaum unterscheidbar.",
+        "Wer gebaut hat, sagt nichts darüber, welcher Code enthalten ist."
       ]
     },
     {
@@ -127,17 +136,31 @@
         ]
       },
       "optionen": [
-        "17 Commits nach dem Tag `v2.4.0`, aktueller Commit `3f9c2ab`, mit nicht committeten Änderungen im Arbeitsverzeichnis",
-        "Version 2.4.0, Build Nummer 17",
-        "Der Tag `v2.4.0` ist beschädigt"
+        "17 Commits nach `v2.4.0`, Commit `3f9c2ab`, mit lokalen Änderungen",
+        "Version 2.4.0, Build Nummer 17 des Commits `3f9c2ab`, als Entwurf",
+        "Tag `v2.4.0` ist beschädigt, Git hat ihn mit 17 Fehlern markiert"
       ],
       "korrekt": 0,
       "erklaerung": "`git describe` beschreibt einen Commit relativ zum letzten Tag. `-dirty` heisst: Es gibt lokale Änderungen, die in keinem Commit stehen. Ein solches Artefakt ist nicht reproduzierbar. Release-Pipelines sollten bei `-dirty` deshalb abbrechen.",
       "begruendungen": [
-        "Richtig. Das `g` vor dem Hash steht für Git.",
+        "`git describe` beschreibt den Commit relativ zum letzten Tag. Das `g` vor dem Hash steht für Git, `-dirty` für nicht committete Änderungen im Arbeitsverzeichnis.",
         "17 ist die Anzahl Commits seit dem Tag, keine Build-Nummer.",
-        "Der Tag ist in Ordnung."
+        "Der Tag ist in Ordnung, `git describe` beschreibt nur den Abstand zu ihm."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "langsame-pipeline-erklaeren",
+      "frage": "Die Pipeline eines Teams braucht 55 Minuten pro Pull Request: zuerst 40 Minuten Hardware-Tests, danach Build-Matrix, `clang-tidy` und Unit-Tests nacheinander. Die Entwickler pushen deshalb selten und sammeln Änderungen. Was schlägst du vor, und warum?",
+      "kernpunkte": [
+        "Schnelle, billige Prüfungen zuerst, damit einfache Fehler in Minuten auffallen",
+        "Unabhängige Jobs wie Analyse und Unit-Tests parallel laufen lassen",
+        "Lange Hardware-Tests nach dem Merge oder nachts statt bei jedem Pull Request",
+        "Caches wie `ccache` nutzen und das gebaute Artefakt weiterreichen statt neu bauen"
+      ],
+      "musterantwort": "Die Reihenfolge ist verkehrt: Ein Tippfehler fällt erst nach 40 Minuten Hardware-Test auf. Ich würde Format, Build und Unit-Tests an den Anfang stellen und Analyse und Tests parallel laufen lassen, damit die erste Rückmeldung nach wenigen Minuten kommt. Die langen Hardware-Tests laufen nach dem Merge oder nachts mit dem bereits gebauten Artefakt. `ccache` und gecachte Abhängigkeiten verkürzen den Build zusätzlich.",
+      "erklaerung": "Langsame Pipelines schaden doppelt: Sie kosten Wartezeit, und sie verleiten dazu, Änderungen zu sammeln. Grosse Änderungen sind schwerer zu prüfen, und ein Fehler lässt sich schlechter einem Commit zuordnen.",
+      "hinweis": "Was muss ein Entwickler nach dem Push wirklich schnell wissen, und was darf warten?"
     }
   ],
   "praxis": "Eine gute Pipeline ist schnell, zuverlässig und lückenlos rückverfolgbar. Wenn du eine neue aufsetzt oder eine bestehende übernimmst, prüfe: Wird das Artefakt genau einmal gebaut? Trägt es eine eindeutige Version aus Git? Laufen Sanitizer und statische Analyse? Wie lange dauert ein Pull Request? Wo verschwindet die meiste Zeit?",

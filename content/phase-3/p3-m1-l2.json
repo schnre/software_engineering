@@ -9,6 +9,38 @@
     "Mit `if constexpr` typabhängigen Code einfach formulieren"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Generischer Code muss oft je nach Typ anders arbeiten: Ganzzahlen schieben, Gleitkommazahlen teilen, Container Element für Element serialisieren. Vor C++17 ging das nur über Überladungen und Tricks mit `enable_if`, deren Fehlermeldungen Dutzende Zeilen lang sein konnten.",
+    "kern": "**Type Traits** aus `<type_traits>` beantworten zur Übersetzungszeit Fragen über Typen (`std::is_integral_v<T>`) oder formen Typen um (`std::remove_cvref_t<T>`). Ein eigener Trait besteht aus einem allgemeinen Template, das `false` liefert, und einer **partiellen Spezialisierung** (partial specialization) für das gesuchte Muster. Der Compiler wählt die passendste Variante.\n\nEin Trait allein verzweigt noch nicht. Dafür gibt es zwei Orte:\n\n- **Im Rumpf mit `if constexpr`**: Die Bedingung steht beim Übersetzen fest. Der nicht gewählte Zweig wird verworfen und muss für diesen Typ nicht gültig sein. Bei einem gewöhnlichen `if` müssen beide Zweige übersetzbar sein.\n- **In der Signatur mit SFINAE**: Entsteht beim Einsetzen der Template-Argumente ein ungültiger Typ, fällt diese Überladung still weg. Neuer Code nimmt dafür Concepts.\n\nDer Rumpf kommt erst dran, wenn die Überladung schon gewählt ist.",
+    "tabelle": {
+      "kopf": [
+        "Werkzeug",
+        "Wirkt in",
+        "Bei unpassendem Typ"
+      ],
+      "zeilen": [
+        [
+          "`if constexpr`",
+          "Funktionsrumpf",
+          "Zweig wird verworfen"
+        ],
+        [
+          "SFINAE (`enable_if`)",
+          "Signatur",
+          "Überladung fällt still weg"
+        ],
+        [
+          "Concept (`requires`)",
+          "Signatur",
+          "Überladung fällt weg, lesbare Meldung"
+        ]
+      ]
+    },
+    "merksatz": "Traits stellen die Frage, `if constexpr` verzweigt im Rumpf, SFINAE und Concepts entscheiden, welche Überladung überhaupt mitspielt.",
+    "spickzettel": [
+      "templates-werkzeuge"
+    ]
+  },
   "schritte": [
     {
       "typ": "zuordnen",
@@ -38,17 +70,18 @@
         ]
       },
       "optionen": [
-        "Er erkennt mit einer partiellen Spezialisierung, ob ein Typ ein `std::array` beliebiger Grösse ist",
-        "Er wandelt einen Typ in ein `std::array` um",
-        "Er prüft zur Laufzeit, ob ein Objekt ein Array ist"
+        "Er erkennt beim Übersetzen, ob ein Typ ein `std::array` beliebiger Grösse ist",
+        "Er erkennt nur `std::array<int, 3>`, weil eine Spezialisierung feste Werte braucht",
+        "Er prüft zur Laufzeit per Typinformation, ob ein Objekt ein `std::array` ist"
       ],
       "korrekt": 0,
       "erklaerung": "Das Grundmuster fast aller Traits: Ein allgemeines Template liefert `false`, eine **partielle Spezialisierung** für das gesuchte Muster liefert `true`. Der Compiler wählt die passendste Variante. Alles passiert zur Übersetzungszeit.",
       "begruendungen": [
-        "Richtig.",
-        "Es gibt keinen Ergebnistyp, nur einen Wahrheitswert.",
-        "Die Prüfung erfolgt beim Übersetzen, `static_assert` zeigt das."
-      ]
+        "Das allgemeine Template liefert `false`. Die partielle Spezialisierung passt auf jedes `std::array<T, N>` und liefert `true`.",
+        "`T` und `N` sind Parameter der Spezialisierung. Sie passt deshalb auf jeden Elementtyp und jede Grösse.",
+        "Es gibt weder Objekt noch Laufzeit-Typinformation. Die `static_assert` zeigen, dass alles beim Übersetzen passiert."
+      ],
+      "hinweis": "Welche Typen passen auf das Muster in Zeile 5, wenn `T` und `N` frei wählbar sind?"
     },
     {
       "typ": "erklaerung",
@@ -75,17 +108,18 @@
         ]
       },
       "optionen": [
-        "Der `float` wird als 4 Byte geschrieben, der String als Länge plus Zeichen. Für andere Typen scheitert das Übersetzen mit einer klaren Meldung",
-        "Beide werden als Rohbytes des Objekts geschrieben",
-        "Der Code übersetzt nicht, weil `float` keine Methode `size()` hat"
+        "`float` als Rohbytes, der String als Länge und Zeichen; andere Typen: Übersetzungsfehler",
+        "Beide als Rohbytes des Objekts, denn auch `std::string` hat eine feste Grösse `sizeof`",
+        "Schon für `float` ein Übersetzungsfehler, weil `float` kein `size()` und kein `data()` hat"
       ],
       "korrekt": 0,
       "erklaerung": "Bei `if constexpr` wird der nicht gewählte Zweig verworfen und für diesen Typ nicht übersetzt. Darum stört es nicht, dass `float` kein `size()` hat. Der Trick `sizeof(T) == 0` im `else` sorgt dafür, dass `static_assert` nur bei Instanziierung zuschlägt. Seit C++23 darf man direkt `static_assert(false, ...)` schreiben.",
       "begruendungen": [
-        "Richtig.",
-        "Für den String würde man sonst Zeiger statt Zeichen schreiben.",
-        "Der verworfene Zweig wird für `float` nicht übersetzt."
-      ]
+        "`if constexpr` instanziiert nur den passenden Zweig: für `float` den ersten, für den String den zweiten, den `static_assert` nur für andere Typen.",
+        "Ein String ist nicht arithmetisch. Als Rohbytes würde man ohnehin nur seinen internen Zeiger schreiben, nicht die Zeichen.",
+        "Der verworfene Zweig wird für `float` nicht instanziiert, `size()` muss dort also nicht existieren."
+      ],
+      "hinweis": "Welche Zweige werden für `float` und welche für `std::string` überhaupt übersetzt?"
     },
     {
       "typ": "fehler-finden",
@@ -103,7 +137,8 @@
         ]
       },
       "fehlerZeile": 3,
-      "erklaerung": "Ein normales `if` prüft zur Laufzeit, beide Zweige müssen für jedes `T` übersetzbar sein. `x >> 1` ist für `double` ungültig. Mit `if constexpr` wird der Zweig für `double` verworfen. Der Wert der Bedingung war schon vorher zur Übersetzungszeit bekannt, das allein reicht aber nicht."
+      "erklaerung": "Ein normales `if` prüft zur Laufzeit, beide Zweige müssen für jedes `T` übersetzbar sein. `x >> 1` ist für `double` ungültig. Mit `if constexpr` wird der Zweig für `double` verworfen. Der Wert der Bedingung war schon vorher zur Übersetzungszeit bekannt, das allein reicht aber nicht.",
+      "hinweis": "Muss bei einem gewöhnlichen `if` auch der Zweig übersetzbar sein, der für diesen Typ nie ausgeführt wird?"
     },
     {
       "typ": "lueckentext",
@@ -111,7 +146,33 @@
       "text": "Mit {{?}} werden nicht gewählte Zweige für den jeweiligen Typ nicht übersetzt. Das ältere Verfahren, Überladungen über ungültige Signaturen auszuschliessen, heisst {{?}}.",
       "luecken": [{ "loesungen": ["if constexpr"] }, { "loesungen": ["SFINAE"] }],
       "auswahl": ["if constexpr", "SFINAE", "constexpr if", "RAII"],
-      "erklaerung": "Die Schreibweise ist `if constexpr`, nicht `constexpr if`. Ein häufiger Tippfehler."
+      "erklaerung": "Die Schreibweise ist `if constexpr`, nicht `constexpr if`. Ein häufiger Tippfehler.",
+      "hinweis": "Die erste Lücke wirkt im Funktionsrumpf, die zweite in der Signatur einer Überladung."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "rumpf-oder-signatur",
+      "frage": "Der Aufruf `speichere(std::string{\"id\"})` bricht mit dem `static_assert` ab, statt die Überladung für `std::string_view` zu nehmen. Warum, und wie behebt man es?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "template <typename T>",
+          "void speichere(T wert) {",
+          "    if constexpr (std::is_arithmetic_v<T>) { /* Zahl */ }",
+          "    else static_assert(sizeof(T) == 0, \"nicht speicherbar\");",
+          "}",
+          "void speichere(std::string_view text);"
+        ]
+      },
+      "kernpunkte": [
+        "Das Template gewinnt die Überladungsauflösung, weil `T = std::string` exakt passt",
+        "Die `string_view`-Überladung bräuchte eine Konvertierung",
+        "`if constexpr` und `static_assert` wirken erst im Rumpf, nach der Auswahl",
+        "Lösung: Einschränkung in die Signatur, z. B. `requires std::is_arithmetic_v<T>`"
+      ],
+      "musterantwort": "Für `std::string` passt das Template mit `T = std::string` exakt, die `string_view`-Überladung bräuchte eine Konvertierung. Also gewinnt das Template. Erst danach wird sein Rumpf übersetzt, und dort schlägt der `static_assert` zu. `if constexpr` kann die Auswahl nicht mehr rückgängig machen. Die Einschränkung gehört in die Signatur, etwa `requires std::is_arithmetic_v<T>`. Dann fällt das Template für Strings weg, und die `string_view`-Überladung greift.",
+      "erklaerung": "Faustregel: Soll ein Typ eine Funktion **gar nicht** aufrufen können, gehört die Bedingung in die Signatur (Concept, früher SFINAE). Soll derselbe Funktionsname je nach Typ **unterschiedlich arbeiten**, verzweigt `if constexpr` im Rumpf.",
+      "hinweis": "In welcher Reihenfolge passiert das: Überladung auswählen oder Rumpf übersetzen?"
     }
   ],
   "praxis": "In Bibliotheks- und Infrastrukturcode (Serialisierung, Logging, Container, HALs) sind Type Traits und `if constexpr` Alltag. Ein guter Grundsatz: Für Einschränkungen von Templates Concepts verwenden, für Fallunterscheidungen im Rumpf `if constexpr`, SFINAE nur noch lesen und bei Gelegenheit ersetzen.",

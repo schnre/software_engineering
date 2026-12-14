@@ -9,6 +9,14 @@
     "Mit dem Gesetz von Amdahl den möglichen Gewinn abschätzen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Ein Programm mit einem einzigen Thread nutzt von acht Kernen nur einen. Threads verteilen Arbeit auf mehrere Kerne, bringen aber eine neue Fehlerklasse mit: Ein Thread kann länger leben als die Daten, die er benutzt. Das Programm stürzt dann irgendwann ab, und zwar nicht reproduzierbar.",
+    "kern": "Ein `std::thread` startet beim Konstruieren sofort. Das Objekt ist nur der **Griff** (handle) auf den laufenden Thread. Bevor der Griff verschwindet, muss jemand entscheiden:\n\n- `join()` wartet auf das Ende des Threads.\n- `detach()` lässt ihn los. Danach kann niemand mehr auf ihn warten.\n\nWer keines von beiden tut, hat einen Fehler, und der Standard macht ihn laut: Der Destruktor eines noch verbundenen (*joinable*) `std::thread` bricht das ganze Programm ab.\n\n`std::jthread` (C++20) folgt RAII: Sein Destruktor bittet den Thread über ein `std::stop_token` aufzuhören und wartet dann. Aufhören ist **kooperativ**, der Thread muss selbst nachsehen.\n\nAlles, was ein Thread per Referenz benutzt, muss mindestens so lange leben wie der Thread.\n\nWie viel Parallelität bringt, begrenzt der Anteil *s*, der sequenziell bleiben muss: höchstens Faktor 1/*s* (Gesetz von Amdahl).",
+    "merksatz": "Jeder Thread braucht einen Besitzer, der am Ende auf ihn wartet, und alles, was der Thread benutzt, muss bis dahin leben.",
+    "spickzettel": [
+      "synchronisation"
+    ]
+  },
   "schritte": [
     {
       "typ": "code-lesen",
@@ -24,17 +32,18 @@
         ]
       },
       "optionen": [
-        "Das Programm wird mit `std::terminate` beendet, weil `t` beim Zerstören noch nicht `join`ed wurde",
-        "`main` wartet automatisch auf den Thread und gibt `fertig` aus",
-        "Compilerfehler"
+        "Das Programm bricht mit `std::terminate` ab",
+        "`main` wartet auf den Thread, dann erscheint `fertig`",
+        "Der Thread wird beim Verlassen von `main` still abgebrochen"
       ],
       "korrekt": 0,
       "erklaerung": "Ein `std::thread`, der noch *joinable* ist, ruft in seinem Destruktor `std::terminate` auf. Der Standard zwingt dich so, dich zu entscheiden: warten (`join`) oder loslassen (`detach`). Ob vorher noch `fertig` erscheint, ist Zufall.",
       "begruendungen": [
-        "Richtig.",
-        "Das macht erst `std::jthread` (C++20).",
-        "Der Code kompiliert. Der Fehler passiert zur Laufzeit."
-      ]
+        "Der Destruktor eines noch *joinable* `std::thread` ruft `std::terminate` auf. So zwingt der Standard zur Entscheidung zwischen `join` und `detach`.",
+        "Automatisch wartet erst `std::jthread` (C++20). Ein `std::thread` wartet nie von sich aus.",
+        "Bevor `main` endet, läuft der Destruktor von `t`. Der bricht nicht nur den Thread ab, sondern das ganze Programm."
+      ],
+      "hinweis": "Was muss mit `t` geschehen, bevor sein Destruktor an der schliessenden Klammer von `main` läuft?"
     },
     {
       "typ": "erklaerung",
@@ -74,7 +83,8 @@
         "thread",
         "join"
       ],
-      "erklaerung": "Der `jthread` übergibt das `stop_token` automatisch, wenn die Funktion eines als ersten Parameter erwartet. Im Destruktor ruft er erst `request_stop()` und dann `join()` auf. Der explizite Aufruf am Ende ist deshalb nur nötig, wenn man früher anhalten will."
+      "erklaerung": "Der `jthread` übergibt das `stop_token` automatisch, wenn die Funktion eines als ersten Parameter erwartet. Im Destruktor ruft er erst `request_stop()` und dann `join()` auf. Der explizite Aufruf am Ende ist deshalb nur nötig, wenn man früher anhalten will.",
+      "hinweis": "Gesucht sind der Thread-Typ aus C++20, der im Destruktor aufräumt, und die Abfrage, ob ein Stopp angefordert wurde."
     },
     {
       "typ": "code-lesen",
@@ -90,17 +100,18 @@
         ]
       },
       "optionen": [
-        "Undefined Behavior: `starte()` kann enden und `name` zerstören, bevor der Thread `name` benutzt",
-        "`detach` beendet den Thread sofort",
-        "Kein Problem, das Lambda hält `name` am Leben"
+        "`name` kann zerstört sein, bevor der Thread es liest",
+        "`detach` beendet den Thread, bevor `log` läuft",
+        "Kein Problem: Das Lambda hält `name` am Leben"
       ],
       "korrekt": 0,
       "erklaerung": "`[&]` fängt `name` per Referenz. Nach `detach` läuft der Thread unabhängig weiter, `starte()` kehrt zurück, und `name` ist weg. Die Referenz im Thread hängt. Abhilfe: per Wert fangen (`[name]`) und auf `detach` verzichten, sodass jemand für das Ende des Threads verantwortlich bleibt.",
       "begruendungen": [
-        "Richtig.",
+        "`[&]` speichert nur eine Referenz. Nach `detach` kann `starte()` zurückkehren und `name` zerstören, während der Thread noch läuft: Undefined Behavior.",
         "`detach` trennt nur die Verbindung zum `std::thread`-Objekt. Der Thread läuft weiter.",
         "Ein Lambda mit `[&]` hält gar nichts am Leben, es speichert nur Referenzen."
-      ]
+      ],
+      "hinweis": "Vergleiche: Wie lange lebt `name`, und wie lange läuft der Thread nach `detach`?"
     },
     {
       "typ": "zuordnen",
@@ -138,20 +149,33 @@
       "typ": "multiple-choice",
       "frage": "20 % eines Programms lassen sich nicht parallelisieren. Wie viel schneller kann es mit beliebig vielen Kernen höchstens werden?",
       "optionen": [
+        "1,25-mal",
         "5-mal",
         "20-mal",
-        "unbegrenzt",
-        "1,25-mal"
+        "unbegrenzt"
       ],
-      "korrekt": 0,
+      "korrekt": 1,
       "fest": true,
       "erklaerung": "Selbst wenn die übrigen 80 % auf null Zeit schrumpfen, bleiben 20 % der ursprünglichen Laufzeit, also höchstens Faktor 1/0,2 = 5. In der Praxis kommen Kosten für Synchronisation und Datenaustausch hinzu. Deshalb lohnt es sich oft mehr, den sequenziellen Teil zu verkleinern, als weitere Kerne einzusetzen.",
       "begruendungen": [
-        "Richtig: 1 / 0,2 = 5.",
+        "1,25 wäre der Faktor, wenn nur der sequenzielle Teil wegfiele.",
+        "Selbst wenn die parallelen 80 % auf null Zeit schrumpfen, bleiben 20 % der Laufzeit übrig: 1 / 0,2 = 5.",
         "20 ist der sequenzielle Anteil in Prozent, nicht der Faktor.",
-        "Der sequenzielle Teil begrenzt den Gewinn.",
-        "1,25 wäre der Faktor, wenn nur der sequenzielle Teil wegfiele."
+        "Der sequenzielle Teil begrenzt den Gewinn, egal wie viele Kerne mitrechnen."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "jthread-statt-detach",
+      "frage": "Eine Klasse `Logger` startet im Konstruktor einen `std::thread`, der `this` fängt, in einer Schleife Meldungen schreibt und mit `detach()` losgelassen wird. Ein Kollege ersetzt ihn durch einen `std::jthread`-Member ohne `detach`. Warum ist das sicherer, und was muss die Schleife dafür tun?",
+      "kernpunkte": [
+        "Nach `detach` kann der Thread weiterlaufen, obwohl der `Logger` schon zerstört ist",
+        "Der `jthread`-Destruktor ruft `request_stop()` auf und wartet mit `join()`",
+        "Die Schleife muss das `stop_token` regelmässig prüfen, sonst wartet der Destruktor ewig"
+      ],
+      "musterantwort": "Mit `detach` kümmert sich niemand um das Ende des Threads. Wird der `Logger` zerstört, benutzt der Thread über `this` ein Objekt, das es nicht mehr gibt: Undefined Behavior. Der `jthread` ruft in seinem Destruktor `request_stop()` und dann `join()` auf, der Thread endet also, bevor der `Logger` weg ist. Dafür muss die Schleife das `stop_token` regelmässig abfragen, sonst blockiert `join()` für immer.",
+      "erklaerung": "Eine Falle bleibt: Member werden in umgekehrter Reihenfolge ihrer Deklaration zerstört. Steht der `jthread` vor einem Member, den der Thread benutzt (etwa einer Warteschlange), ist dieser Member schon zerstört, während der Thread noch läuft. Deshalb den `jthread` als **letzten** Member deklarieren.",
+      "hinweis": "Was passiert mit `this` im Thread, wenn der `Logger` zerstört wird, der Thread aber weiterläuft?"
     }
   ],
   "praxis": "Im Review fallen bei Threads immer wieder dieselben Muster auf: `detach` (wer ist verantwortlich für das Ende?), Lambdas mit `[&]`, die an Threads gehen, und Threads ohne Möglichkeit zum sauberen Beenden. Ein Programm, das sich nicht in wenigen Millisekunden geordnet herunterfahren lässt, hat fast immer einen dieser Fehler.",

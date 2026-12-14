@@ -4,11 +4,13 @@ import type { LektionsStatus } from '../engine/freischaltung';
 import { heute } from '../progress/datum';
 import { faelligeKarten } from '../progress/leitner';
 import { streakHeute } from '../progress/streak';
+import { GEFESTIGT_AB } from '../progress/modulcheck';
 import { levelFuer } from '../progress/xp';
 import type { Phase } from '../types';
 import { aktuelleStatus, zustand } from './app';
 import { h } from './dom';
 import { icon, type IconName } from './icons';
+import { modulCheckVerfuegbar } from './modulcheck';
 import { ring } from './ring';
 
 const STATUS_TEXT: Record<LektionsStatus, string> = {
@@ -144,13 +146,25 @@ export function pfadAnsicht(): HTMLElement {
             h('span', { class: 'knoten-kreis', 'aria-hidden': 'true' }, '…'),
             h('span', { class: 'knoten-titel' }, t),
             h('span', { class: 'knoten-meta' }, 'In Vorbereitung'))));
+      // Modul-Check als letzter Knoten, sobald alle vorhandenen Lektionen abgeschlossen sind (ADR 0012).
+      const check = f.modulChecks[modul.id];
+      const gefestigt = !!check && check.beste >= GEFESTIGT_AB;
+      const checkKnoten = modulCheckVerfuegbar(modul)
+        ? h('li', { style: `--schritt:${MUSTER[(vorhanden.length + geplant.length) % MUSTER.length]}` },
+            h('a', { class: `knoten knoten-check${gefestigt ? ' gefestigt' : ''}`, href: `#/modulcheck/${encodeURIComponent(modul.id)}` },
+              h('span', { class: 'knoten-kreis', 'aria-hidden': 'true' }, icon('pokal')),
+              h('span', { class: 'knoten-titel' }, 'Modul-Check'),
+              h('span', { class: 'knoten-meta' },
+                gefestigt ? `Gefestigt · ${Math.round(check.beste * 100)} %` : check ? `Bestes: ${Math.round(check.beste * 100)} %` : 'Alles zusammen prüfen')))
+        : null;
       if (!knoten.length && !geplant.length) return null;
       return h('section', { class: 'modul', 'aria-labelledby': `modul-${modul.id}` },
         h('div', { class: 'modul-kopf' },
           h('h3', { class: 'modul-titel', id: `modul-${modul.id}` },
             h('span', { class: 'modul-nr' }, modul.id), h('span', {}, modul.titel),
-            vorhanden.length ? h('span', { class: 'modul-stand' }, `${modulFertig}/${vorhanden.length}`) : null)),
-        h('ol', { class: 'pfad' }, knoten, geplant),
+            vorhanden.length ? h('span', { class: 'modul-stand' }, `${modulFertig}/${vorhanden.length}`) : null,
+            gefestigt ? h('span', { class: 'modul-gefestigt', title: 'Modul-Check mit mindestens 80 % bestanden' }, icon('pokal'), 'Gefestigt') : null)),
+        h('ol', { class: 'pfad' }, knoten, geplant, checkKnoten),
       );
     });
 

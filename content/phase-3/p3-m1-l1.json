@@ -9,6 +9,40 @@
     "Perfect Forwarding mit Parameter Packs anwenden"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Funktionen wie `std::make_unique`, `emplace_back` oder eine Log-Funktion sollen beliebig viele Argumente beliebiger Typen annehmen. Vor C++11 ging das nur mit C-Varargs ohne Typprüfung oder mit vielen Überladungen, und bis C++17 brauchte jede Operation über alle Argumente eine Rekursion mit Basisfall.",
+    "kern": "Ein **Parameter Pack** (`typename... T`, `T... x`) steht für null oder mehr Typen bzw. Werte. Für jeden Aufruf erzeugt der Compiler eine eigene Funktion mit genau so vielen Parametern.\n\n- **Pack-Expansion** (pack expansion): Ein Muster mit `...` dahinter wird für jedes Element wiederholt. Aus `g(x)...` wird `g(x1), g(x2), g(x3)`.\n- **Fold Expression** (C++17): `(x op ...)` verknüpft alle Elemente mit einem binären Operator, `(x op ... op init)` zusätzlich mit einem Startwert. Ohne Startwert ist ein leeres Pack nur bei `&&`, `||` und dem Komma erlaubt.\n- `sizeof...(x)` liefert die Anzahl der Elemente.\n\nEntfaltet wird beim Übersetzen. Danach gelten die normalen Regeln: Der Typ jedes Teilausdrucks ergibt sich aus seinen Operanden, nicht aus dem Rückgabetyp der Funktion.",
+    "code": {
+      "sprache": "cpp",
+      "zeilen": [
+        "template <typename... T>",
+        "auto produkt(T... x) {",
+        "    return (x * ... * 1);",
+        "}",
+        "",
+        "produkt(2, 3, 4);  // 2 * (3 * (4 * 1)) == 24",
+        "produkt();         // leeres Pack: 1"
+      ],
+      "anmerkungen": [
+        {
+          "zeile": 1,
+          "text": "`T` ist ein Template Parameter Pack: null oder mehr Typen."
+        },
+        {
+          "zeile": 3,
+          "text": "Binärer Fold mit Startwert `1`, rechts gefaltet."
+        },
+        {
+          "zeile": 7,
+          "text": "Dank Startwert ist auch der Aufruf ohne Argumente gültig."
+        }
+      ]
+    },
+    "merksatz": "`...` hinter einem Muster wiederholt es für jedes Element des Packs, eine Fold Expression verknüpft alle Elemente mit einem Operator.",
+    "spickzettel": [
+      "templates-werkzeuge"
+    ]
+  },
   "schritte": [
     {
       "typ": "code-lesen",
@@ -22,16 +56,17 @@
           "}"
         ]
       },
-      "optionen": ["`10`", "`4`", "Einen Übersetzungsfehler", "`1234`"],
-      "korrekt": 0,
+      "optionen": ["`4`", "`10`", "`1234`", "Einen Übersetzungsfehler"],
+      "korrekt": 1,
       "fest": true,
       "erklaerung": "`typename... T` ist ein **Template Parameter Pack**, `werte` ein **Function Parameter Pack**. Die **Fold Expression** `(werte + ...)` wird zu `1 + (2 + (3 + 4))` entfaltet. Das alles passiert zur Übersetzungszeit. Zur Laufzeit bleibt eine normale Addition übrig, bei Konstanten sogar nur `10`.",
       "begruendungen": [
-        "Richtig.",
-        "Das wäre `sizeof...(werte)`, die Anzahl der Argumente.",
-        "Seit C++17 sind Fold Expressions gültig.",
-        "Hier wird addiert, nicht aneinandergehängt."
-      ]
+        "Das wäre `sizeof...(werte)`, die Anzahl der Argumente, nicht ihre Summe.",
+        "Die Fold Expression wird zu `1 + (2 + (3 + 4))` entfaltet, alle Argumente werden also addiert.",
+        "Bei `int` addiert `+`, es hängt nichts aneinander wie bei Strings.",
+        "Fold Expressions sind seit C++17 gültig, und die nötigen Klammern stehen da."
+      ],
+      "hinweis": "Schreib aus, wozu `(werte + ...)` für die vier Werte entfaltet wird."
     },
     {
       "typ": "erklaerung",
@@ -61,10 +96,11 @@
       "korrekt": 0,
       "erklaerung": "Beim Kommaoperator ist die Auswertungsreihenfolge von links nach rechts garantiert. `sizeof...(a)` liefert die Anzahl der Elemente im Pack. Vor C++17 brauchte man für dasselbe eine Rekursion mit Basisfall oder einen Trick mit einem Array-Initialisierer.",
       "begruendungen": [
-        "Richtig.",
-        "Der Kommaoperator wertet von links nach rechts aus.",
-        "`sizeof...` zählt die Argumente, hier drei."
-      ]
+        "Der eingebaute Kommaoperator wertet links vor rechts aus, also in Argumentreihenfolge, und `sizeof...(a)` zählt drei Elemente.",
+        "Der Kommaoperator wertet von links nach rechts aus, die Reihenfolge kehrt sich nicht um.",
+        "`sizeof...` zählt die Elemente des Packs, hier drei, nicht ein einzelnes Pack."
+      ],
+      "hinweis": "In welcher Reihenfolge wertet der Kommaoperator seine Operanden aus, und was zählt `sizeof...`?"
     },
     {
       "typ": "lueckentext",
@@ -80,9 +116,10 @@
           "static_assert(allePositiv());   // leeres Pack ergibt {{?}}"
         ]
       },
-      "luecken": [{ "loesungen": ["&&"] }, { "loesungen": ["true"] }],
+      "luecken": [{"loesungen": ["&&", "and"]}, {"loesungen": ["true"]}],
       "auswahl": ["&&", "true", "||", "false"],
-      "erklaerung": "Für `&&` ist das leere Pack als `true` definiert, genau wie „alle Elemente einer leeren Menge erfüllen die Bedingung“ in der Logik."
+      "erklaerung": "Für `&&` ist das leere Pack als `true` definiert, genau wie „alle Elemente einer leeren Menge erfüllen die Bedingung“ in der Logik.",
+      "hinweis": "Welcher Operator ergibt nur `true`, wenn jedes Element `true` ist? Was gilt für „alle“ in einer leeren Menge?"
     },
     {
       "typ": "code-lesen",
@@ -97,17 +134,18 @@
         ]
       },
       "optionen": [
-        "Damit jedes Argument mit seiner ursprünglichen Wertkategorie weitergegeben wird: temporäre Objekte werden verschoben, benannte kopiert",
-        "Damit alle Argumente verschoben werden",
-        "Damit die Argumente in umgekehrter Reihenfolge übergeben werden"
+        "Jedes Argument behält seine Wertkategorie: Temporäre bleiben rvalues, benannte lvalues",
+        "Damit alle Argumente verschoben werden, auch die benannten Variablen des Aufrufers",
+        "Damit `T` nur Referenzen auf die Argumente bekommt und nie etwas kopiert wird"
       ],
       "korrekt": 0,
       "erklaerung": "`A&&` ist hier eine **Forwarding-Referenz** (Modul 2.3). Das `...` nach dem Ausdruck entfaltet ihn für jedes Element: `std::forward<A1>(a1), std::forward<A2>(a2), ...`. So funktionieren `std::make_unique`, `emplace_back` und `std::thread`.",
       "begruendungen": [
-        "Richtig.",
-        "Das wäre `std::move`, und dann würden auch benannte Argumente des Aufrufers geplündert.",
-        "Die Reihenfolge bleibt erhalten."
-      ]
+        "`std::forward<A>` castet nur dann zu einem rvalue, wenn das Argument als rvalue übergeben wurde. Das `...` wiederholt das für jedes Element.",
+        "Das wäre `std::move`. Dann würden auch benannte Argumente des Aufrufers geplündert.",
+        "`std::forward` ändert nur die Wertkategorie. Ob `T` kopiert oder verschiebt, entscheidet sein Konstruktor."
+      ],
+      "hinweis": "Was würde mit einer benannten Variable des Aufrufers passieren, wenn hier `std::move` stünde?"
     },
     {
       "typ": "fehler-finden",
@@ -123,7 +161,31 @@
         ]
       },
       "fehlerZeile": 4,
-      "erklaerung": "`(x + ...)` ist `int`, `sizeof...(x)` ist `std::size_t`. Gerechnet wird ganzzahlig: 3 / 2 = 1, erst danach wird zu `double` umgewandelt. Richtig: `(static_cast<double>(x) + ...) / sizeof...(x)`. Das Muster ist dasselbe wie bei der ADC-Umrechnung in Modul 6.6: Der Typ einer Rechnung hängt von den Operanden ab, nicht vom Ziel."
+      "erklaerung": "`(x + ...)` ist `int`, `sizeof...(x)` ist `std::size_t`. Gerechnet wird ganzzahlig: 3 / 2 = 1, erst danach wird zu `double` umgewandelt. Richtig: `(static_cast<double>(x) + ...) / sizeof...(x)`. Das Muster ist dasselbe wie bei der ADC-Umrechnung in Modul 6.6: Der Typ einer Rechnung hängt von den Operanden ab, nicht vom Ziel.",
+      "hinweis": "Welchen Typ haben Zähler und Nenner in Zeile 4, und wann erst wird zu `double` umgewandelt?"
+    },
+    {
+      "typ": "erklaeren",
+      "id": "fold-alle-gleich",
+      "frage": "Eine Kollegin will prüfen, ob alle Argumente gleich sind. `alleGleich(1, 1, 1)` liefert `true`, aber `alleGleich(3, 3, 3)` liefert `false`. Warum, und wie macht man es richtig?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "template <typename... T>",
+          "bool alleGleich(T... x) {",
+          "    return (x == ...);",
+          "}"
+        ]
+      },
+      "kernpunkte": [
+        "Der Fold wird zu `3 == (3 == 3)` entfaltet",
+        "Der innere Vergleich liefert `bool`, also `true`",
+        "Danach wird `3` mit `true` verglichen, das als `1` zählt",
+        "Richtig: jedes Element mit dem ersten vergleichen und mit `&&` verknüpfen"
+      ],
+      "musterantwort": "Die Fold Expression wird zu `3 == (3 == 3)` entfaltet. Der innere Vergleich ergibt `true`, ein `bool`. Danach wird `3 == true` gerechnet, `true` wird dabei zu `1`, also ist das Ergebnis `false`. Bei lauter Einsen fällt das zufällig nicht auf. Richtig ist, das erste Argument abzutrennen und jedes weitere damit zu vergleichen: `((rest == erstes) && ...)`.",
+      "erklaerung": "Eine Fold Expression ist reine Textentfaltung mit den normalen Typregeln. Bei Operatoren, deren Ergebnis einen anderen Typ hat als die Operanden (`==`, `<`), ergibt ein Fold über das ganze Pack fast nie, was man meint. Richtig: `template <typename E, typename... R> bool alleGleich(E erstes, R... rest) { return ((rest == erstes) && ...); }`.",
+      "hinweis": "Schreib die Entfaltung für drei Elemente aus und achte auf den Typ des inneren Ergebnisses."
     }
   ],
   "praxis": "Variadische Templates sieht man in fast jeder modernen Bibliothek: Logging-Funktionen, Formatierung (`std::format`), Fabriken, `std::tuple`, Signal-Slot-Systeme. Du musst sie nicht ständig schreiben, aber sicher lesen können. Fold Expressions ersetzen viele frühere Rekursionstricks und sind deutlich lesbarer.",

@@ -9,21 +9,26 @@
     "Codegrösse messen und reduzieren"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Viele Embedded-Teams meiden C++ aus Sorge vor grossem, langsamem Code. Die Sorge stimmt für einige Sprachmittel und ist für andere falsch. Wer nicht weiss, welche das sind, verzichtet auf nützliche Werkzeuge oder bezahlt mit Flash für Dinge, die er nie benutzt.",
+    "kern": "C++ folgt dem Grundsatz *What you don't use, you don't pay for*. Entscheidend ist, ob ein Sprachmittel **Laufzeitunterstützung** braucht:\n\n- Was der Compiler beim Übersetzen auflöst (Klassen, Templates, `constexpr`, RAII, Inline-Funktionen), erzeugt Code wie handgeschriebenes C.\n- Was zur Laufzeit Tabellen, Bibliothekscode oder Heap braucht, kostet Flash, RAM oder vorhersagbare Laufzeit. Exceptions brauchen Unwind-Tabellen und eine Laufzeitbibliothek, RTTI Typinformationen pro polymorpher Klasse, virtuelle Funktionen eine Tabelle pro Klasse und einen indirekten Aufruf.\n\nManche Kosten entstehen schon durch **Einbinden** oder **Einschalten**, nicht erst durch Benutzen. Darum schaltet man solche Sprachmittel mit Compileroptionen ab und lässt den Linker unbenutzte Abschnitte entfernen.\n\nVermutungen über Codegrösse sind oft falsch. Man **misst**: die Summen pro Abschnitt und die grössten Symbole einzeln.",
+    "merksatz": "Was der Compiler beim Übersetzen erledigt, ist gratis; was zur Laufzeit Unterstützung braucht, kostet – und wird gemessen, nicht vermutet."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Ein Kollege sagt: „C++ ist auf Mikrocontrollern zu teuer.“ Was ist die fachlich richtige Antwort?",
       "optionen": [
-        "Es kommt auf die Sprachmittel an: Klassen, Templates, `constexpr` und RAII kosten nichts zusätzlich. Exceptions, RTTI und der Heap haben echte Kosten und werden oft abgeschaltet",
-        "Er hat recht, C ist immer kleiner",
-        "C++ ist auf Mikrocontrollern immer gleich teuer wie C"
+        "Es kommt auf das Sprachmittel an: Manche kosten nichts, andere messbar",
+        "Er hat recht: C-Code ist auf Mikrocontrollern immer kleiner als C++",
+        "Nein, C++ kostet dort immer genau gleich viel wie vergleichbarer C-Code"
       ],
       "korrekt": 0,
       "erklaerung": "C++ folgt dem Prinzip: *What you don't use, you don't pay for.* Eine Klasse mit nicht virtuellen Methoden erzeugt denselben Code wie Funktionen mit einem Zeiger auf eine Struktur. Teuer wird es bei Sprachmitteln mit Laufzeitunterstützung. Diese schaltet man gezielt ab.",
       "begruendungen": [
-        "Richtig.",
+        "Klassen, Templates, `constexpr` und RAII kosten nichts zusätzlich. Exceptions, RTTI und der Heap haben echte Kosten und werden deshalb oft abgeschaltet.",
         "Gut eingesetztes C++ ist oft sogar kleiner, weil `constexpr` und Templates Arbeit zur Übersetzungszeit erledigen.",
-        "Manche Sprachmittel haben durchaus messbare Kosten."
+        "Manche Sprachmittel haben durchaus messbare Kosten, etwa Exceptions und RTTI."
       ]
     },
     {
@@ -55,16 +60,16 @@
         ]
       },
       "optionen": [
-        "Exceptions abschalten spart hier etwa 48 KB, das Entfernen unbenutzter Abschnitte nochmals etwa 23 KB",
-        "Die Optionen ändern vor allem den RAM-Bedarf",
-        "Keine der Optionen hat einen nennenswerten Effekt"
+        "Ohne Exceptions sinkt `text` um etwa 48 KB, ohne unbenutzte Abschnitte um weitere 23 KB",
+        "Die Optionen senken vor allem den RAM-Bedarf, also `data` und `bss`",
+        "Beide Optionen sparen jeweils nur wenige Prozent der Codegrösse"
       ],
       "korrekt": 0,
       "erklaerung": "Besonders bei kleinen Programmen ist der Anteil der Laufzeitunterstützung gross: Mit Exceptions kommt oft auch `iostream`- oder Formatierungscode mit. Die genauen Zahlen hängen vom Projekt ab. Messen ist besser als Vermuten.",
       "begruendungen": [
-        "Richtig.",
-        "`data` und `bss` ändern sich kaum, der Effekt liegt im Flash.",
-        "Der Unterschied liegt bei über 60 % der Codegrösse."
+        "`text` ist der Code im Flash: 112 460 → 64 308 → 41 120 Byte. Das sind rund 48 KB und 23 KB, während `data` und `bss` sich kaum ändern.",
+        "`data` und `bss` ändern sich kaum, der Effekt liegt in `text`, also im Flash.",
+        "Zusammen sind es über 60 % von `text`, weit mehr als wenige Prozent."
       ]
     },
     {
@@ -83,22 +88,23 @@
         ]
       },
       "fehlerZeile": 2,
-      "erklaerung": "Schon das Einbinden von `<iostream>` erzeugt globale Objekte (`std::cout` und Co.) und zieht Locale-, Formatierungs- und Puffercode mit. Auf Mikrocontrollern meidet man `iostream` vollständig. Für Formatierung nimmt man kleine Bibliotheken wie `printf` aus nanolib, `fmt` mit eingeschränkten Funktionen oder eigene Funktionen."
+      "erklaerung": "Schon das Einbinden von `<iostream>` erzeugt globale Objekte (`std::cout` und Co.) und zieht Locale-, Formatierungs- und Puffercode mit. Auf Mikrocontrollern meidet man `iostream` vollständig. Für Formatierung nimmt man kleine Bibliotheken wie `printf` aus nanolib, `fmt` mit eingeschränkten Funktionen oder eigene Funktionen.",
+      "hinweis": "Welche Zeile wird von der Funktion gar nicht benutzt, kann aber trotzdem Code ins Binary bringen?"
     },
     {
       "typ": "multiple-choice",
       "frage": "Woher weisst du, welche Funktionen am meisten Flash belegen?",
       "optionen": [
-        "Aus der Map-Datei des Linkers oder mit Werkzeugen wie `nm --size-sort` oder Bloaty",
-        "Man zählt die Zeilen im Quellcode",
-        "Das lässt sich nicht herausfinden"
+        "Aus der Map-Datei des Linkers oder mit `nm --size-sort`",
+        "Aus der Anzahl Quellcodezeilen pro Funktion",
+        "Aus der Ausgabe von `arm-none-eabi-size` für die ELF-Datei"
       ],
       "korrekt": 0,
       "erklaerung": "Mit `-Wl,-Map=firmware.map` erzeugt der Linker eine Map-Datei mit jedem Symbol, seiner Grösse und Herkunft. `arm-none-eabi-nm --size-sort -C -S firmware.elf | tail -20` zeigt die grössten Symbole. Googles Bloaty fasst zudem nach Dateien oder Bibliotheken zusammen.",
       "begruendungen": [
-        "Richtig.",
-        "Codezeilen sagen wenig über die erzeugte Codegrösse.",
-        "Die Werkzeuge gibt es, und sie sind Standard."
+        "Die Map-Datei listet jedes Symbol mit Grösse und Herkunft, `nm --size-sort` sortiert die Symbole nach Grösse. Bloaty fasst zusätzlich nach Dateien zusammen.",
+        "Codezeilen sagen wenig über die erzeugte Codegrösse; eine Zeile kann eine ganze Bibliothek mitziehen.",
+        "`size` zeigt nur Summen pro Abschnitt (`text`, `data`, `bss`), nicht einzelne Funktionen."
       ]
     },
     {
@@ -107,7 +113,22 @@
       "text": "Mit {{?}} und {{?}} schaltet man Exceptions und Typinformationen ab.",
       "luecken": [{ "loesungen": ["-fno-exceptions"] }, { "loesungen": ["-fno-rtti"] }],
       "auswahl": ["-fno-exceptions", "-fno-rtti", "-Os", "-flto"],
-      "erklaerung": "Ohne RTTI funktioniert `dynamic_cast` nicht mehr. Gut entworfener Code braucht ihn ohnehin selten, oft ist er ein Hinweis auf eine fehlende virtuelle Funktion."
+      "erklaerung": "Ohne RTTI funktioniert `dynamic_cast` nicht mehr. Gut entworfener Code braucht ihn ohnehin selten, oft ist er ein Hinweis auf eine fehlende virtuelle Funktion.",
+      "hinweis": "Bei GCC beginnen Optionen, die ein Sprachmittel abschalten, mit `-fno-`."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "ohne-exceptions-erklaeren",
+      "frage": "Ein Team übersetzt seine Firmware mit `-fno-exceptions`. Ein neuer Kollege fragt: „Wie melden wir dann Fehler, etwa wenn ein Sensor nicht antwortet? Und warum nicht einfach Exceptions anlassen, Flash ist doch genug da?“ Beantworte beide Fragen.",
+      "kernpunkte": [
+        "Fehler werden als Rückgabewert gemeldet, etwa mit `std::expected` oder einem Fehlercode",
+        "Exceptions kosten Flash für Unwind-Tabellen und Laufzeitbibliothek",
+        "Die Laufzeit beim Werfen ist schwer vorhersagbar, das stört in Echtzeitpfaden",
+        "Das Ausnahmeobjekt wird meist dynamisch angelegt, im Widerspruch zu einem heapfreien Design"
+      ],
+      "musterantwort": "Ohne Exceptions gibt eine Funktion ihren Fehler als Wert zurück, zum Beispiel `std::expected<Messwert, SensorFehler>` oder einen Fehlercode, und der Aufrufer prüft ihn. Beim Abschalten geht es nicht nur um Flash für Unwind-Tabellen und Laufzeitbibliothek: Die Laufzeit beim Werfen ist schwer vorhersagbar, was in Echtzeitpfaden stört. Ausserdem wird das Ausnahmeobjekt meist dynamisch angelegt, und das widerspricht einem heapfreien Design.",
+      "erklaerung": "Rückgabewerte machen Fehlerpfade sichtbar: Jeder Aufrufer sieht im Typ, dass etwas schiefgehen kann. `[[nodiscard]]` sorgt dafür, dass der Compiler warnt, wenn jemand das Ergebnis ignoriert.",
+      "hinweis": "Denk an drei Arten von Kosten: Speicher, Zeit und Heap."
     }
   ],
   "praxis": "Lege die Compileroptionen und die erlaubten Sprachmittel am Projektanfang in einem Coding-Standard fest, mit Begründung. Überwache die Codegrösse in der CI: Ein Build, der plötzlich 10 KB wächst, verdient einen Blick in die Map-Datei. Viele Teams geben die Grösse von Flash und RAM bei jedem Pull Request als Kommentar aus.",

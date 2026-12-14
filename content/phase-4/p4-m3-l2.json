@@ -9,19 +9,27 @@
     "Erklären, warum Binary und Debug-Symbole exakt passen müssen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Viele Abstürze passieren beim Kunden, im Feld oder in der Nacht und lassen sich im Labor nicht nachstellen. Ohne Daten vom Zeitpunkt des Absturzes bleibt nur Raten.",
+    "kern": "Ein **Core Dump** ist eine Momentaufnahme des Prozessspeichers beim Absturz: Stack, Heap, Register. Unter Linux schreibt der Kernel ihn, wenn das Limit `ulimit -c` es erlaubt. Viele Distributionen leiten ihn an systemd-coredump weiter.\n\nDer Core enthält nur **Adressen**. Funktionsnamen, Zeilen und Variablen kennt gdb erst aus den Symbolen und Debug-Informationen des Binarys. Deshalb muss es **exakt** das Binary sein, das abgestürzt ist, denn jede Änderung verschiebt Adressen. Prüfen lässt sich das an der **Build-ID**, einem Hash, der im Binary und im Core steht. Fehlen passende Symbole, zeigt gdb `??`.\n\nIm Backtrace steht der innerste Frame oben. Bei einem `assert` oder `abort` gehören die obersten Frames zur C-Bibliothek, die korrekt arbeitet. Interessant ist der erste Frame aus eigenem Code.",
+    "merksatz": "Ein Core Dump ist nur so viel wert wie das exakt passende Binary und seine Debug-Symbole.",
+    "spickzettel": [
+      "debug-werkzeuge"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Ein Programm ist beim Kunden abgestürzt. Bei dir lässt sich der Fehler nicht reproduzieren. Was hilft am meisten?",
       "optionen": [
-        "Ein Core Dump vom Kunden plus das exakt ausgelieferte Binary und dessen Debug-Symbole",
-        "Eine Beschreibung des Kunden, was er vorher gemacht hat",
-        "Das Programm bei dir so lange laufen lassen, bis es auch abstürzt"
+        "Ein Core Dump vom Kunden plus das exakt ausgelieferte Binary mit seinen Debug-Symbolen",
+        "Eine genaue Beschreibung des Kunden, was er unmittelbar vor dem Absturz gemacht hat",
+        "Das Programm bei dir so lange unter Last laufen lassen, bis es ebenfalls abstürzt"
       ],
       "korrekt": 0,
       "erklaerung": "Ein **Core Dump** ist eine Momentaufnahme des Prozessspeichers zum Zeitpunkt des Absturzes. Damit kannst du nachträglich im Debugger untersuchen, wo das Programm stand und welche Werte die Variablen hatten, als wärst du dabei gewesen.",
       "begruendungen": [
-        "Richtig.",
+        "Mit Core, Binary und Symbolen untersuchst du im Debugger den Zustand zum Absturzzeitpunkt, als wärst du dabei gewesen.",
         "Hilfreich als Ergänzung, aber oft ungenau.",
         "Vielleicht fehlen bei dir gerade die Bedingungen, unter denen der Fehler auftritt."
       ]
@@ -58,14 +66,14 @@
         ]
       },
       "optionen": [
-        "Bei Frame #4: Ein `assert` in `Puffer::lies` ist mit `index=17` fehlgeschlagen. Frames 0 bis 3 gehören zur C-Bibliothek",
-        "Bei Frame #0: Dort ist das Programm abgestürzt, also liegt dort der Fehler",
-        "Bei Frame #6: `main` ist immer schuld"
+        "Bei Frame #4: Ein `assert` in `Puffer::lies` schlug mit `index=17` fehl",
+        "Bei Frame #0: Dort ist das Signal entstanden, also liegt dort auch der Fehler",
+        "Bei Frame #6: `main` hat alles aufgerufen und ist deshalb der Ursprung"
       ],
       "korrekt": 0,
       "erklaerung": "`abort` und `__assert_fail` zeigen: Ein `assert` hat das Programm absichtlich beendet (Signal 6, `SIGABRT`). Spannend ist der erste Frame in deinem Code. Mit `frame 4` und `print groesse_` siehst du, ob `index` zu gross war. Dann fragst du in Frame 5, woher der Index kam.",
       "begruendungen": [
-        "Richtig. Der erste eigene Frame ist fast immer der Startpunkt.",
+        "Frames 0 bis 3 gehören zu `abort` und `assert` in der C-Bibliothek. Der erste eigene Frame ist der Startpunkt, danach fragt man in Frame 5, woher der Index kam.",
         "Frame 0 ist die Stelle, an der das Signal ausgelöst wurde. Das ist hier die C-Bibliothek, die korrekt arbeitet.",
         "`main` steht nur ganz unten, weil dort alles beginnt."
       ]
@@ -83,16 +91,16 @@
         ]
       },
       "optionen": [
-        "Das Binary ist gestrippt oder passt nicht zur Core-Datei, deshalb fehlen Funktionsnamen",
-        "Das Programm hat gar nicht angefangen zu laufen",
-        "Die Core-Datei ist leer"
+        "Das Binary ist gestrippt oder passt nicht zur Core-Datei, deshalb fehlen Namen",
+        "Das Programm ist schon beim Laden abgestürzt, noch bevor `main` überhaupt lief",
+        "Die Core-Datei ist abgeschnitten, weil das Limit `ulimit -c` zu klein eingestellt war"
       ],
       "korrekt": 0,
       "erklaerung": "`??` heisst: gdb findet zu dieser Adresse kein Symbol. Für die C-Bibliothek gibt es Debug-Symbole aus der Distribution, für das eigene Programm nicht. Abhilfe: die aufbewahrten Debug-Informationen dazuladen (`symbol-file app.debug`) oder einen debuginfod-Server nutzen.",
       "begruendungen": [
-        "Richtig.",
-        "Die Frames 2 und 3 zeigen, dass `main` bereits lief.",
-        "Dann gäbe es gar keinen Backtrace."
+        "`??` heisst: gdb findet zu diesen Adressen kein Symbol. Für die C-Bibliothek gibt es Symbole, für das eigene Programm nicht.",
+        "Die Frames 2 und 3 zeigen `__libc_start_call_main`, also lief `main` bereits.",
+        "Die Adressen sind vollständig da, es fehlen nur die Namen im eigenen Programm."
       ]
     },
     {
@@ -130,23 +138,38 @@
         "objdump",
         "c++filt"
       ],
-      "erklaerung": "`addr2line` braucht ein Binary mit Debug-Informationen. Bei positionsunabhängigen Programmen (PIE) muss man die Ladeadresse abziehen, also den Offset innerhalb der Datei angeben. Viele Absturz-Handler schreiben deshalb gleich den Offset ins Log."
+      "erklaerung": "`addr2line` braucht ein Binary mit Debug-Informationen. Bei positionsunabhängigen Programmen (PIE) muss man die Ladeadresse abziehen, also den Offset innerhalb der Datei angeben. Viele Absturz-Handler schreiben deshalb gleich den Offset ins Log.",
+      "hinweis": "Ein Werkzeug übersetzt Adressen in Zeilen, und gdb braucht als zweites Argument die Datei mit dem Speicherabbild."
     },
     {
       "typ": "multiple-choice",
       "frage": "Warum funktioniert die Analyse nur mit **exakt** dem Binary, das abgestürzt ist?",
       "optionen": [
-        "Die Core-Datei enthält Adressen. Schon eine kleine Änderung am Code verschiebt Funktionen und Daten im Binary",
-        "Weil gdb das Binary neu startet",
-        "Weil der Core Dump verschlüsselt ist"
+        "Der Core enthält Adressen, und schon kleine Codeänderungen verschieben Funktionen im Binary",
+        "Weil gdb das Binary mit dem Core als Eingabe neu startet und den Absturz nachspielt",
+        "Weil der Core Dump mit einem Schlüssel aus dem Binary verschlüsselt ist"
       ],
       "korrekt": 0,
       "erklaerung": "gdb übersetzt Adressen anhand der Symboltabelle und der Debug-Informationen des Binarys. Passen sie nicht, zeigt gdb falsche Funktionen oder Zeilen an. Das ist schlimmer als `??`, weil es plausibel aussieht. Deshalb gehören reproduzierbare Builds und archivierte Symbole zusammen.",
       "begruendungen": [
-        "Richtig.",
+        "gdb übersetzt Adressen über Symboltabelle und Debug-Informationen. Passt das Binary nicht, zeigt es plausibel aussehende, aber falsche Funktionen und Zeilen.",
         "Mit einer Core-Datei startet gdb nichts. Der Prozess ist ja schon beendet.",
         "Core-Dateien sind nicht verschlüsselt."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "symbole-archivieren",
+      "frage": "Das Release-Team liefert gestrippte Binaries aus und löscht danach das Build-Verzeichnis. Drei Monate später kommt ein Core Dump vom Kunden. Was fehlt für die Analyse, und wie sollte die Pipeline das lösen?",
+      "kernpunkte": [
+        "Die Debug-Symbole zum ausgelieferten Binary sind verloren",
+        "Neu bauen hilft nicht sicher, die Adressen können sich unterscheiden",
+        "Die Pipeline archiviert pro Release die Debug-Symbole",
+        "Die Zuordnung erfolgt über die Build-ID, etwa per debuginfod"
+      ],
+      "musterantwort": "Der Core enthält nur Adressen. Ohne die Debug-Symbole des ausgelieferten Binarys zeigt gdb nur `??`. Neu bauen hilft nicht sicher, weil schon ein anderer Compiler oder eine andere Umgebung die Adressen verschiebt. Die Pipeline sollte deshalb bei jedem Release die Debug-Symbole archivieren, bevor sie das Binary strippt, und sie über die Build-ID auffindbar machen, etwa auf einem debuginfod-Server.",
+      "erklaerung": "Üblich ist `objcopy --only-keep-debug app app.debug` vor dem Strippen. gdb findet die Datei dann über die Build-ID, lokal oder per debuginfod.",
+      "hinweis": "Woher bekommt gdb die Namen und Zeilen zu den Adressen im Core?"
     }
   ],
   "praxis": "In Produktion ist der Core Dump oft das einzige Beweisstück. Teams, die Debug-Symbole pro Release archivieren und Core Dumps automatisch einsammeln, finden seltene Abstürze in Stunden statt in Wochen. Wenn du ein neues Produkt aufsetzt, plane das von Anfang an mit ein: Wo landen Core Dumps? Wie kommen sie zum Team? Wo liegen die Symbole?",

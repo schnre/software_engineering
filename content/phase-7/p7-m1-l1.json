@@ -9,6 +9,31 @@
     "Die Grenzen kooperativer Modelle erkennen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Ein Mikrocontroller hat meist nur einen Rechenkern, soll aber scheinbar gleichzeitig Tasten abfragen, regeln und anzeigen. Bevor man ein Betriebssystem einsetzt, braucht man ein Ablaufmodell, das festlegt, wer wann rechnen darf. Wer darin aktiv wartet, legt das ganze Gerät lahm.",
+    "kern": "In **kooperativen** Modellen gibt jede Aufgabe die CPU freiwillig ab, indem sie zurückkehrt. Unterbrechen können sie nur Interrupts (ISRs). Daraus folgt:\n\n- Jede Aufgabe läuft bis zum Ende (*run to completion*). Unter den Aufgaben braucht es deshalb keine Sperren.\n- Die Reaktionszeit einer Aufgabe hängt davon ab, wie lange **alle anderen** brauchen. Eine Funktion, die wartet, bremst alle.\n- Statt zu warten, merkt sich eine Aufgabe ihren Zustand und prüft bei jedem Aufruf, ob schon genug Zeit vergangen ist (Zustandsautomat).\n\nDie Varianten unterscheiden sich darin, **wann** eine Aufgabe aufgerufen wird (siehe Tabelle). Ein präemptives RTOS kann dagegen eine laufende Aufgabe unterbrechen. Dafür braucht jede Task einen eigenen Stack, und gemeinsame Daten müssen geschützt werden.",
+    "tabelle": {
+      "kopf": [
+        "Variante",
+        "Wann läuft eine Aufgabe?"
+      ],
+      "zeilen": [
+        [
+          "Superloop",
+          "Nacheinander in einer Endlosschleife, so oft es geht"
+        ],
+        [
+          "Zeitgesteuert (*time-triggered*)",
+          "In einem festen Raster, das ein Timer-Interrupt vorgibt, z. B. alle 1, 10 oder 100 ms"
+        ],
+        [
+          "Ereignisschleife",
+          "Wenn eine ISR ein Ereignis in die Queue gelegt hat; sonst schläft der Prozessor"
+        ]
+      ]
+    },
+    "merksatz": "Im kooperativen Modell wartet niemand: Jede Aufgabe kehrt schnell zurück und merkt sich, wo sie war."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
@@ -17,7 +42,7 @@
       "korrekt": 0,
       "erklaerung": "Der **Superloop** ist das einfachste Modell: eine Endlosschleife, die nacheinander alle Aufgaben aufruft, ergänzt um ISRs für dringende Ereignisse. Er ist leicht zu verstehen und braucht kein Betriebssystem. Seine Reaktionszeit ist aber die Dauer eines ganzen Durchlaufs.",
       "begruendungen": [
-        "Richtig.",
+        "Eine Endlosschleife ruft die Aufgaben immer in derselben Reihenfolge auf, und jede läuft bis zum Ende. Das ist der Superloop.",
         "Dabei würde ein Scheduler Aufgaben unterbrechen. Hier läuft jede Funktion bis zum Ende.",
         "Dort reagiert man auf Nachrichten statt auf eine feste Reihenfolge."
       ]
@@ -38,7 +63,8 @@
         ]
       },
       "fehlerZeile": 4,
-      "erklaerung": "Das aktive Warten blockiert die ganze Schleife: Die Tasten werden nur noch einmal pro Sekunde abgefragt. Auch Zeile 6 hat dasselbe Problem. Im Superloop darf keine Aufgabe warten. Stattdessen merkt sich jede Aufgabe ihren Zustand und prüft bei jedem Durchlauf, ob etwas zu tun ist."
+      "erklaerung": "Das aktive Warten blockiert die ganze Schleife: Die Tasten werden nur noch einmal pro Sekunde abgefragt. Auch Zeile 6 hat dasselbe Problem. Im Superloop darf keine Aufgabe warten. Stattdessen merkt sich jede Aufgabe ihren Zustand und prüft bei jedem Durchlauf, ob etwas zu tun ist.",
+      "hinweis": "Wie lange dauert ein Schleifendurchlauf jetzt, und wie oft kommt die Tastenabfrage dadurch an die Reihe?"
     },
     {
       "typ": "code-lesen",
@@ -61,17 +87,18 @@
         ]
       },
       "optionen": [
-        "`tick` kehrt sofort zurück und schaltet nur um, wenn 500 ms vergangen sind. Die Schleife bleibt frei für andere Aufgaben",
-        "`tick` wartet 500 ms und schaltet dann um",
-        "Die LED blinkt nach 49 Tagen nicht mehr, weil `jetzt` überläuft"
+        "`tick` kehrt sofort zurück und schaltet nur um, wenn 500 ms vergangen sind",
+        "`tick` wartet bei jedem Aufruf 500 ms und schaltet danach die LED um",
+        "Nach 49,7 Tagen läuft `jetzt` über, danach blinkt die LED nicht mehr"
       ],
       "korrekt": 0,
       "erklaerung": "Das ist ein **nicht blockierender** Ablauf. Die Subtraktion `jetzt - letzter_` mit vorzeichenlosen Zahlen ist übrigens auch beim Überlauf des Millisekundenzählers nach 49,7 Tagen korrekt. `jetzt >= letzter_ + 500` wäre dagegen falsch.",
       "begruendungen": [
-        "Richtig.",
-        "Es gibt keine Warteschleife.",
+        "Es gibt keine Warteschleife: `tick` vergleicht nur die vergangene Zeit und kehrt zurück. So bleibt die Schleife für andere Aufgaben frei.",
+        "Im Code steht kein Warten, nur ein Vergleich. `tick` kehrt in jedem Fall sofort zurück.",
         "Gerade diese Form ist überlaufsicher, weil vorzeichenlose Arithmetik modulo 2³² rechnet."
-      ]
+      ],
+      "hinweis": "Gibt es in `tick` eine Stelle, an der die Funktion auf etwas wartet?"
     },
     {
       "typ": "erklaerung",
@@ -93,17 +120,31 @@
       "typ": "multiple-choice",
       "frage": "Ein zeitgesteuerter Scheduler läuft mit 1 ms Takt. Eine Aufgabe im 10-ms-Raster braucht manchmal 1,5 ms. Was passiert?",
       "optionen": [
-        "Sie überschreitet den Takt und verschiebt alle folgenden Aufgaben. Das muss man erkennen (Überlaufzähler) oder die Aufgabe aufteilen",
-        "Der Scheduler unterbricht sie automatisch",
-        "Nichts, 1,5 ms sind weniger als 10 ms"
+        "Sie läuft über den 1-ms-Takt hinaus und verzögert die folgenden Aufgaben",
+        "Der Scheduler bricht sie nach 1 ms ab und setzt sie im nächsten Takt fort",
+        "Nichts, denn 1,5 ms liegen innerhalb ihres 10-ms-Rasters"
       ],
       "korrekt": 0,
       "erklaerung": "In einem kooperativen Scheduler kann niemand eine laufende Aufgabe unterbrechen, ausser Interrupts. Darum muss man die Laufzeit jeder Aufgabe kennen und überwachen. Lange Berechnungen teilt man in Schritte auf, die über mehrere Takte verteilt laufen.",
       "begruendungen": [
-        "Richtig.",
-        "Unterbrechen kann nur ein präemptiver Scheduler.",
-        "Entscheidend ist der 1-ms-Takt, in dem auch andere Aufgaben laufen müssen."
+        "Im kooperativen Scheduler unterbricht niemand eine laufende Aufgabe. Sie überzieht den Takt, darum zählt man Überläufe oder teilt die Aufgabe auf.",
+        "Unterbrechen und später fortsetzen kann nur ein präemptiver Scheduler mit eigenem Stack pro Task.",
+        "Entscheidend ist der 1-ms-Takt, in dem auch die anderen Aufgaben pünktlich starten müssen."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "superloop-warten-erklaeren",
+      "frage": "Ein Kollege ergänzt einen funktionierenden Superloop um `sendeLog()`, die mit `while (!uartFrei()) {}` wartet, bis die Schnittstelle frei ist. Seitdem verpasst der Regler gelegentlich seinen Takt. Warum, und wie baust du `sendeLog()` besser?",
+      "kernpunkte": [
+        "Im Superloop unterbricht niemand eine laufende Aufgabe (ausser ISRs)",
+        "Die Warteschleife verlängert den Durchlauf, der Regler kommt später dran",
+        "Besser: `sendeLog()` prüft nur und kehrt sofort zurück, wenn der UART belegt ist",
+        "Was noch zu senden ist, steht in einem Puffer; beim nächsten Aufruf geht es weiter"
+      ],
+      "musterantwort": "Im Superloop gibt jede Aufgabe die CPU erst ab, wenn sie zurückkehrt. Solange `sendeLog()` auf den UART wartet, kommt der Regler nicht dran, und sein Takt verschiebt sich um die Wartezeit. Besser ist ein kleiner Zustandsautomat: `sendeLog()` prüft, ob der UART frei ist, schickt dann das nächste Zeichen aus einem Puffer und kehrt sonst sofort zurück. Beim nächsten Durchlauf geht es dort weiter.",
+      "erklaerung": "Alternativ übernimmt eine ISR oder DMA das Senden aus dem Puffer, und die Schleife füllt nur den Puffer. Beides folgt derselben Regel: Im kooperativen Modell wartet keine Aufgabe auf etwas, das noch nicht da ist.",
+      "hinweis": "Wer kann im Superloop eine laufende Funktion unterbrechen, und was heisst das für alle anderen Aufgaben?"
     }
   ],
   "praxis": "Sehr viele Produkte laufen bis heute ohne RTOS mit einem sauber gebauten Superloop oder zeitgesteuerten Scheduler, auch in sicherheitskritischen Bereichen. Ein guter Superloop besteht aus Objekten mit einer `tick`-Methode und Zustandsautomaten statt Warteschleifen. Wenn du im Code `delay` oder `while (!flag) {}` siehst, ist das fast immer ein Hinweis auf ein Ablaufproblem.",

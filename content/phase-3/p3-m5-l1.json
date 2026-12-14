@@ -9,21 +9,26 @@
     "Monotone und Pool-Ressourcen gezielt einsetzen"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Standardcontainer holen ihren Speicher über `operator new` vom Heap. Auf Mikrocontrollern ist das oft verboten (Fragmentierung, unvorhersagbare Laufzeit), und auch auf Servern kosten viele kleine Heap-Anforderungen spürbar Zeit. Klassische Allokatoren lösen das, machen aber `std::vector<int, A>` zu einem anderen Typ als `std::vector<int>`.",
+    "kern": "Jeder Standardcontainer fordert Speicher über seinen **Allokator** an, standardmässig `std::allocator<T>`, der `operator new` aufruft. Mit **Polymorphic Memory Resources** (C++17, `<memory_resource>`) haben alle Container in `std::pmr` denselben Allokatortyp. Welche Speicherquelle sie nutzen, entscheidet ein Zeiger auf eine `std::pmr::memory_resource`, den man beim Erzeugen übergibt.\n\n- **`monotonic_buffer_resource`** verteilt Speicher fortlaufend aus einem Puffer. Einzelne Freigaben sind wirkungslos, frei wird alles erst mit `release()` oder dem Ende der Ressource.\n- **Pool-Ressourcen** verwalten Blöcke fester Grössen und nehmen Freigaben zurück.\n- Ist der Puffer erschöpft, fragt eine Ressource ihre **vorgelagerte Ressource** (upstream). Mit `null_memory_resource()` als Upstream gibt es dann `std::bad_alloc` statt eines stillen Heap-Zugriffs.\n\npmr-Container geben ihre Ressource an pmr-Elemente weiter. Der Preis: ein Zeiger pro Container und ein virtueller Aufruf pro Anforderung.",
+    "merksatz": "pmr trennt den Containertyp von der Speicherquelle. Monoton heisst sehr schnell, aber frei wird erst alles auf einmal."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Woher bekommt ein `std::vector<int>` seinen Speicher?",
       "optionen": [
         "Über seinen Allokator, standardmässig `std::allocator<int>`, der `operator new` aufruft",
-        "Immer direkt vom Stack",
-        "Über `malloc`, das kann man nicht ändern"
+        "Vom Stack, solange nur wenige Elemente drin sind, und erst bei mehr Elementen vom Heap",
+        "Direkt über `malloc`; eine andere Speicherquelle lässt sich nicht einstellen"
       ],
       "korrekt": 0,
       "erklaerung": "Jeder Standardcontainer hat einen Template-Parameter für den **Allokator**. Damit lässt sich die Speicherquelle austauschen. Klassische Allokatoren sind aber Teil des Typs: `std::vector<int, MeinAllokator>` ist ein anderer Typ als `std::vector<int>` und lässt sich nicht an dieselbe Funktion übergeben. Das macht sie unhandlich.",
       "begruendungen": [
-        "Richtig.",
-        "Der Inhalt eines Vektors liegt nie im Vektorobjekt selbst.",
-        "Gerade der Allokator-Parameter macht das austauschbar."
+        "Jeder Standardcontainer hat einen Allokator-Parameter. Der Standard-Allokator ruft `operator new`, das meist auf `malloc` aufsetzt.",
+        "Der Inhalt eines `std::vector` liegt nie im Vektorobjekt selbst. Eine Kleinpuffer-Optimierung wie bei Strings gibt es dort nicht.",
+        "Gerade der Allokator-Parameter macht die Speicherquelle austauschbar."
       ]
     },
     {
@@ -47,17 +52,18 @@
         ]
       },
       "optionen": [
-        "Vektor und Strings holen ihren Speicher aus dem 4-KB-Puffer auf dem Stack. Reicht er nicht, wird eine Exception geworfen statt auf den Heap auszuweichen",
-        "Die Strings landen auf dem Heap, nur der Vektor im Puffer",
-        "Der Puffer wird bei jedem `emplace_back` geleert"
+        "Vektor und Strings nehmen Speicher aus dem 4-KB-Puffer; reicht er nicht, gibt es `std::bad_alloc`",
+        "Nur der Vektor liegt im Puffer, die Strings holen ihren Speicher weiterhin vom Heap",
+        "Reicht der Puffer nicht, weicht die Ressource automatisch und unbemerkt auf den Heap aus"
       ],
       "korrekt": 0,
       "erklaerung": "pmr-Container geben ihre Ressource an ihre Elemente weiter (*allocator propagation*). Darum landen auch die Strings im Puffer. Die `null_memory_resource` als Rückfall verhindert, dass still auf den Heap ausgewichen wird. Ohne sie wäre der Standard `new_delete_resource()`.",
       "begruendungen": [
-        "Richtig.",
-        "pmr-Strings in einem pmr-Vektor übernehmen dessen Ressource.",
-        "Eine monotone Ressource gibt erst frei, wenn sie selbst zerstört wird."
-      ]
+        "pmr-Container geben ihre Ressource an pmr-Elemente weiter, und `null_memory_resource()` als Upstream wirft, statt auf den Heap auszuweichen.",
+        "pmr-Strings in einem pmr-Vektor übernehmen dessen Ressource (allocator propagation).",
+        "Das wäre der Fall mit dem Standard-Upstream `new_delete_resource()`. Hier ist `null_memory_resource()` angegeben."
+      ],
+      "hinweis": "Was tut die Ressource, wenn der Puffer erschöpft ist (Zeile 3), und welche Ressource nutzen die Strings?"
     },
     {
       "typ": "fehler-finden",
@@ -76,7 +82,8 @@
         ]
       },
       "fehlerZeile": 1,
-      "erklaerung": "Eine monotone Ressource gibt einzelne Freigaben nicht zurück. Jeder Durchlauf verbraucht neuen Speicher aus dem Puffer, bis er leer ist. Richtig: die Ressource in die Schleife verschieben, damit sie pro Durchlauf neu beginnt, oder `arena.release()` am Ende jedes Durchlaufs aufrufen. Für langlebige Container mit vielen Freigaben passt eine Pool-Ressource."
+      "erklaerung": "Eine monotone Ressource gibt einzelne Freigaben nicht zurück. Jeder Durchlauf verbraucht neuen Speicher aus dem Puffer, bis er leer ist. Richtig: die Ressource in die Schleife verschieben, damit sie pro Durchlauf neu beginnt, oder `arena.release()` am Ende jedes Durchlaufs aufrufen. Für langlebige Container mit vielen Freigaben passt eine Pool-Ressource.",
+      "hinweis": "Was geschieht mit dem Speicher eines Vektors, der am Ende eines Durchlaufs zerstört wird, wenn er aus einer monotonen Ressource stammt?"
     },
     {
       "typ": "zuordnen",
@@ -93,17 +100,31 @@
       "typ": "multiple-choice",
       "frage": "Welchen Nachteil haben `std::pmr`-Container gegenüber normalen?",
       "optionen": [
-        "Jedes Objekt trägt einen zusätzlichen Zeiger auf die Ressource, und Anforderungen laufen über einen virtuellen Aufruf",
-        "Sie sind nicht mit Algorithmen der Standardbibliothek kompatibel",
-        "Sie können nicht kopiert werden"
+        "Ein Zeiger auf die Ressource pro Container und ein virtueller Aufruf pro Anforderung",
+        "Sie funktionieren nicht mit Algorithmen der Standardbibliothek und nicht mit Ranges",
+        "Sie lassen sich weder kopieren noch verschieben, weil die Ressource fest gebunden ist"
       ],
       "korrekt": 0,
       "erklaerung": "Der virtuelle Aufruf kostet wenig im Vergleich zu einer echten Heap-Anforderung, die oft hundert Takte und mehr dauert. Unerwartet für viele: Ein kopierter pmr-Container verwendet standardmässig **nicht** die Ressource des Originals, sondern die Standardressource. Wer gezielt arbeitet, gibt die Ressource beim Kopieren mit.",
       "begruendungen": [
-        "Richtig.",
-        "Sie funktionieren mit allen Algorithmen und Ranges.",
-        "Kopieren ist möglich, aber mit der genannten Besonderheit."
+        "`polymorphic_allocator` speichert einen Zeiger auf die `memory_resource` und ruft deren virtuelle Funktionen auf. Das kostet wenig im Vergleich zu einer Heap-Anforderung.",
+        "pmr-Container sind normale Container mit anderem Allokator und funktionieren mit allen Algorithmen und Ranges.",
+        "Kopieren und Verschieben geht. Eine Kopie nutzt allerdings standardmässig die Standardressource, nicht die des Originals."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "monoton-oder-pool",
+      "frage": "In einer Regelschleife entstehen pro Zyklus einige hundert kleine Objekte, die am Ende des Zyklus alle verworfen werden. Ein Kollege schlägt eine `unsynchronized_pool_resource` vor, du eine `monotonic_buffer_resource`, die jeden Zyklus neu beginnt. Begründe deine Wahl, und nenne einen Fall, in dem der Pool besser wäre.",
+      "kernpunkte": [
+        "Monoton schiebt beim Anfordern nur einen Zeiger weiter, das ist sehr schnell",
+        "Einzelne Freigaben braucht es nicht, am Zyklusende wird alles frei",
+        "Die Ressource muss jeden Zyklus neu beginnen, etwa mit `release()`",
+        "Ein Pool passt, wenn Objekte einzeln zu verschiedenen Zeiten frei werden"
+      ],
+      "musterantwort": "Alle Objekte leben genau einen Zyklus. Eine monotone Ressource schiebt beim Anfordern nur einen Zeiger im Puffer weiter, schneller geht es kaum. Einzelne Freigaben braucht es nicht: Am Ende des Zyklus rufe ich `release()` auf oder lege die Ressource im Zyklus neu an. Ein Pool wäre besser, wenn Objekte einzeln und zu verschiedenen Zeiten frei werden, etwa in einer langlebigen Map.",
+      "erklaerung": "Vergisst man das Zurücksetzen, läuft die monotone Ressource Zyklus für Zyklus voll, wie in der Fehler-finden-Übung dieser Lektion. Mit `null_memory_resource()` als Upstream fällt das sofort als `std::bad_alloc` auf statt als langsames Wachsen des Heaps.",
+      "hinweis": "Wann werden die Objekte freigegeben: einzeln oder alle gleichzeitig?"
     }
   ],
   "praxis": "pmr lohnt sich, wenn Allokationen messbar Zeit kosten oder wenn man garantieren muss, dass ein Bereich keinen Heap verwendet: Hochfrequenzhandel, Spiele, Audio, Steuergeräte mit Linux. Auf kleinen Mikrocontrollern ohne Heap sind Container mit fester Kapazität (Modul 7.3) meist einfacher. Ein guter Anfang ist, mit einem Benchmark zu prüfen, ob Allokationen überhaupt ein Problem sind.",

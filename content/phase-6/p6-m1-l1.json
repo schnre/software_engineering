@@ -9,19 +9,53 @@
     "Abschätzen, ob Code und Daten in Flash und RAM passen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Auf einem Mikrocontroller gibt es kein Betriebssystem, das Speicher verwaltet, und oft nur einige Dutzend Kilobyte RAM. Wer nicht weiss, wo Code, Variablen und Hardware-Register liegen, versteht weder Linker-Fehler noch Adressen im Debugger.",
+    "kern": "Ein **Mikrocontroller** (MCU) ist ein ganzer kleiner Rechner auf einem Chip: CPU-Kern, **Flash** für Programm und Konstanten (bleibt ohne Strom erhalten), **SRAM** für Variablen, Stack und Heap (geht ohne Strom verloren) und **Peripherie** wie Timer, UART oder ADC.\n\nAlles davon erreicht die CPU über **Adressen**. Bei ARM Cortex-M ist der Adressraum in feste Bereiche aufgeteilt, die **Speicherkarte** (memory map). Wo genau Flash und Peripherie innerhalb dieser Bereiche liegen, steht im Referenzhandbuch des Herstellers.\n\nCortex-M hat keine MMU, also keinen virtuellen Speicher. Viele Modelle haben aber eine **MPU** (Memory Protection Unit), die Speicherbereichen Rechte gibt.\n\nPlatz rechnet man in **Byte**: Ein Array mit *n* Elementen zu je *k* Byte belegt *n* · *k* Byte, und veränderliche Daten liegen immer im RAM.",
+    "tabelle": {
+      "kopf": [
+        "Bereich (Cortex-M)",
+        "ab Adresse",
+        "Inhalt"
+      ],
+      "zeilen": [
+        [
+          "Code",
+          "`0x0000 0000`",
+          "Flash und Boot-Speicher"
+        ],
+        [
+          "SRAM",
+          "`0x2000 0000`",
+          "Arbeitsspeicher"
+        ],
+        [
+          "Peripherie",
+          "`0x4000 0000`",
+          "Register von GPIO, UART, Timer …"
+        ],
+        [
+          "System",
+          "`0xE000 0000`",
+          "Kern-Peripherie wie NVIC und SysTick"
+        ]
+      ]
+    },
+    "merksatz": "Flash für Code und Konstanten, RAM für alles, was sich ändert, und jede Peripherie ist nur eine Adresse in der Speicherkarte."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Was unterscheidet einen Mikrocontroller grundsätzlich von der CPU in deinem PC?",
       "optionen": [
-        "CPU, Programmspeicher, Arbeitsspeicher und Peripherie wie Timer und Schnittstellen sitzen zusammen auf einem Chip",
-        "Ein Mikrocontroller kann kein C++ ausführen",
-        "Ein Mikrocontroller hat immer ein Betriebssystem wie Linux"
+        "CPU, Speicher und Peripherie sitzen zusammen auf einem Chip",
+        "Ein Mikrocontroller kann grundsätzlich kein C++ ausführen",
+        "Ein Mikrocontroller läuft immer mit einem Betriebssystem wie Linux"
       ],
       "korrekt": 0,
       "erklaerung": "Ein **Mikrocontroller** (MCU) ist ein kleiner, vollständiger Rechner auf einem Chip, mit wenigen hundert Kilobyte Flash, einigen Dutzend Kilobyte RAM und eingebauter Peripherie. Meist läuft darauf kein Betriebssystem, sondern direkt deine Firmware (*bare metal*) oder ein kleines RTOS.",
       "begruendungen": [
-        "Richtig.",
+        "Ein Mikrocontroller ist ein vollständiger kleiner Rechner auf einem Chip: Kern, Flash, RAM und Peripherie wie Timer und UART.",
         "C++ läuft auf praktisch jedem 32-Bit-Mikrocontroller, mit ein paar Einschränkungen (Phase 7).",
         "Die meisten Mikrocontroller laufen ohne Betriebssystem oder mit einem RTOS. Linux braucht deutlich mehr Speicher und eine MMU."
       ]
@@ -58,14 +92,14 @@
     {
       "typ": "multiple-choice",
       "frage": "Auf einem STM32 liegt der Flash ab `0x0800 0000`, der SRAM ab `0x2000 0000` und die Peripherie ab `0x4000 0000`. Wozu gehört die Adresse `0x4002 0014` am wahrscheinlichsten?",
-      "optionen": ["Zu einem Peripherie-Register", "Zum Flash", "Zum SRAM"],
-      "korrekt": 0,
+      "optionen": ["Zum Flash-Speicher", "Zum SRAM (Arbeitsspeicher)", "Zum Peripheriebereich"],
+      "korrekt": 2,
       "fest": true,
       "erklaerung": "Bei Cortex-M ist der Adressraum in feste Bereiche aufgeteilt, die **Speicherkarte** (memory map). `0x4002 0014` liegt im Peripheriebereich, beim STM32F4 ist es das Ausgangsregister `ODR` von GPIO-Port A. Wer Adressen lesen kann, versteht Fehlermeldungen, Map-Files und Debugger-Ausgaben viel schneller.",
       "begruendungen": [
-        "Richtig.",
         "Flash beginnt bei `0x0800 0000`.",
-        "SRAM beginnt bei `0x2000 0000`."
+        "SRAM beginnt bei `0x2000 0000`.",
+        "`0x4002 0014` liegt oberhalb von `0x4000 0000`, also im Peripheriebereich. Beim STM32F4 ist es das Ausgangsregister `ODR` von GPIO-Port A."
       ]
     },
     {
@@ -77,16 +111,16 @@
       "typ": "multiple-choice",
       "frage": "Was kann eine **MPU** auf einem Cortex-M?",
       "optionen": [
-        "Für Speicherbereiche Rechte festlegen und z. B. einen Stacküberlauf oder Zugriffe auf Adresse 0 als Fehler erkennen",
-        "Virtuellen Speicher bereitstellen wie unter Linux",
-        "Die Taktfrequenz automatisch erhöhen"
+        "Speicherbereichen Rechte geben und Verstösse als Fehler melden",
+        "Virtuellen Speicher bereitstellen, wie die MMU es unter Linux tut",
+        "Den Speicher bei jedem Zugriff auf Bitfehler prüfen (ECC)"
       ],
       "korrekt": 0,
       "erklaerung": "Die MPU teilt den Adressraum in einige Regionen mit Rechten (lesen, schreiben, ausführen). Ein verbotener Zugriff löst einen *MemManage Fault* aus. So lassen sich Stacküberläufe, Nullzeiger und ausgeführte Daten erkennen, statt dass sie still Daten zerstören. Ein RTOS kann damit Tasks voneinander abschotten.",
       "begruendungen": [
-        "Richtig.",
+        "Die MPU teilt den Adressraum in Regionen mit Rechten. Ein verbotener Zugriff löst einen *MemManage Fault* aus, etwa bei Stacküberlauf oder Zugriff auf Adresse 0.",
         "Dafür bräuchte es eine MMU, die Cortex-M nicht hat.",
-        "Mit dem Takt hat die MPU nichts zu tun."
+        "Fehlerkorrektur (ECC) ist eine Eigenschaft mancher Speicher, nicht der MPU. Die MPU prüft Zugriffsrechte, nicht den Inhalt."
       ]
     },
     {
@@ -97,26 +131,41 @@
         "zeilen": ["static std::uint32_t puffer[40'000];"]
       },
       "optionen": [
-        "Nein, er braucht 160 000 Byte, mehr als 128 KB (131 072 Byte). Der Linker meldet einen Überlauf der RAM-Region",
-        "Ja, 40 000 ist kleiner als 128 000",
-        "Ja, `static` legt ihn in den Flash"
+        "Ja: 40 000 ist kleiner als 128 000",
+        "Nein: Er braucht 160 000 Byte",
+        "Ja: `static` legt ihn in den Flash"
       ],
-      "korrekt": 0,
+      "korrekt": 1,
       "fest": true,
       "erklaerung": "40 000 Elemente zu je 4 Byte ergeben 160 000 Byte. Der Puffer liegt in `.bss`, also im RAM. Der Linker kennt die Grösse aus dem Linker-Skript und bricht mit `region 'RAM' overflowed` ab (Modul 1.4). Rechne bei Embedded-Code immer in Byte, nicht in Elementen. Und denk an Stack, Heap und die anderen Variablen.",
       "begruendungen": [
-        "Richtig.",
         "Die Zahl sind Elemente, nicht Byte.",
+        "40 000 Elemente zu je 4 Byte sind 160 000 Byte, mehr als 128 KB (131 072 Byte). Der Linker meldet einen Überlauf der RAM-Region.",
         "`static` bestimmt Lebenszeit und Sichtbarkeit. In den Flash kommt nur, was `const` ist und einen Startwert hat."
-      ]
+      ],
+      "hinweis": "Wie viele Byte belegt ein `std::uint32_t`, und wo liegt eine veränderliche `static`-Variable?"
     },
     {
       "typ": "lueckentext",
       "frage": "Ergänze die Startadressen für einen STM32.",
       "text": "Der Flash beginnt bei {{?}}, der SRAM bei {{?}} und die Peripherie bei {{?}}.",
-      "luecken": [{ "loesungen": ["0x08000000"] }, { "loesungen": ["0x20000000"] }, { "loesungen": ["0x40000000"] }],
+      "luecken": [{"loesungen": ["0x08000000", "0x0800 0000"]}, {"loesungen": ["0x20000000", "0x2000 0000"]}, {"loesungen": ["0x40000000", "0x4000 0000"]}],
       "auswahl": ["0x08000000", "0x20000000", "0x40000000", "0xE0000000"],
-      "erklaerung": "Ab `0xE000 0000` liegt bei allen Cortex-M die *System Control Space* mit NVIC, SysTick und Debug-Registern. Diese Aufteilung schreibt ARM vor. Die genauen Grössen und die Peripherie-Adressen stehen im Referenzhandbuch des Herstellers."
+      "erklaerung": "Ab `0xE000 0000` liegt bei allen Cortex-M der private Peripheriebus des Kerns, darin ab `0xE000 E000` der *System Control Space* mit NVIC und SysTick. Diese Aufteilung schreibt ARM vor. Wo genau der Flash liegt und welche Peripherie wo sitzt, steht im Referenzhandbuch des Herstellers.",
+      "hinweis": "Beim STM32 liegt der Flash nicht bei 0, sondern weiter oben im Code-Bereich. Die drei Bereiche folgen in aufsteigender Reihenfolge."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "flash-ist-kein-ram",
+      "frage": "Nach einem Update meldet der Linker `region 'RAM' overflowed by 2048 bytes`, obwohl im Flash noch 200 KB frei sind. Ein Kollege schlägt vor, „einfach etwas in den Flash zu verschieben“. Wann klappt das, wann nicht, und wo suchst du nach den 2 KB?",
+      "kernpunkte": [
+        "Veränderliche Variablen, Stack und Heap müssen im RAM liegen",
+        "Flash lässt sich zur Laufzeit nur langsam und seitenweise beschreiben, nicht wie RAM",
+        "Unveränderliche Tabellen mit `const` und Startwert landen im Flash und sparen RAM",
+        "Grosse Puffer und Arrays zuerst prüfen, in Byte gerechnet (Map-File)"
+      ],
+      "musterantwort": "Alles, was sich zur Laufzeit ändert, also Variablen, Stack und Heap, muss im RAM liegen. Flash lässt sich zwar programmieren, aber nur seitenweise, langsam und mit begrenzter Lebensdauer. Verschieben geht nur für Daten, die sich nie ändern: Eine Tabelle, die `const` ist und einen Startwert hat, landet im Flash. Die 2 KB suche ich im Map-File bei den grössten Puffern und Arrays, in Byte gerechnet.",
+      "hinweis": "Was unterscheidet Daten, die sich zur Laufzeit ändern, von Tabellen, die nur gelesen werden?"
     }
   ],
   "praxis": "Die wichtigsten Dokumente im Embedded-Alltag sind das **Datenblatt** (Pins, elektrische Werte), das **Referenzhandbuch** (Register jeder Peripherie) und das **Errata-Sheet** (bekannte Hardwarefehler). Wer bei einem merkwürdigen Verhalten zuerst ins Errata-Sheet schaut, spart manchmal Tage. Gewöhne dir an, bei jeder neuen Peripherie das Kapitel im Referenzhandbuch zumindest zu überfliegen.",

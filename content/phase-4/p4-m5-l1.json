@@ -9,6 +9,14 @@
     "In einem Projekt mit vielen Warnungen eine realistische Strategie umsetzen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Viele Fehler sind schon im Quelltext sichtbar: eine verdeckte Variable, ein Vergleich zwischen vorzeichenbehafteten und vorzeichenlosen Zahlen, ein vergessenes `break`. Der Compiler erkennt solche Muster, aber nur, wenn man ihn lässt und seine Meldungen nicht in Hunderten anderen untergehen.",
+    "kern": "Compiler-Warnungen weisen auf Code hin, der gültig, aber verdächtig ist. Welche erscheinen, steuern Optionen. `-Wall` aktiviert trotz des Namens nur einen Grundstock, `-Wextra` und gezielte Optionen wie `-Wshadow` oder `-Wconversion` ergänzen ihn.\n\nWarnungen nützen nur, wenn es **wenige** sind. Darum gilt in gut geführten Projekten: null Warnungen, und eine Option macht in der CI jede neue Warnung zum Fehler.\n\nZwei Dinge halten das realistisch:\n\n- Header von Dritten bindet man als **System-Header** ein. Ihre Warnungen erscheinen dann nicht, der eigene Code bleibt streng.\n- In Legacy-Code mit vielen Warnungen friert man den Ist-Zustand als **Baseline** ein: Neue Warnungen sind verboten, die alten baut man Schritt für Schritt ab.",
+    "merksatz": "Null Warnungen als Regel, erzwungen in der CI. Nur dann fällt die eine wichtige Warnung auf.",
+    "spickzettel": [
+      "debug-werkzeuge"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
@@ -21,7 +29,7 @@
       "korrekt": 0,
       "erklaerung": "Warnungen helfen nur, wenn es wenige sind. Bei 800 sieht niemand mehr hin, und die eine wichtige geht unter. Deshalb gilt in gut geführten Projekten: **null Warnungen**, und die CI baut mit `-Werror`, damit das so bleibt.",
       "begruendungen": [
-        "Richtig.",
+        "Bei 800 Warnungen liest niemand mehr die Ausgabe, die eine wichtige geht im Rauschen unter.",
         "Der Compiler bricht bei Warnungen nur mit `-Werror` ab.",
         "Nur, wenn die CI Warnungen als Fehler behandelt oder neue Warnungen vergleicht."
       ]
@@ -44,17 +52,18 @@
         ]
       },
       "optionen": [
-        "Einen Vergleich zwischen vorzeichenbehaftetem `int` und vorzeichenlosem `std::size_t`",
-        "Nichts, der Code ist einwandfrei",
-        "Einen Fehler, weil `size()` keine Zahl liefert"
+        "Eine Warnung zum Vergleich von vorzeichenbehaftetem `int` mit vorzeichenlosem `size_t`",
+        "Nichts, weil `int` und `std::size_t` beides Ganzzahlen sind und der Vergleich klappt",
+        "Einen Fehler, weil `i` über das Ende hinaus läuft, sobald `v` leer ist"
       ],
       "korrekt": 0,
       "erklaerung": "`-Wsign-compare` (in C++ Teil von `-Wall`) warnt: `comparison of integer expressions of different signedness`. Bei grossen Vektoren kann `int` überlaufen, und bei negativen Werten liefert der Vergleich überraschende Ergebnisse. Besser: `for (int x : v)` oder `std::size_t i`.",
       "begruendungen": [
-        "Richtig.",
-        "Er funktioniert meistens, ist aber eine typische Fehlerquelle.",
-        "`size()` liefert `std::size_t`, eine vorzeichenlose Ganzzahl."
-      ]
+        "`-Wsign-compare` (in C++ Teil von `-Wall`) meldet den Vergleich verschiedener Vorzeichenarten, weil `int` dabei vorzeichenlos umgewandelt wird.",
+        "Der Vergleich funktioniert meistens, ist aber eine typische Fehlerquelle: `int` wird dabei vorzeichenlos umgewandelt.",
+        "Bei leerem `v` läuft die Schleife gar nicht. Und der Compiler meldet hier höchstens eine Warnung, keinen Fehler."
+      ],
+      "hinweis": "Welchen Typ liefert `v.size()`, und welchen hat `i`?"
     },
     {
       "typ": "zuordnen",
@@ -100,7 +109,8 @@
         ]
       },
       "fehlerZeile": 4,
-      "erklaerung": "Zeile 4 legt eine **neue** lokale Variable `saldo_` an, die das Member verdeckt. Das Member bleibt bei 0. Richtig wäre `saldo_ = saldo;` ohne Typ. Solche Fehler entstehen oft beim Kopieren von Code und sind ohne Warnung schwer zu sehen."
+      "erklaerung": "Zeile 4 legt eine **neue** lokale Variable `saldo_` an, die das Member verdeckt. Das Member bleibt bei 0. Richtig wäre `saldo_ = saldo;` ohne Typ. Solche Fehler entstehen oft beim Kopieren von Code und sind ohne Warnung schwer zu sehen.",
+      "hinweis": "Was bewirkt das Wort `double` am Anfang von Zeile 4?"
     },
     {
       "typ": "lueckentext",
@@ -130,23 +140,38 @@
         "-w",
         "INTERFACE"
       ],
-      "erklaerung": "`SYSTEM` bindet den Pfad mit `-isystem` statt `-I` ein. Der Compiler meldet dann keine Warnungen aus diesen Headern. `-w` würde **alle** Warnungen abschalten, also das Gegenteil des Ziels. Oft setzt man `-Werror` nur in der CI (z. B. über eine CMake-Option), damit lokale Experimente mit neueren Compilern nicht blockiert sind."
+      "erklaerung": "`SYSTEM` bindet den Pfad mit `-isystem` statt `-I` ein. Der Compiler meldet dann keine Warnungen aus diesen Headern. `-w` würde **alle** Warnungen abschalten, also das Gegenteil des Ziels. Oft setzt man `-Werror` nur in der CI (z. B. über eine CMake-Option), damit lokale Experimente mit neueren Compilern nicht blockiert sind.",
+      "hinweis": "Eine Option macht Warnungen zu Fehlern, ein Schlüsselwort markiert Include-Pfade als fremd."
     },
     {
       "typ": "multiple-choice",
       "frage": "Ein Legacy-Projekt hat 3000 Warnungen. Welche Strategie ist realistisch?",
       "optionen": [
-        "Keine neuen Warnungen zulassen (z. B. `-Werror` für neue und bereinigte Module) und die alten Modul für Modul abbauen",
-        "Alle Warnungen mit `-w` abschalten, damit die Ausgabe sauber ist",
-        "Alles stoppen und zwei Wochen lang alle Warnungen beheben"
+        "Keine neuen Warnungen zulassen und die alten Modul für Modul abbauen",
+        "Alle Warnungen mit `-w` abschalten, damit die Ausgabe wieder sauber ist",
+        "Alles stoppen und zwei Wochen lang sämtliche Warnungen auf einmal beheben"
       ],
       "korrekt": 0,
       "erklaerung": "Das Prinzip heisst **Baseline**: Der Ist-Zustand wird eingefroren, und ab jetzt darf es nur besser werden. Pro Modul, das bereinigt ist, wird `-Werror` eingeschaltet. So verbessert sich der Code stetig, ohne dass die Arbeit stillsteht.",
       "begruendungen": [
-        "Richtig.",
+        "Der Ist-Zustand wird eingefroren, ab jetzt darf es nur besser werden. Pro bereinigtem Modul kommt `-Werror` dazu, ohne dass die Arbeit stillsteht.",
         "Dann sieht man auch neue echte Fehler nicht mehr.",
         "Unrealistisch, riskant (viele Änderungen auf einmal) und schwer zu rechtfertigen."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "werror-und-compiler-update",
+      "frage": "Ein Team baut lokal und in der CI mit `-Werror`. Nach einem Compiler-Update bricht der Build bei allen Entwicklern wegen einer neuen Warnung ab. Wie richtest du `-Werror` ein, damit die Regel bleibt, solche Updates aber nicht alle blockieren?",
+      "kernpunkte": [
+        "Neue Compiler-Versionen bringen neue Warnungen mit",
+        "`-Werror` in der CI erzwingen, lokal nur als Option",
+        "Die Compiler-Version in der CI festlegen und Updates bewusst einspielen",
+        "Beim Update die neuen Warnungen beheben, bevor die CI wechselt"
+      ],
+      "musterantwort": "Neue Compiler-Versionen finden mehr und bringen neue Warnungen mit. Deshalb erzwinge ich `-Werror` in der CI, wo die Compiler-Version festgelegt ist. Lokal ist es eine CMake-Option, damit niemand mit einem neueren Compiler blockiert ist. Ein Update spielt man bewusst ein: erst die neuen Warnungen beheben, dann die CI auf die neue Version umstellen.",
+      "erklaerung": "So bleibt die Regel „null Warnungen“ verbindlich, und der Wechsel des Compilers wird zu einer geplanten Änderung mit eigenem Pull Request statt zu einer Überraschung für alle.",
+      "hinweis": "Wo soll die Regel erzwungen werden, und wer entscheidet, wann der Compiler wechselt?"
     }
   ],
   "praxis": "Warnungen sind die billigste Fehlersuche, die es gibt: Sie laufen bei jedem Build mit. Im Review fragst du bei jeder unterdrückten Warnung (`#pragma GCC diagnostic ignored`, `[[maybe_unused]]`, Casts nur zum Ruhigstellen) nach dem Grund. Ein Senior sorgt dafür, dass ein Projekt warnungsfrei wird und bleibt.",

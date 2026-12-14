@@ -9,21 +9,26 @@
     "Wissen, wie man die Worst-Case-Laufzeit bestimmt"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Ein Airbag, der meistens in 1 ms und einmal in 50 ms auslöst, ist gefährlich. Bei Echtzeitsystemen zählt deshalb nicht die durchschnittliche, sondern die garantierte Reaktionszeit. Ohne Analyse weiss man nur, dass es im Labor funktioniert hat.",
+    "kern": "Jede periodische Aufgabe hat eine **Frist** (*deadline*). Ob alle Fristen halten, hängt von drei Grössen ab:\n\n- **C**: die längste mögliche Laufzeit (*worst-case execution time*, WCET)\n- **T**: die Periode, also wie oft die Aufgabe drankommt\n- die **Prioritäten**, nach denen der Scheduler auswählt\n\nDie **Auslastung** U = Σ Cᵢ/Tᵢ ist der Anteil der CPU-Zeit, den alle Aufgaben zusammen brauchen. Über 100 % ist jedes Verfahren chancenlos. Darunter liefern Scheduling-Tests eine **Garantie**, ohne dass man jede Kombination ausprobieren muss.\n\nDie Garantie ist nur so gut wie die eingesetzten C-Werte. Messen zeigt nur Fälle, die tatsächlich vorkamen; Caches, Interrupts und Flash-Wartezyklen lassen die Laufzeit schwanken. Darum misst man das Maximum unter realistischer Last, rechnet einen Zuschlag dazu oder analysiert den Maschinencode statisch.",
+    "merksatz": "Echtzeit heisst vorhersagbar, nicht schnell: Es zählt der schlechteste Fall."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Was bedeutet **Echtzeit** im technischen Sinn?",
       "optionen": [
-        "Ergebnisse müssen innerhalb einer festgelegten Frist vorliegen. Entscheidend ist die garantierte, nicht die durchschnittliche Reaktionszeit",
-        "Das System ist besonders schnell",
-        "Die Software zeigt die aktuelle Uhrzeit an"
+        "Ergebnisse liegen garantiert innerhalb einer festgelegten Frist vor",
+        "Das System reagiert im Durchschnitt schneller als ein normaler PC",
+        "Die Software läuft mit einer Echtzeituhr und kennt die aktuelle Zeit"
       ],
       "korrekt": 0,
       "erklaerung": "Ein Echtzeitsystem ist **vorhersagbar**. Ein Airbag-Steuergerät, das in 99,9 % der Fälle in 1 ms reagiert und einmal in 50 ms, ist unbrauchbar. Ein System, das immer in 10 ms reagiert, kann dagegen völlig ausreichen.",
       "begruendungen": [
-        "Richtig.",
+        "Es zählt die garantierte Reaktionszeit im schlechtesten Fall. Ein System, das immer in 10 ms reagiert, kann echtzeitfähig sein.",
         "Schnell im Durchschnitt hilft nichts, wenn der schlechteste Fall die Frist verpasst.",
-        "Das ist eine Echtzeituhr, ein anderes Thema."
+        "Eine Echtzeituhr (*real-time clock*, RTC) zählt die Uhrzeit. Das ist ein anderes Thema."
       ]
     },
     {
@@ -44,15 +49,15 @@
     {
       "typ": "multiple-choice",
       "frage": "Drei Tasks: C=1 ms/T=4 ms, C=2 ms/T=10 ms, C=5 ms/T=50 ms. Wie hoch ist die Auslastung?",
-      "optionen": ["55 %", "80 %", "16 %", "45 %"],
-      "korrekt": 0,
+      "optionen": ["12,5 %", "18 %", "45 %", "55 %"],
+      "korrekt": 3,
       "fest": true,
       "erklaerung": "1/4 + 2/10 + 5/50 = 0,25 + 0,2 + 0,1 = 0,55. Über 100 % kann es niemals funktionieren. Ob 55 % sicher reichen, hängt vom Scheduling-Verfahren ab.",
       "begruendungen": [
-        "Richtig.",
-        "Hier wurden die Zeiten falsch summiert.",
-        "Das wären die Laufzeiten geteilt durch die Summe der Perioden.",
-        "Das ist der Anteil der freien Zeit."
+        "Das wären die Laufzeiten geteilt durch die Summe der Perioden (8/64). Jede Task belegt aber ihren eigenen Anteil.",
+        "Das ist der Durchschnitt der drei Anteile. Die Anteile werden addiert, nicht gemittelt.",
+        "Das ist der Anteil der freien Zeit, also 100 % minus Auslastung.",
+        "Jede Task belegt den Anteil C/T der CPU-Zeit: 1/4 + 2/10 + 5/50 = 0,25 + 0,2 + 0,1 = 0,55."
       ]
     },
     {
@@ -64,16 +69,16 @@
       "typ": "multiple-choice",
       "frage": "Die Auslastung der drei Tasks oben beträgt 55 %. Was sagt die RMS-Grenze?",
       "optionen": [
-        "Mit RMS-Prioritäten sind alle Fristen garantiert, denn 55 % liegen unter der Grenze von etwa 78 % für drei Tasks",
-        "Die Fristen werden sicher verletzt",
-        "Man kann nichts sagen, ohne die Tasks auszuprobieren"
+        "Mit RMS-Prioritäten halten alle Fristen, denn 55 % liegen unter rund 78 %",
+        "Garantiert wären die Fristen erst mit dynamischen Prioritäten (EDF)",
+        "Ohne die Tasks unter Last auszuprobieren, lässt sich nichts sagen"
       ],
       "korrekt": 0,
       "erklaerung": "Die Bedingung ist hinreichend: Darunter ist alles in Ordnung. Voraussetzung ist, dass die WCET-Werte stimmen und die Tasks nicht aufeinander warten. Gemeinsame Ressourcen bringen Blockierzeiten hinzu, siehe Prioritätsinversion in Modul 7.2.",
       "begruendungen": [
-        "Richtig.",
-        "Unter der Grenze sind sie garantiert eingehalten.",
-        "Gerade dafür gibt es die Analyse: Sie ersetzt das Ausprobieren."
+        "Die Bedingung von Liu und Layland ist hinreichend: Für drei Tasks liegt die Grenze bei 3 · (2^(1/3) − 1) ≈ 78 %, und 55 % liegen darunter.",
+        "EDF erlaubt bis 100 %, aber auch feste RMS-Prioritäten genügen, solange die Auslastung unter der Grenze liegt.",
+        "Gerade dafür gibt es die Analyse: Sie ersetzt das Ausprobieren durch eine Garantie, sofern die WCET-Werte stimmen."
       ]
     },
     {
@@ -93,17 +98,32 @@
         ]
       },
       "optionen": [
-        "Mit dem Zykluszähler der Debug-Einheit, der jeden CPU-Takt zählt. So wird das Maximum über viele Durchläufe gesammelt",
-        "Mit dem SysTick-Timer in Millisekunden",
-        "Mit einem Interrupt nach jeder Instruktion"
+        "Mit dem Zykluszähler der Debug-Einheit (DWT), der jeden CPU-Takt zählt",
+        "Mit dem SysTick-Timer, der jede Millisekunde einen Interrupt auslöst",
+        "Mit einem Trace-Interrupt, der nach jeder Instruktion einen Zähler erhöht"
       ],
       "korrekt": 0,
       "erklaerung": "Der `DWT->CYCCNT` zählt mit Prozessortakt, bei 168 MHz also auf 6 ns genau. Gemessene Maxima sind keine garantierte WCET, aber eine wertvolle Basis. Die Messung gehört unter realistischer Last und mit allen Interrupts durchgeführt.",
       "begruendungen": [
-        "Richtig.",
-        "SysTick wäre viel zu grob.",
-        "Das würde die Laufzeit völlig verfälschen."
-      ]
+        "`DWT->CYCCNT` zählt mit dem Prozessortakt. Die Differenz zweier Lesungen ist die Laufzeit in Takten, und `maxTakte` sammelt das Maximum.",
+        "SysTick wäre mit 1 ms viel zu grob, und im Code wird kein SysTick-Register gelesen.",
+        "Ein Interrupt pro Instruktion würde die Laufzeit völlig verfälschen. Gelesen wird nur ein frei laufender Zähler."
+      ],
+      "hinweis": "Welches Register wird vor und nach dem Aufruf gelesen, und was schalten die Zeilen 1 und 3 dafür ein?"
+    },
+    {
+      "typ": "erklaeren",
+      "id": "wcet-messung-erklaeren",
+      "frage": "Ein Team misst die Laufzeit seiner Regel-Task 1000-mal im Labor. Das Maximum ist 2 ms bei einer Frist von 5 ms, also erklärt es die Task für sicher. Was fehlt an diesem Argument für **harte** Echtzeit?",
+      "kernpunkte": [
+        "Ein gemessenes Maximum ist keine garantierte WCET, seltene Pfade fehlen vielleicht",
+        "Caches, Interrupts oder Flash-Wartezyklen können die Laufzeit im Feld verlängern",
+        "Höher priorisierte Tasks und ISRs verzögern die Task zusätzlich",
+        "Nötig sind Zuschlag oder statische Analyse und eine Scheduling-Analyse aller Tasks"
+      ],
+      "musterantwort": "Gemessen wurde nur, was im Labor vorkam. Seltene Programmpfade, Cache-Fehlzugriffe, Interrupts oder Flash-Wartezyklen können länger dauern, deshalb ist das Maximum keine garantierte WCET. Ausserdem fehlt die Zeit, in der höher priorisierte Tasks und ISRs die Task verdrängen. Für harte Echtzeit braucht es eine Messung unter realistischer Last mit Zuschlag oder eine statische Analyse und dazu eine Scheduling-Analyse über alle Tasks.",
+      "erklaerung": "Die Antwortzeitanalyse addiert zur eigenen WCET die Verdrängung durch alle höher priorisierten Tasks und die Blockierzeit durch gemeinsame Ressourcen. Erst wenn diese Summe unter der Frist liegt, ist die Frist begründet eingehalten.",
+      "hinweis": "Welche Fälle kommen in 1000 Labormessungen vielleicht nie vor, und wer rechnet sonst noch auf derselben CPU?"
     }
   ],
   "praxis": "In Projekten heisst Echtzeit-Engineering konkret: Fristen pro Funktion dokumentieren, Laufzeiten messen und im Build oder CI überwachen, Reserven einplanen (oft maximal 70 % Auslastung), Interrupt-Prioritäten und Task-Prioritäten zusammen betrachten. Wenn ein System „meistens“ funktioniert, fehlt fast immer diese Analyse.",

@@ -1,0 +1,539 @@
+{
+  "$schema": "../../schema/spickzettel.schema.json",
+  "id": "rtos-primitive",
+  "titel": "Queue, Semaphor, Mutex, Event: was wann",
+  "untertitel": "RTOS-Mittel für Kommunikation und Synchronisation, am Beispiel FreeRTOS",
+  "phasen": [
+    7
+  ],
+  "einleitung": "Ein RTOS bietet mehrere Mittel, damit Tasks und ISRs zusammenarbeiten. Sie lösen **drei verschiedene Probleme**: Daten übergeben, ein Ereignis melden, eine Ressource exklusiv nutzen. Wer das falsche Mittel nimmt, bekommt Fehler, die nur selten auftreten: einen binären Semaphor als Sperre ohne Prioritätsvererbung, einen Mutex in einer ISR, gemeinsame Daten ohne Schutz.\n\nDie Codebeispiele verwenden die FreeRTOS-API. Zephyr, ThreadX und andere RTOS bieten dieselben Konzepte unter anderen Namen. Faustregel vorab: **Daten über Nachrichten weitergeben statt gemeinsam nutzen.** Jede Sperre, die man nicht braucht, ist ein Deadlock weniger.",
+  "entscheidung": {
+    "frage": "Was willst du erreichen?",
+    "zeilen": [
+      {
+        "wenn": "Daten (Messwerte, Befehle) von einer Task oder ISR an eine andere Task geben willst",
+        "dann": "Queue",
+        "eintrag": "queue"
+      },
+      {
+        "wenn": "einen Strom von Bytes aus einer ISR an genau eine Task geben willst, etwa UART-Empfang",
+        "dann": "Stream Buffer",
+        "eintrag": "stream-buffer"
+      },
+      {
+        "wenn": "aus einer ISR genau eine bekannte Task wecken willst",
+        "dann": "Task Notification",
+        "eintrag": "task-notification"
+      },
+      {
+        "wenn": "ein Ereignis melden willst und nicht festlegen kannst, welche Task darauf wartet",
+        "dann": "Binärer Semaphor",
+        "eintrag": "binaerer-semaphor"
+      },
+      {
+        "wenn": "Ereignisse zählen oder N gleiche Ressourcen (z. B. Puffer) verwalten willst",
+        "dann": "Zählender Semaphor",
+        "eintrag": "zaehlender-semaphor"
+      },
+      {
+        "wenn": "eine Ressource kurz exklusiv nutzen willst, die mehrere Tasks brauchen",
+        "dann": "Mutex",
+        "eintrag": "mutex"
+      },
+      {
+        "wenn": "einen binären Semaphor als Sperre verwenden willst",
+        "dann": "Lieber Mutex: nur er hat einen Besitzer und Prioritätsvererbung",
+        "eintrag": "mutex"
+      },
+      {
+        "wenn": "warten willst, bis mehrere Bedingungen gleichzeitig erfüllt sind",
+        "dann": "Event Group",
+        "eintrag": "event-group"
+      },
+      {
+        "wenn": "wenige Instruktionen auch gegen ISRs schützen musst",
+        "dann": "Kritischer Abschnitt",
+        "eintrag": "kritischer-abschnitt"
+      },
+      {
+        "wenn": "eine langsame Ressource (UART, Display, Flash) von vielen Tasks aus nutzen willst",
+        "dann": "Gatekeeper-Task",
+        "eintrag": "gatekeeper"
+      },
+      {
+        "wenn": "in einer ISR eine Ressource brauchst, die ein Mutex schützt",
+        "dann": "Nicht sperren: die ISR weckt eine Task, die den Zugriff erledigt",
+        "eintrag": "task-notification"
+      }
+    ]
+  },
+  "eintraege": [
+    {
+      "id": "queue",
+      "name": "Queue",
+      "kategorie": "Daten übergeben",
+      "kurz": "Eine Warteschlange mit fester Länge und fester Elementgrösse. Der Sender **kopiert** ein Element hinein, der Empfänger blockiert, bis eines da ist.",
+      "problem": "Zwei Tasks teilen sich eine globale Variable und brauchen dafür eine Sperre. Oder der Empfänger fragt ständig ab, ob neue Daten da sind, und verschwendet Rechenzeit.",
+      "wann": [
+        "Eine Task erzeugt Daten, eine andere verarbeitet sie (Erzeuger und Verbraucher)",
+        "Eine ISR soll gelegentlich ein Ereignis mit Daten an eine Task geben",
+        "Jeder Zustand soll genau einer Task gehören"
+      ],
+      "nichtWann": [
+        "Sehr viele kleine Elemente pro Sekunde, etwa jedes UART-Byte einzeln: Dann ist ein Stream Buffer oder DMA günstiger",
+        "Grosse Datenblöcke: Statt sie zu kopieren, schickt man einen Zeiger oder Index auf einen Puffer aus einem Pool"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "messwerte.cpp",
+        "zeilen": [
+          "QueueHandle_t q = xQueueCreate(8, sizeof(Messwert));",
+          "",
+          "// Sender",
+          "if (xQueueSend(q, &wert, pdMS_TO_TICKS(10)) != pdPASS) { ++verloren; }",
+          "",
+          "// Empfänger",
+          "Messwert m;",
+          "xQueueReceive(q, &m, portMAX_DELAY);",
+          "verarbeite(m);"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Platz für 8 Elemente fester Grösse. Der Speicher wird einmal beim Anlegen reserviert, mit `xQueueCreateStatic` auch ganz ohne Heap."
+          },
+          {
+            "zeile": 4,
+            "text": "Ist die Queue voll, wartet der Sender höchstens 10 ms. Danach zählt er den Verlust, statt still Daten zu verlieren."
+          },
+          {
+            "zeile": 8,
+            "text": "Der Empfänger ist **Blocked** und verbraucht keine Rechenzeit, bis ein Element ankommt. Aus einer ISR heisst der Aufruf `xQueueSendFromISR`."
+          }
+        ]
+      },
+      "kosten": "Jedes Element wird zweimal kopiert (hinein und hinaus). RAM: Länge × Elementgrösse plus Verwaltung. Die Länge muss man auslegen: zu kurz verliert Daten, zu lang versteckt eine zu langsame Verarbeitung.",
+      "verwandt": [
+        "stream-buffer",
+        "gatekeeper",
+        "task-notification"
+      ],
+      "lektionen": [
+        "p7-m2-l2"
+      ]
+    },
+    {
+      "id": "stream-buffer",
+      "name": "Stream Buffer und Message Buffer",
+      "kategorie": "Daten übergeben",
+      "kurz": "Ein Ringpuffer für Bytes zwischen **genau einem** Schreiber und **genau einem** Leser. Der Message Buffer überträgt darauf aufbauend ganze Nachrichten variabler Länge.",
+      "problem": "Eine UART empfängt tausende Bytes pro Sekunde. Eine Queue pro Byte kostet zu viel Verwaltung, eine eigene Ringpuffer-Implementierung ist fehleranfällig.",
+      "wann": [
+        "Ein Byte-Strom aus einer ISR oder DMA an eine Task, z. B. UART-Empfang",
+        "Nachrichten variabler Länge zwischen genau zwei Partnern (Message Buffer)",
+        "Die Task soll erst geweckt werden, wenn genug Bytes da sind (Trigger-Level)"
+      ],
+      "nichtWann": [
+        "Mehrere Schreiber oder mehrere Leser: Dann muss man die Zugriffe selbst schützen, oder eine Queue ist einfacher",
+        "Einzelne Ereignisse ohne Daten: Dafür reicht eine Task Notification"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "uart_rx.cpp",
+        "zeilen": [
+          "StreamBufferHandle_t rx = xStreamBufferCreate(256, 1);",
+          "",
+          "// in der UART-ISR",
+          "BaseType_t weckt = pdFALSE;",
+          "xStreamBufferSendFromISR(rx, &byte, 1, &weckt);",
+          "portYIELD_FROM_ISR(weckt);",
+          "",
+          "// in der Protokoll-Task",
+          "size_t n = xStreamBufferReceive(rx, puffer, sizeof puffer, portMAX_DELAY);"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "256 Byte Puffer. Das zweite Argument ist der Trigger-Level: Ab so vielen Bytes wird die wartende Task geweckt."
+          },
+          {
+            "zeile": 6,
+            "text": "Hat das Senden eine höher priorisierte Task geweckt, wechselt der Scheduler direkt nach der ISR zu ihr."
+          },
+          {
+            "zeile": 9,
+            "text": "Liefert die Anzahl gelesener Bytes, höchstens `sizeof puffer`. Die Task verarbeitet sie als Block."
+          }
+        ]
+      },
+      "kosten": "Weniger Verwaltung pro Byte als eine Queue. Dafür gilt die Regel „ein Schreiber, ein Leser“, und sie wird nicht vom RTOS geprüft.",
+      "verwandt": [
+        "queue",
+        "task-notification"
+      ],
+      "lektionen": [
+        "p7-m2-l2"
+      ]
+    },
+    {
+      "id": "task-notification",
+      "name": "Task Notification",
+      "kategorie": "Signalisieren",
+      "kurz": "Jede Task hat einen eingebauten Zähler bzw. Wert, den andere Tasks oder ISRs setzen können. Die Task wartet direkt darauf, ohne eigenes RTOS-Objekt.",
+      "problem": "Eine ISR soll eine bestimmte Task wecken, etwa „DMA fertig“. Ein eigener Semaphor dafür kostet RAM und Laufzeit.",
+      "wann": [
+        "Genau eine, vorher bekannte Task soll geweckt werden",
+        "Aus einer ISR „Daten sind da, bitte verarbeiten“ melden (verzögerte Interruptverarbeitung)",
+        "Ein Zähler oder ein paar Bits reichen als Information"
+      ],
+      "nichtWann": [
+        "Mehrere Tasks sollen auf dasselbe Ereignis warten können",
+        "Es müssen mehrere Datenelemente gepuffert werden: Dafür ist eine Queue da"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "adc.cpp",
+        "zeilen": [
+          "TaskHandle_t adcTask;   // beim Anlegen der Task gemerkt",
+          "",
+          "extern \"C\" void DMA1_Stream0_IRQHandler() {",
+          "    quittiereDmaInterrupt();",
+          "    BaseType_t weckt = pdFALSE;",
+          "    vTaskNotifyGiveFromISR(adcTask, &weckt);",
+          "    portYIELD_FROM_ISR(weckt);",
+          "}",
+          "",
+          "// in adcTask",
+          "ulTaskNotifyTake(pdTRUE, portMAX_DELAY);",
+          "werteAus(dmaPuffer);"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Der Sender muss den Empfänger kennen. Das ist die wichtigste Einschränkung."
+          },
+          {
+            "zeile": 6,
+            "text": "Erhöht den Benachrichtigungswert der Task. Die ISR bleibt kurz, die Arbeit macht die Task."
+          },
+          {
+            "zeile": 11,
+            "text": "`pdTRUE`: Zähler beim Aufwachen auf null setzen, die Task verhält sich wie mit einem binären Semaphor."
+          }
+        ]
+      },
+      "kosten": "Laut FreeRTOS-Dokumentation schneller und sparsamer als ein Semaphor. Dafür nur ein Empfänger, und eine ISR kann selbst nicht auf eine Notification warten.",
+      "verwandt": [
+        "binaerer-semaphor",
+        "queue"
+      ],
+      "lektionen": [
+        "p7-m2-l2"
+      ]
+    },
+    {
+      "id": "binaerer-semaphor",
+      "name": "Binärer Semaphor",
+      "kategorie": "Signalisieren",
+      "kurz": "Ein Merker mit den Werten 0 und 1. Wer **gibt**, muss vorher nicht genommen haben. Typisch: Eine ISR gibt, eine Task nimmt und wacht auf.",
+      "problem": "Eine Task soll warten, bis ein Ereignis eingetreten ist, ohne ständig ein Flag abzufragen.",
+      "wann": [
+        "Ein Ereignis melden, wenn der Empfänger nicht fest steht oder wechseln kann",
+        "Code, der auf mehrere RTOS portierbar bleiben soll (Semaphore gibt es überall)"
+      ],
+      "nichtWann": [
+        "Als Sperre für eine gemeinsame Ressource: Ein Semaphor hat keinen Besitzer und keine Prioritätsvererbung, das führt zu Prioritätsinversion",
+        "Ereignisse kommen schneller, als die Task sie abholt: Ein binärer Semaphor zählt nicht, zwei Meldungen werden zu einer"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "taste.cpp",
+        "zeilen": [
+          "SemaphoreHandle_t gedrueckt = xSemaphoreCreateBinary();",
+          "",
+          "// ISR",
+          "xSemaphoreGiveFromISR(gedrueckt, &weckt);",
+          "",
+          "// Task",
+          "if (xSemaphoreTake(gedrueckt, pdMS_TO_TICKS(500)) == pdTRUE) {",
+          "    entprelleUndMelde();",
+          "}"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Startet leer (0). Die erste `Take` wartet also, bis jemand gibt."
+          },
+          {
+            "zeile": 4,
+            "text": "Ist der Semaphor schon 1, bleibt er 1. Ein zweites Ereignis vor dem Abholen geht verloren."
+          },
+          {
+            "zeile": 7,
+            "text": "Mit Timeout statt `portMAX_DELAY` merkt die Task, wenn das Ereignis ausbleibt."
+          }
+        ]
+      },
+      "kosten": "Ein RTOS-Objekt mit eigenem Speicher. In FreeRTOS ist eine Task Notification für denselben Zweck schneller.",
+      "verwandt": [
+        "task-notification",
+        "zaehlender-semaphor",
+        "mutex"
+      ],
+      "lektionen": [
+        "p7-m2-l2",
+        "p7-m2-l3"
+      ]
+    },
+    {
+      "id": "zaehlender-semaphor",
+      "name": "Zählender Semaphor",
+      "kategorie": "Signalisieren",
+      "kurz": "Ein Zähler zwischen 0 und einem Maximum. `Give` erhöht, `Take` verringert und blockiert bei 0.",
+      "problem": "Ereignisse kommen in Schüben, oder es gibt N gleichartige Ressourcen, etwa vier DMA-Puffer, die sich Tasks teilen.",
+      "wann": [
+        "Ereignisse zählen, damit keines verloren geht, wenn die Task kurz zu langsam ist",
+        "Einen Pool von N gleichen Ressourcen verwalten"
+      ],
+      "nichtWann": [
+        "Genau eine Ressource exklusiv nutzen: Dafür ist der Mutex da",
+        "Mit jedem Ereignis kommen Daten mit: Dann zählt eine Queue gleich mit"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "puffer.cpp",
+        "zeilen": [
+          "SemaphoreHandle_t frei = xSemaphoreCreateCounting(4, 4);",
+          "",
+          "xSemaphoreTake(frei, portMAX_DELAY);   // einen der 4 Puffer belegen",
+          "fuelleUndSende(holePuffer());",
+          "xSemaphoreGive(frei);                  // Puffer zurückgeben"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Maximum 4, Startwert 4: Alle Puffer sind frei. Zum Zählen von Ereignissen startet man dagegen mit 0."
+          },
+          {
+            "zeile": 3,
+            "text": "Sind alle vier belegt, wartet die Task, bis jemand einen zurückgibt."
+          }
+        ]
+      },
+      "kosten": "Wie der binäre Semaphor. Er sagt nur, **wie viele** frei sind, nicht **welcher**. Die Auswahl des Puffers braucht eigenen Schutz.",
+      "verwandt": [
+        "binaerer-semaphor",
+        "queue"
+      ],
+      "lektionen": [
+        "p7-m2-l2"
+      ]
+    },
+    {
+      "id": "mutex",
+      "name": "Mutex",
+      "kategorie": "Ausschliessen",
+      "kurz": "Eine Sperre **mit Besitzer**: Nur die Task, die den Mutex genommen hat, gibt ihn zurück. Wartet eine höher priorisierte Task, erbt der Besitzer vorübergehend deren Priorität.",
+      "problem": "Zwei Tasks nutzen denselben SPI-Bus oder dieselbe Datenstruktur. Ohne Schutz vermischen sich ihre Zugriffe.",
+      "wann": [
+        "Eine gemeinsame Ressource wird von mehreren Tasks kurz benutzt",
+        "Tasks unterschiedlicher Priorität teilen sich die Ressource (Prioritätsvererbung hilft gegen Prioritätsinversion)"
+      ],
+      "nichtWann": [
+        "In einer ISR: Eine ISR darf nicht blockieren und kann keinen Mutex besitzen",
+        "Die Ressource ist langsam und wird lange gehalten: Dann blockiert sie alle anderen, eine Gatekeeper-Task ist besser",
+        "Mehrere Mutexe gleichzeitig in wechselnder Reihenfolge: Deadlock-Gefahr"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "spi.cpp",
+        "zeilen": [
+          "SemaphoreHandle_t spiMutex = xSemaphoreCreateMutex();",
+          "",
+          "void sendeKonfig(const Konfig& k) {",
+          "    MutexSperre sperre{spiMutex};   // Take im Konstruktor",
+          "    if (!k.gueltig()) return;        // Give trotzdem, im Destruktor",
+          "    spiUebertrage(k.bytes());",
+          "}"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Ein Mutex, kein binärer Semaphor: Nur der Mutex hat Prioritätsvererbung."
+          },
+          {
+            "zeile": 4,
+            "text": "RAII wie bei `std::lock_guard`: Die Sperre gehört zum Gültigkeitsbereich."
+          },
+          {
+            "zeile": 5,
+            "text": "Auch beim frühen `return` gibt der Destruktor den Mutex frei. Von Hand vergisst man das in einem Fehlerpfad."
+          }
+        ]
+      },
+      "kosten": "Wartezeiten für andere Tasks, solange der Mutex gehalten wird. Mehrere Mutexe brauchen eine feste Sperrreihenfolge, sonst drohen Deadlocks.",
+      "verwandt": [
+        "gatekeeper",
+        "kritischer-abschnitt",
+        "binaerer-semaphor"
+      ],
+      "lektionen": [
+        "p7-m2-l2",
+        "p7-m2-l3"
+      ]
+    },
+    {
+      "id": "event-group",
+      "name": "Event Group",
+      "kategorie": "Signalisieren",
+      "kurz": "Eine Gruppe von Ereignis-Bits. Eine Task wartet, bis **alle** oder **eines** der gewählten Bits gesetzt sind; mehrere Tasks können gleichzeitig warten.",
+      "problem": "Eine Task darf erst starten, wenn WLAN verbunden **und** die Uhrzeit synchronisiert ist. Mit einzelnen Semaphoren wird das unübersichtlich.",
+      "wann": [
+        "Auf eine Kombination mehrerer Bedingungen warten",
+        "Mehrere Tasks warten auf dasselbe Ereignis, etwa „System bereit“"
+      ],
+      "nichtWann": [
+        "Es geht um Daten, nicht um Zustände: Dann Queue",
+        "Aus einer ISR mit harten Zeitanforderungen setzen: `xEventGroupSetBitsFromISR` setzt die Bits nicht sofort, sondern über die Timer-Task"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "start.cpp",
+        "zeilen": [
+          "constexpr EventBits_t WLAN = 1 << 0, ZEIT = 1 << 1;",
+          "EventGroupHandle_t ereignisse = xEventGroupCreate();",
+          "",
+          "xEventGroupSetBits(ereignisse, WLAN);   // in der WLAN-Task",
+          "",
+          "xEventGroupWaitBits(ereignisse, WLAN | ZEIT,",
+          "                    pdFALSE,           // Bits nicht löschen",
+          "                    pdTRUE,            // auf alle warten",
+          "                    portMAX_DELAY);"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Jedes Ereignis ist ein Bit. Welche Bits es gibt, legt man an einer Stelle fest."
+          },
+          {
+            "zeile": 7,
+            "text": "`pdFALSE`: Die Bits bleiben gesetzt, damit auch andere Tasks „WLAN verbunden“ sehen."
+          },
+          {
+            "zeile": 8,
+            "text": "`pdTRUE`: erst aufwachen, wenn beide Bits gesetzt sind. Mit `pdFALSE` reicht eines."
+          }
+        ]
+      },
+      "kosten": "Wenige Bits pro Gruppe (abhängig von der Konfiguration). Setzen aus einer ISR läuft verzögert über die Timer-Task.",
+      "verwandt": [
+        "binaerer-semaphor",
+        "task-notification"
+      ],
+      "lektionen": [
+        "p7-m2-l2"
+      ]
+    },
+    {
+      "id": "kritischer-abschnitt",
+      "name": "Kritischer Abschnitt",
+      "kategorie": "Ausschliessen",
+      "kurz": "Interrupts (bis zu einer konfigurierten Priorität) und damit auch Taskwechsel werden für wenige Instruktionen gesperrt.",
+      "problem": "Eine Task und eine ISR teilen sich eine Variable, deren Zugriff nicht atomar ist, etwa einen 64-Bit-Zähler auf einem 32-Bit-Mikrocontroller. Ein Mutex geht nicht, weil die ISR nicht warten darf.",
+      "wann": [
+        "Sehr kurze Abschnitte von wenigen Instruktionen",
+        "Daten, die eine Task mit einer ISR teilt"
+      ],
+      "nichtWann": [
+        "Längere Arbeit, Schleifen oder Aufrufe, die blockieren könnten: Die Interrupt-Latenz des ganzen Systems steigt",
+        "Nur Tasks teilen die Daten: Dann ist ein Mutex die bessere Wahl"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "zaehler.cpp",
+        "zeilen": [
+          "volatile uint64_t impulse;   // die ISR erhöht ihn",
+          "",
+          "uint64_t lieseImpulse() {",
+          "    taskENTER_CRITICAL();",
+          "    const uint64_t kopie = impulse;",
+          "    taskEXIT_CRITICAL();",
+          "    return kopie;",
+          "}"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "64 Bit liest ein 32-Bit-Kern in zwei Zugriffen. Dazwischen könnte die ISR den Wert ändern."
+          },
+          {
+            "zeile": 4,
+            "text": "Sperrt Interrupts bis `configMAX_SYSCALL_INTERRUPT_PRIORITY`. Höher priorisierte ISRs laufen weiter, dürfen aber keine RTOS-Funktionen aufrufen."
+          },
+          {
+            "zeile": 5,
+            "text": "Nur kopieren, nicht rechnen: Der Abschnitt soll so kurz wie möglich sein. In einer ISR heisst die Variante `taskENTER_CRITICAL_FROM_ISR`."
+          }
+        ]
+      },
+      "kosten": "Jede Mikrosekunde im kritischen Abschnitt verzögert alle betroffenen Interrupts. Er ist das stärkste und gröbste Mittel.",
+      "verwandt": [
+        "mutex"
+      ],
+      "lektionen": [
+        "p7-m2-l3"
+      ]
+    },
+    {
+      "id": "gatekeeper",
+      "name": "Gatekeeper-Task",
+      "kategorie": "Ausschliessen",
+      "kurz": "Genau eine Task besitzt eine Ressource. Alle anderen schicken ihr Aufträge über eine Queue, statt die Ressource selbst zu sperren.",
+      "problem": "Viele Tasks schreiben Meldungen über dieselbe langsame UART. Mit einem Mutex warten alle auf die Übertragung, und Prioritäten geraten durcheinander.",
+      "wann": [
+        "Eine langsame Ressource, die viele Tasks nutzen (UART, Display, Flash)",
+        "Die Sender sollen nicht auf die Ressource warten",
+        "Du willst Sperren und damit Deadlocks ganz vermeiden"
+      ],
+      "nichtWann": [
+        "Der Aufrufer braucht sofort ein Ergebnis zurück: Dann braucht es eine Antwort-Queue, und das Muster wird aufwendiger",
+        "Eine sehr kurze Operation, für die eine eigene Task zu viel Stack kostet"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "logger.cpp",
+        "zeilen": [
+          "void loggerTask(void*) {",
+          "    Meldung m;",
+          "    for (;;) {",
+          "        xQueueReceive(logQueue, &m, portMAX_DELAY);",
+          "        uart.schreibe(m.text);",
+          "    }",
+          "}",
+          "",
+          "// überall sonst",
+          "xQueueSend(logQueue, &m, 0);"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 5,
+            "text": "Nur diese Task berührt die UART. Es gibt nichts zu sperren."
+          },
+          {
+            "zeile": 10,
+            "text": "Timeout 0: Ist die Queue voll, wird die Meldung verworfen, statt den Aufrufer zu bremsen. Das ist eine bewusste Entscheidung."
+          }
+        ]
+      },
+      "kosten": "Eine Task mehr mit eigenem Stack, und jede Meldung wird kopiert. Die Reihenfolge der Meldungen ist die Reihenfolge in der Queue.",
+      "verwandt": [
+        "queue",
+        "mutex"
+      ],
+      "lektionen": [
+        "p7-m2-l2",
+        "p7-m2-l3"
+      ]
+    }
+  ]
+}
