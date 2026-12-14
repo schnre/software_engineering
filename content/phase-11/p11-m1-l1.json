@@ -9,21 +9,64 @@
     "Erkennen, dass reale Systeme Stile kombinieren"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Ohne Grundstruktur entscheidet jedes Modul selbst, wen es aufruft. Nach ein paar Jahren hängt alles mit allem zusammen, und keine Qualität wie Testbarkeit, Echtzeitverhalten oder Erweiterbarkeit lässt sich mehr gezielt verbessern.",
+    "kern": "Ein **Architekturstil** ist ein bewährtes Grundmuster für ein **ganzes System**: welche Arten von Bausteinen es gibt, wie sie verbunden sind und welche Abhängigkeiten verboten sind. Entwurfsmuster wie Observer wirken dagegen im Kleinen, in ein paar Klassen.\n\nJeder Stil stärkt bestimmte Qualitäten und kostet andere (Tabelle). Darum wählt man ihn **aus den Qualitätsanforderungen**: zuerst klären, was das System leisten muss, dann den Stil suchen, der genau das unterstützt.\n\nEin Stil aus der Serverwelt nützt nur, wenn das Problem, das er dort löst, im eigenen System auch vorkommt. Reale Systeme kombinieren meist mehrere Stile auf verschiedenen Ebenen.",
+    "tabelle": {
+      "kopf": [
+        "Stil",
+        "stärkt",
+        "kostet"
+      ],
+      "zeilen": [
+        [
+          "Schichten",
+          "Austauschbarkeit der unteren Ebenen, Übersicht",
+          "Durchreich-Code"
+        ],
+        [
+          "Ereignisgesteuert",
+          "Lose Kopplung, neue Empfänger ohne Änderung am Sender",
+          "Nachvollziehbarkeit"
+        ],
+        [
+          "Pipes & Filters",
+          "Unabhängige Verarbeitungsstufen für einen Datenstrom",
+          "Puffer, Latenz pro Stufe"
+        ],
+        [
+          "Microkernel",
+          "Erweiterung durch Plugins",
+          "Stabile Plugin-Schnittstelle nötig"
+        ],
+        [
+          "Getrennte Prozesse",
+          "Isolation von Fehlern und Rechten",
+          "Kommunikation, Kopien"
+        ]
+      ]
+    },
+    "merksatz": "Erst die Qualitätsanforderungen, dann der Stil, nie umgekehrt.",
+    "spickzettel": [
+      "architekturstile-ipc",
+      "architekturmuster"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Was ist ein **Architekturstil**?",
       "optionen": [
-        "Ein bewährtes Grundmuster für die Struktur eines ganzen Systems, mit typischen Bausteinen, Verbindungen und Regeln",
-        "Eine Programmiersprache für Architekturen",
-        "Ein Entwurfsmuster für eine einzelne Klasse"
+        "Ein Grundmuster für ein ganzes System: Bausteine, Verbindungen, Regeln",
+        "Ein Entwurfsmuster, das festlegt, wie eine einzelne Klasse aufgebaut ist",
+        "Eine Modellierungssprache wie UML, in der man Architekturen zeichnet"
       ],
       "korrekt": 0,
       "erklaerung": "Entwurfsmuster wie Observer oder Strategy (Modul 10.4) lösen Probleme im Kleinen. Ein Architekturstil prägt das ganze System: wie es in Teile zerfällt, wie diese kommunizieren und welche Abhängigkeiten erlaubt sind. Die Wahl beeinflusst Qualitäten wie Wartbarkeit, Leistung, Testbarkeit und Ausfallsicherheit.",
       "begruendungen": [
-        "Richtig.",
-        "Stile sind Konzepte, keine Sprachen.",
-        "Das ist die Ebene der Entwurfsmuster."
+        "Ein Stil legt fest, in welche Teile ein ganzes System zerfällt, wie sie kommunizieren und welche Abhängigkeiten erlaubt sind.",
+        "Das ist die Ebene der Entwurfsmuster wie Observer oder Strategy, nicht die des ganzen Systems.",
+        "UML ist eine Notation. Mit ihr beschreibt man einen Stil, sie ist aber selbst keiner."
       ]
     },
     {
@@ -47,29 +90,29 @@
     {
       "typ": "multiple-choice",
       "frage": "Ein Kamerasystem nimmt Bilder auf, entzerrt sie, erkennt Objekte und überträgt das Ergebnis. Einzelne Schritte sollen austauschbar und parallelisierbar sein. Welcher Stil passt als Grundstruktur?",
-      "optionen": ["Pipes & Filters", "Schichten", "Microkernel"],
+      "optionen": ["Pipes & Filters", "Schichtenarchitektur", "Microkernel mit Plugins"],
       "korrekt": 0,
       "erklaerung": "Jeder Schritt ist ein Filter mit klarer Eingabe und Ausgabe, verbunden über Puffer (Pipes). Filter lassen sich austauschen, testen und auf mehrere Kerne verteilen. GStreamer, ROS 2-Pipelines und viele Audio-Frameworks folgen diesem Stil.",
       "begruendungen": [
-        "Richtig.",
-        "Schichten organisieren Abhängigkeiten, nicht den Datenfluss.",
-        "Ein Microkernel ist eher für erweiterbare Grundfunktionen gedacht."
+        "Jeder Verarbeitungsschritt wird ein Filter mit klarer Ein- und Ausgabe. So lässt er sich austauschen und auf eigene Kerne verteilen.",
+        "Schichten ordnen Abhängigkeiten zwischen Abstraktionsebenen, nicht einen Datenfluss durch mehrere Stufen.",
+        "Ein Microkernel zielt auf Erweiterung durch Plugins, nicht auf eine Verarbeitungskette."
       ]
     },
     {
       "typ": "multiple-choice",
       "frage": "Ein Team diskutiert, ob die Firmware „in Microservices“ aufgeteilt werden soll, alle auf einem Mikrocontroller. Was ist die beste Antwort?",
       "optionen": [
-        "Die Vorteile von Microservices (unabhängiges Deployment, Skalierung, Teamgrenzen) greifen auf einem einzelnen Mikrocontroller kaum. Klare Module mit Schnittstellen und Nachrichten bringen die Entkopplung ohne die Kosten",
-        "Ja, Microservices sind immer die modernste Lösung",
-        "Nein, Modularität ist auf Mikrocontrollern unmöglich"
+        "Eher nein: Getrenntes Deployment und Skalieren greifen auf einem Controller kaum, klare Module mit Nachrichten genügen",
+        "Ja: Kleine, unabhängige Dienste sind auch auf einem Mikrocontroller die modernste Form von Modularität",
+        "Ja, sofern jeder Dienst als eigene RTOS-Task läuft, denn dann sind die Dienste vollständig voneinander isoliert"
       ],
       "korrekt": 0,
       "erklaerung": "Architekturstile aus dem Serverbereich lassen sich nicht ungeprüft übertragen. Was man übernimmt, sind die Prinzipien: klare Grenzen, Kommunikation über Nachrichten, keine gemeinsamen Daten. Ein „modularer Monolith“ ist für die meisten Embedded-Systeme die richtige Form.",
       "begruendungen": [
-        "Richtig.",
-        "Ein Stil muss zu den Anforderungen passen, nicht zur Mode.",
-        "Modularität ist auf jeder Plattform möglich und wichtig."
+        "Die Stärken von Microservices kommen aus getrennten Prozessen, Rechnern und Deployments. Auf einem Controller bleibt davon fast nur der Aufwand.",
+        "Ein Stil muss zu den Anforderungen passen. Modern ist kein Qualitätsmerkmal.",
+        "Tasks eines RTOS teilen sich meist einen Adressraum. Ein Speicherfehler in einer Task trifft alle anderen, isoliert ist da nichts."
       ]
     },
     {
@@ -83,6 +126,19 @@
         "Entscheidung mit Begründung als ADR festhalten"
       ],
       "erklaerung": "Modul 11.7 zeigt, wie man Qualitätsszenarien formuliert und Architekturen systematisch bewertet. Entscheidend ist, dass die Anforderungen vor dem Stil kommen."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "stil-kompromiss-erklaeren",
+      "frage": "Warum gibt es keinen Architekturstil, der „am besten“ ist? Erkläre es an zwei Systemen, die verschiedene Stile brauchen.",
+      "kernpunkte": [
+        "Jeder Stil stärkt bestimmte Qualitäten und kostet andere",
+        "Welcher Stil passt, folgt aus den Qualitätsanforderungen des konkreten Systems",
+        "Ein Beispiel mit zwei Systemen, die unterschiedliche Stile brauchen"
+      ],
+      "musterantwort": "Ein Stil ist ein Kompromiss. Pipes & Filters macht die Stufen einer Bildverarbeitung austauschbar und parallelisierbar, kostet aber Puffer und Latenz. Eine Kaffeemaschine mit vielen Betriebsarten hat keinen Datenstrom, dort sind Ereignisse und Zustandsautomaten klarer. Welcher Stil passt, entscheiden die Qualitätsanforderungen des Systems, nicht der Stil selbst.",
+      "erklaerung": "Darum beginnt eine Architekturentscheidung mit den Anforderungen und Randbedingungen. Modul 11.7 zeigt, wie man sie als Qualitätsszenarien messbar macht und Varianten daran bewertet.",
+      "hinweis": "Denk an ein System mit einem Datenstrom und eines mit vielen Betriebsarten."
     }
   ],
   "praxis": "In Gesprächen über Architektur hilft eine gemeinsame Sprache: Wer „das ist im Kern Pipes & Filters mit einem Event-Bus für die Steuerung“ sagt, wird sofort verstanden. Im Alltag als Senior-Entwickler erkennst du in bestehenden Systemen, welche Stile sie verwenden, wo sie verletzt werden und ob sie noch zu den Anforderungen passen.",

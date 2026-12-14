@@ -9,19 +9,24 @@
     "Schlechte Nachrichten früh und mit Optionen überbringen"
   ],
   "dauerMinuten": 5,
+  "theorie": {
+    "warum": "Wer die riskantesten Teile zuletzt angeht, erfährt kurz vor dem Termin, dass etwas nicht funktioniert. Dann bleibt keine Zeit mehr für Alternativen.",
+    "kern": "Ein **Risiko** ist ein mögliches Ereignis, das dem Vorhaben schadet. Man bewertet es nach **Wahrscheinlichkeit** und **Auswirkung**. Ihr Produkt, der erwartete Schaden, zeigt grob, wie ernst es ist. Bei sehr grosser Auswirkung lohnen sich aber auch Massnahmen gegen seltene Risiken.\n\nDie wichtigste Regel: **das Unbekannte zuerst**. Werkzeuge dafür sind eine Risikoliste mit Massnahmen und Verantwortlichen, Spikes für einzelne Fragen, ein **Walking Skeleton** (eine dünne, durchgehende Version des ganzen Systems) und frühe Integration auf der Zielhardware.\n\nZeichnet sich ein Verzug ab, gilt dasselbe für die Kommunikation: Wer früh meldet, mit Ursache, Auswirkung, Optionen und Empfehlung, lässt den anderen Zeit zu reagieren.",
+    "merksatz": "Das Riskanteste zuerst angehen und schlechte Nachrichten früh überbringen."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Ein neues Produkt besteht aus einer bewährten Oberfläche, neuer Hardware und einem Sensor, mit dem das Team noch nie gearbeitet hat. Womit beginnst du?",
       "optionen": [
-        "Mit einer frühen, einfachen Anbindung des neuen Sensors auf der neuen Hardware, weil dort das grösste Risiko liegt",
-        "Mit der Oberfläche, weil man dort schnell sichtbare Fortschritte zeigen kann",
-        "Mit der Dokumentation, damit alles sauber geplant ist"
+        "Mit einer einfachen Anbindung des neuen Sensors an die neue Hardware, dort liegt das grösste Risiko",
+        "Mit der Oberfläche, weil dort schnell sichtbare Fortschritte für alle Beteiligten entstehen",
+        "Mit einem vollständigen Plan und Dokumentation, damit vor dem Bauen alles geklärt ist"
       ],
       "korrekt": 0,
       "erklaerung": "Wer das Riskanteste zuletzt macht, erfährt erst kurz vor dem Termin, dass etwas nicht geht. Dann ist keine Zeit mehr für Alternativen. Das Unbekannte zuerst anzugehen, verwandelt Risiken früh in Wissen.",
       "begruendungen": [
-        "Richtig.",
+        "Das Unbekannte zuerst anzugehen verwandelt Risiken früh in Wissen, solange noch Zeit für Alternativen bleibt.",
         "Sichtbarer Fortschritt bei bekannten Teilen täuscht über das eigentliche Risiko hinweg.",
         "Planung ist wichtig, ersetzt aber nicht das Ausprobieren des Unbekannten."
       ]
@@ -56,6 +61,7 @@
     },
     {
       "typ": "code-lesen",
+      "hinweis": "Multipliziere bei beiden Risiken Wahrscheinlichkeit und Auswirkung.",
       "frage": "Welches Risiko ist ernster?",
       "code": {
         "sprache": "text",
@@ -68,17 +74,17 @@
         ]
       },
       "optionen": [
-        "A: erwartet 5 Tage Verzug gegenüber 3 Tagen bei B",
+        "A, weil der erwartete Verzug grösser ist",
         "B, weil die mögliche Auswirkung grösser ist",
-        "Beide gleich ernst"
+        "Beide gleich, weil beide Verzug bringen"
       ],
       "korrekt": 0,
       "fest": true,
       "erklaerung": "0,5 × 10 = 5 Tage gegenüber 0,1 × 30 = 3 Tagen. Der Erwartungswert spricht für A. B sollte trotzdem auf der Liste bleiben: Bei sehr grosser Auswirkung, etwa wenn ein Termin dann ganz platzt, lohnen sich auch Massnahmen gegen seltene Risiken. Die Rechnung ist eine Orientierung, kein Automatismus.",
       "begruendungen": [
-        "Richtig.",
+        "0,5 × 10 = 5 Tage gegenüber 0,1 × 30 = 3 Tagen: Wahrscheinlichkeit mal Auswirkung ist bei A grösser.",
         "Die Auswirkung allein reicht nicht, die Wahrscheinlichkeit gehört dazu.",
-        "Die Erwartungswerte unterscheiden sich deutlich."
+        "Die erwarteten Verzüge unterscheiden sich deutlich: 5 gegenüber 3 Tagen."
       ]
     },
     {
@@ -91,13 +97,13 @@
       "frage": "Mitten im Projekt merkst du, dass sich die Sensor-Anbindung wahrscheinlich um zwei Wochen verzögert. Wann sagst du es?",
       "optionen": [
         "Sofort, mit Ursache, voraussichtlicher Auswirkung und Optionen",
-        "Erst, wenn es sicher ist, um niemanden unnötig zu beunruhigen",
-        "Gar nicht, vielleicht holst du es ja noch auf"
+        "Erst, wenn es ganz sicher ist, um niemanden unnötig zu beunruhigen",
+        "Gar nicht, vielleicht lässt sich der Rückstand noch aufholen"
       ],
       "korrekt": 0,
       "erklaerung": "Wer früh meldet, gibt anderen Zeit zu reagieren, und baut Vertrauen auf. Wer spät meldet, nimmt ihnen diese Optionen. „Sicher“ ist ein Verzug oft erst, wenn es zu spät ist. Eine wahrscheinliche Verzögerung mit Einschätzung ist eine wertvolle Information.",
       "begruendungen": [
-        "Richtig.",
+        "Früh gemeldet bleiben Optionen wie Umfang reduzieren, Termin verschieben oder Hilfe holen, und das Vertrauen wächst.",
         "Dann ist es meist zu spät, um noch umzusteuern.",
         "Hoffen ist keine Strategie, und das Vertrauen leidet, wenn es herauskommt."
       ]
@@ -113,6 +119,20 @@
         "Im Blick behalten und regelmässig neu bewerten"
       ],
       "erklaerung": "Ein Risiko, das nur in deinem Kopf existiert, kann niemand mitsteuern. Schon das Aufschreiben in einer gemeinsamen Liste ändert viel: Andere können ergänzen, und es gerät nicht in Vergessenheit."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "riskantes-zuerst-erklaeren",
+      "frage": "Euer Team zeigt seit Wochen schöne Fortschritte an der Bedienoberfläche, aber der neue Funkchip wurde noch nie auf der echten Platine angesteuert. Warum ist das gefährlich, und was schlägst du vor?",
+      "kernpunkte": [
+        "Das grösste Risiko liegt beim unbekannten Funkchip, nicht bei der Oberfläche",
+        "Probleme dort zeigen sich sonst erst kurz vor dem Termin",
+        "Jetzt früh eine einfache Anbindung auf der echten Hardware bauen",
+        "Das Risiko in der Risikoliste festhalten und offen ansprechen"
+      ],
+      "musterantwort": "Die Oberfläche ist bekanntes Terrain, ihr Fortschritt sagt wenig über das Gelingen. Das grösste Risiko ist der Funkchip: Funktioniert er auf der Platine nicht wie erwartet, erfahren wir es sonst erst kurz vor dem Termin, ohne Zeit für Alternativen. Ich würde jetzt einen Spike oder ein Walking Skeleton bauen, das den Chip auf der echten Hardware anspricht, und das Risiko in der Risikoliste festhalten und der Projektleitung offen nennen.",
+      "erklaerung": "Sichtbarer Fortschritt fühlt sich gut an und wird gern gezeigt. Gerade deshalb lohnt die Frage im Team: Was wissen wir noch nicht, und wann finden wir es heraus?",
+      "hinweis": "Wo liegt die grösste Unsicherheit, und wann würdet ihr von einem Problem dort erfahren?"
     }
   ],
   "praxis": "Seniors werden oft daran gemessen, wie wenig Überraschungen es in ihren Projekten gibt, und zwar nicht, weil weniger schiefgeht, sondern weil es früher sichtbar wird. Die Gewohnheit, das Unbekannte zuerst anzupacken und schlechte Nachrichten sofort mit Optionen zu überbringen, macht dich zu einer Person, der Projektleitungen und Kunden vertrauen.",

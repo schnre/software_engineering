@@ -1,0 +1,702 @@
+{
+  "$schema": "../../schema/spickzettel.schema.json",
+  "id": "safety-security",
+  "titel": "Safety und Security: Normen, Stufen und Massnahmen",
+  "untertitel": "Welche Norm gilt, woher die Stufe kommt und welche Massnahme wogegen hilft",
+  "phasen": [
+    12
+  ],
+  "einleitung": "**Safety** schützt Menschen vor Fehlfunktionen, **Security** schützt das System vor Angriffen. Beide beginnen mit einer Analyse (Gefährdungen bzw. Bedrohungen), aus der Stufen und Massnahmen folgen.\n\nDie Einträge nennen Grundideen der Normen in eigenen Worten. Verbindlich ist immer der Normtext selbst; welche Methoden für eine Stufe verlangt sind, steht dort.",
+  "entscheidung": {
+    "frage": "Worum geht es?",
+    "zeilen": [
+      {
+        "wenn": "eine Industriesteuerung Menschen schützen muss",
+        "dann": "IEC 61508 (oder ISO 13849, IEC 62061)",
+        "eintrag": "iec-61508"
+      },
+      {
+        "wenn": "Elektronik für Serienfahrzeuge entwickelst",
+        "dann": "ISO 26262 mit HARA und ASIL",
+        "eintrag": "iso-26262"
+      },
+      {
+        "wenn": "Software für ein Medizinprodukt schreibst",
+        "dann": "IEC 62304, Klassen A bis C",
+        "eintrag": "iec-62304"
+      },
+      {
+        "wenn": "Software für die Luftfahrt entwickelst",
+        "dann": "DO-178C, Level A bis E",
+        "eintrag": "do-178c"
+      },
+      {
+        "wenn": "nur ein kleiner Teil des Codes sicherheitskritisch ist",
+        "dann": "Freiheit von Rückwirkung",
+        "eintrag": "freiheit-rueckwirkung"
+      },
+      {
+        "wenn": "zeigen musst, dass jede Anforderung getestet ist",
+        "dann": "Traceability und Abdeckung",
+        "eintrag": "traceability"
+      },
+      {
+        "wenn": "festlegen musst, was bei einem erkannten Fehler passiert",
+        "dann": "Sicherer Zustand und Redundanz",
+        "eintrag": "sicherer-zustand"
+      },
+      {
+        "wenn": "falschen Sensorwerten oder Bitfehlern misstraust",
+        "dann": "Plausibilität und Selbstüberwachung",
+        "eintrag": "plausibilitaet"
+      },
+      {
+        "wenn": "fehleranfällige Sprachmittel ausschliessen willst",
+        "dann": "MISRA C++:2023 und Verträge",
+        "eintrag": "codierrichtlinie"
+      },
+      {
+        "wenn": "ein vernetztes Gerät gegen Angriffe schützen willst",
+        "dann": "Zuerst Bedrohungsanalyse mit STRIDE",
+        "eintrag": "stride"
+      },
+      {
+        "wenn": "wissen willst, welche Security-Pflichten gelten",
+        "dann": "CRA, IEC 62443, ISO/SAE 21434",
+        "eintrag": "regulierung-security"
+      },
+      {
+        "wenn": "nur echte Firmware starten lassen willst",
+        "dann": "Secure Boot mit Vertrauenskette",
+        "eintrag": "secure-boot"
+      },
+      {
+        "wenn": "Daten signieren oder verschlüsseln musst",
+        "dann": "Geprüfte Kryptobausteine",
+        "eintrag": "krypto"
+      },
+      {
+        "wenn": "einen Parser an einer Vertrauensgrenze schreibst",
+        "dann": "Härtung und Fuzzing",
+        "eintrag": "haertung-fuzzing"
+      }
+    ]
+  },
+  "eintraege": [
+    {
+      "id": "iec-61508",
+      "name": "IEC 61508: Grundnorm",
+      "kategorie": "Safety-Norm",
+      "kurz": "Grundnorm für funktionale Sicherheit elektrischer, elektronischer und programmierbarer Systeme. Integritätsstufen **SIL 1 bis 4**, SIL 4 ist die strengste.",
+      "problem": "Eine Industriesteuerung schützt Menschen, etwa durch einen Lichtvorhang an einer Presse. Es braucht einen anerkannten Weg, Risiko, Massnahmen und Nachweise festzulegen.",
+      "wann": [
+        "Industrie- und Prozessanlagen ohne eigene Branchennorm",
+        "Als Grundlage, wenn eine Branchennorm (z. B. ISO 26262) auf sie verweist oder von ihr abgeleitet ist"
+      ],
+      "nichtWann": [
+        "Für Fahrzeuge, Medizingeräte, Luftfahrt und Bahn gelten eigene, abgeleitete Normen",
+        "Für Maschinensteuerungen werden oft ISO 13849 (PL a bis e) oder IEC 62061 verwendet"
+      ],
+      "code": {
+        "sprache": "text",
+        "datei": "sicherheitsfunktion.txt",
+        "zeilen": [
+          "Sicherheitsfunktion: Presse stoppt bei Eingriff in den Lichtvorhang",
+          "Sicherer Zustand:    Antriebe energielos, Bewegung steht",
+          "Integritätsstufe:    SIL 2 (aus der Risikoanalyse)"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Eine Sicherheitsfunktion beschreibt, was im Gefahrenfall passieren muss."
+          },
+          {
+            "zeile": 2,
+            "text": "Der sichere Zustand muss auch bei einem Fehler der Steuerung erreicht werden."
+          },
+          {
+            "zeile": 3,
+            "text": "Die Stufe folgt aus der Risikoanalyse und bestimmt, wie streng Entwicklung und Nachweise sein müssen."
+          }
+        ]
+      },
+      "kosten": "Definierter Lebenszyklus, Dokumentation, unabhängige Prüfung. Je höher die SIL, desto mehr Methoden sind empfohlen oder dringend empfohlen.",
+      "verwandt": [
+        "iso-26262",
+        "freiheit-rueckwirkung"
+      ],
+      "lektionen": [
+        "p12-m1-l1"
+      ]
+    },
+    {
+      "id": "iso-26262",
+      "name": "ISO 26262: Strassenfahrzeuge",
+      "kategorie": "Safety-Norm",
+      "kurz": "Funktionale Sicherheit im Fahrzeug. Die **HARA** bewertet Schwere (S), Häufigkeit der Situation (E) und Beherrschbarkeit (C); daraus folgt **ASIL A bis D** oder QM.",
+      "problem": "Eine Lenkung, die ungewollt einlenkt, kann tödlich sein. Hersteller und Zulieferer brauchen eine gemeinsame Sprache für Risiko und Anforderungen.",
+      "wann": [
+        "Elektrische und elektronische Systeme in Serienfahrzeugen",
+        "Zusammenarbeit zwischen Hersteller und Zulieferern über Sicherheitsziele und ASIL"
+      ],
+      "nichtWann": [
+        "Angriffe von aussen: Dafür gilt ISO/SAE 21434, beide Analysen müssen aber zusammenpassen"
+      ],
+      "code": {
+        "sprache": "text",
+        "datei": "hara.txt",
+        "zeilen": [
+          "Gefährdung:      Ungewolltes Lenkmoment bei hoher Geschwindigkeit",
+          "Bewertung:       S3 (tödlich möglich), E4 (häufig), C3 (kaum beherrschbar)",
+          "Ergebnis:        ASIL D",
+          "Sicherheitsziel: Ungewolltes Lenkmoment verhindern"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 2,
+            "text": "Höchste Schwere, hohe Häufigkeit und kaum beherrschbar: die ungünstigste Kombination."
+          },
+          {
+            "zeile": 3,
+            "text": "ASIL D ist die strengste Stufe. QM heisst: keine besonderen Anforderungen aus der Norm."
+          },
+          {
+            "zeile": 4,
+            "text": "Das Sicherheitsziel erbt den ASIL und wird in Anforderungen an System, Hardware und Software verfeinert."
+          }
+        ]
+      },
+      "kosten": "Strengere Methoden für Anforderungen, Entwurf und Test, Tool-Qualifizierung und Bestätigungsmassnahmen, die mit dem ASIL zunehmen.",
+      "verwandt": [
+        "iec-61508",
+        "freiheit-rueckwirkung",
+        "traceability"
+      ],
+      "lektionen": [
+        "p12-m1-l1",
+        "p12-m1-l2"
+      ]
+    },
+    {
+      "id": "iec-62304",
+      "name": "IEC 62304: Medizingeräte-Software",
+      "kategorie": "Safety-Norm",
+      "kurz": "Lebenszyklus für Software in Medizinprodukten. **Sicherheitsklassen A, B, C** nach dem schlimmsten möglichen Schaden: A keine Verletzung, B keine schwere Verletzung, C schwere Verletzung oder Tod.",
+      "problem": "Eine Infusionspumpe dosiert falsch. Hersteller müssen zeigen, dass die Software mit einem dem Risiko angemessenen Prozess entwickelt wurde.",
+      "wann": [
+        "Software in oder als Medizinprodukt",
+        "Zusammen mit dem Risikomanagement nach ISO 14971"
+      ],
+      "nichtWann": [
+        "Die Klasse lässt sich nicht durch Wunsch senken, nur durch Massnahmen ausserhalb der Software, die das Risiko nachweislich begrenzen"
+      ],
+      "code": {
+        "sprache": "text",
+        "datei": "klassen.txt",
+        "zeilen": [
+          "Infusionspumpe, Dosierung:     Klasse C",
+          "Anzeige des Akkustands:        Klasse B oder A, je nach Risikoanalyse",
+          "Export der Protokolle per USB: Klasse A, wenn kein Schaden möglich ist"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Eine Fehldosierung kann tödlich sein."
+          },
+          {
+            "zeile": 2,
+            "text": "Die Klasse folgt aus dem Schaden, den ein Fehler im Zusammenspiel mit dem Gerät verursachen kann."
+          },
+          {
+            "zeile": 3,
+            "text": "Teile mit niedrigerer Klasse brauchen eine nachvollziehbare Trennung von den kritischen Teilen."
+          }
+        ]
+      },
+      "kosten": "Dokumentierte Planung, Anforderungen, Architektur und Verifikation; der Umfang wächst von Klasse A nach C.",
+      "verwandt": [
+        "iec-61508"
+      ],
+      "lektionen": [
+        "p12-m1-l1"
+      ]
+    },
+    {
+      "id": "do-178c",
+      "name": "DO-178C: Luftfahrt-Software",
+      "kategorie": "Safety-Norm",
+      "kurz": "Grundlage für die Zulassung von Software in der Luftfahrt. **Level A bis E** nach der Auswirkung eines Fehlers, von katastrophal (A) bis ohne Auswirkung (E).",
+      "problem": "Ein Fehler in der Flugsteuerung kann katastrophal sein. Behörden verlangen für jede Stufe festgelegte Ziele und Nachweise.",
+      "wann": [
+        "Software in Luftfahrzeugen und ihrer Ausrüstung",
+        "Wenn strukturelle Abdeckung bis MC/DC nachgewiesen werden muss (Level A)"
+      ],
+      "nichtWann": [
+        "Bodensysteme ohne Einfluss auf die Flugsicherheit, für sie gelten andere Regeln"
+      ],
+      "code": {
+        "sprache": "text",
+        "datei": "abdeckung.txt",
+        "zeilen": [
+          "Level A: MC/DC",
+          "Level B: Entscheidungsabdeckung (Zweige)",
+          "Level C: Anweisungsabdeckung"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Jede Teilbedingung muss nachweislich das Ergebnis allein umschalten."
+          },
+          {
+            "zeile": 3,
+            "text": "Je niedriger die Stufe, desto geringer die verlangte strukturelle Abdeckung."
+          }
+        ]
+      },
+      "kosten": "Sehr hoher Nachweisaufwand, Unabhängigkeit bei der Verifikation, qualifizierte Werkzeuge.",
+      "verwandt": [
+        "traceability"
+      ],
+      "lektionen": [
+        "p12-m1-l1",
+        "p12-m1-l2"
+      ]
+    },
+    {
+      "id": "freiheit-rueckwirkung",
+      "name": "Freiheit von Rückwirkung",
+      "kategorie": "Safety-Massnahme",
+      "kurz": "Unkritischer Code darf kritischen **nachweislich nicht stören**: räumlich (Speicher), zeitlich (Rechenzeit) und bei der Kommunikation. Erst dann darf er nach einer niedrigeren Stufe entwickelt werden.",
+      "problem": "Eine ASIL-D-Bremsfunktion und eine QM-Anzeige teilen sich Speicher. Ein Pufferüberlauf in der Anzeige könnte die Bremse beschädigen, also müsste alles nach ASIL D entwickelt werden.",
+      "wann": [
+        "Gemischt kritische Systeme: wenig sicherheitskritischer Code neben viel unkritischem",
+        "Software verschiedener Lieferanten oder Stufen auf einem Rechner"
+      ],
+      "nichtWann": [
+        "Die Trennung ist nicht nachweisbar, etwa ohne MPU oder ohne Zeitüberwachung: Dann gilt die höchste Stufe für alles"
+      ],
+      "code": {
+        "sprache": "text",
+        "datei": "partitionen.txt",
+        "zeilen": [
+          "Partition SAFE (ASIL D):  eigene MPU-Regionen, Zeitbudget 2 ms",
+          "Partition QM:             kein Schreibzugriff auf SAFE",
+          "Kommunikation QM -> SAFE: Nachrichten mit E2E-Schutz (CRC, Zähler)"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Räumliche Trennung: Die MPU verhindert Schreibzugriffe aus anderen Partitionen."
+          },
+          {
+            "zeile": 2,
+            "text": "Zeitliche Trennung: Eine Überwachung erkennt, wenn QM-Code das Zeitbudget der Sicherheitsfunktion gefährdet."
+          },
+          {
+            "zeile": 3,
+            "text": "Daten aus der QM-Partition werden vor der Verwendung geprüft."
+          }
+        ]
+      },
+      "kosten": "MPU- oder Partitionierungskonzept, Zeitüberwachung, geprüfte Kommunikation und deren Nachweis.",
+      "verwandt": [
+        "iso-26262",
+        "sicherer-zustand"
+      ],
+      "lektionen": [
+        "p12-m1-l1"
+      ]
+    },
+    {
+      "id": "traceability",
+      "name": "V-Modell, Traceability und Abdeckung",
+      "kategorie": "Safety-Prozess",
+      "kurz": "Jede Anforderung ist mit Entwurf, Code und Test verknüpft, in beide Richtungen. Strukturelle Abdeckung (Anweisung, Zweig, MC/DC) zeigt, was die Tests ausgeführt haben.",
+      "problem": "Kurz vor dem Release wird ein Fehler gefunden. Ohne Verknüpfung weiss niemand, welche Anforderungen, Tests und Nachweise ein Fix berührt.",
+      "wann": [
+        "Jedes Projekt mit Zulassung oder Assessment",
+        "Auswirkungsanalyse bei jeder Änderung"
+      ],
+      "nichtWann": [
+        "Abdeckung als Ziel an sich: Tests ohne Prüfung erhöhen die Abdeckung, ohne etwas nachzuweisen"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "motor_test.cpp",
+        "zeilen": [
+          "// verifiziert: SWR-MOT-042 Der Motor darf ohne Freigabe nicht starten",
+          "TEST(Motorsteuerung, OhneFreigabeStartetMotorNicht) {",
+          "    Motorsteuerung m{fakeHw};",
+          "    m.zyklus();",
+          "    EXPECT_FALSE(fakeHw.motorAn());",
+          "}"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Die Anforderungs-ID verknüpft den Test mit der Anforderung; Werkzeuge erzeugen daraus die Matrix."
+          },
+          {
+            "zeile": 2,
+            "text": "Der Name sagt, welches Verhalten nachgewiesen wird."
+          },
+          {
+            "zeile": 5,
+            "text": "Erst die Prüfung macht den Test zum Nachweis. Ohne sie zählt er nur für die Abdeckung."
+          }
+        ]
+      },
+      "kosten": "Anforderungen mit IDs, Werkzeuge für Traceability, Pflege bei jeder Änderung. Automatisiert in der CI bleibt der Aufwand überschaubar.",
+      "verwandt": [
+        "do-178c",
+        "iso-26262"
+      ],
+      "lektionen": [
+        "p12-m1-l2"
+      ]
+    },
+    {
+      "id": "sicherer-zustand",
+      "name": "Sicherer Zustand und Redundanz",
+      "kategorie": "Safety-Massnahme",
+      "kurz": "Bei einem erkannten Fehler geht das System in einen Zustand ohne unvertretbares Risiko (**fail-safe**) oder arbeitet eingeschränkt weiter (**fail-operational**). Redundanz und Diversität machen das möglich.",
+      "problem": "Eine Presse erkennt einen Fehler. Ob „aus“ sicher ist, hängt vom System ab: bei der Presse ja, bei einer Lenkung während der Fahrt nicht.",
+      "wann": [
+        "Jede Sicherheitsfunktion braucht einen definierten sicheren Zustand und eine Fehlerreaktionszeit",
+        "Zwei Kanäle (1oo2), wenn jeder allein abschalten können soll; drei mit Mehrheitsentscheid (2oo3) für Sicherheit und Verfügbarkeit"
+      ],
+      "nichtWann": [
+        "Zwei identische Kanäle gegen Softwarefehler: Beide machen denselben Fehler zur selben Zeit (common cause)"
+      ],
+      "code": {
+        "sprache": "text",
+        "datei": "ebenen.txt",
+        "zeilen": [
+          "Ebene 1: Funktion berechnet das Antriebsmoment",
+          "Ebene 2: Überwachung mit vereinfachtem Modell, schaltet bei Abweichung ab",
+          "Ebene 3: Rechnerüberwachung, Frage-Antwort mit externem Watchdog"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 2,
+            "text": "Diversität: Die Überwachung rechnet anders und einfacher als die Funktion."
+          },
+          {
+            "zeile": 3,
+            "text": "Prüft, ob der Rechner selbst noch richtig arbeitet, unabhängig von der Software darüber."
+          }
+        ]
+      },
+      "kosten": "Zusätzliche Hardware oder Rechenzeit, Analyse gemeinsamer Fehlerursachen, Nachweis der Reaktionszeit.",
+      "verwandt": [
+        "plausibilitaet",
+        "freiheit-rueckwirkung"
+      ],
+      "lektionen": [
+        "p12-m2-l1"
+      ]
+    },
+    {
+      "id": "plausibilitaet",
+      "name": "Plausibilität und Selbstüberwachung",
+      "kategorie": "Safety-Massnahme",
+      "kurz": "Software prüft Eingaben, Daten und den eigenen Ablauf: Wertebereich und Änderungsrate, gespeicherte Werte mit Inversem oder CRC, Programmflusskontrolle mit Kontrollpunkten.",
+      "problem": "Ein Sensor meldet 850 °C bei einem Gerät, das höchstens 90 °C erreichen kann. Ohne Prüfung rechnet die Regelung mit dem Wert weiter.",
+      "wann": [
+        "Jede Eingabe, aus der eine sicherheitsrelevante Entscheidung folgt",
+        "Sicherheitsrelevante Werte im RAM, die durch Bitfehler oder Speicherfehler verfälscht werden können"
+      ],
+      "nichtWann": [
+        "Prüfungen ohne definierte Reaktion: Ein erkannter Fehler muss zu Ersatzwert, Meldung oder sicherem Zustand führen"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "geschuetzt.h",
+        "zeilen": [
+          "void setze(uint32_t w) { wert_ = w; invers_ = ~w; }",
+          "std::optional<uint32_t> lese() const {",
+          "    if (wert_ != ~invers_) return std::nullopt;",
+          "    return wert_;",
+          "}"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Informationsredundanz: Wert und Inverses werden gemeinsam geschrieben."
+          },
+          {
+            "zeile": 3,
+            "text": "Passen beide nicht mehr zusammen, wurde einer verfälscht. Der Aufrufer muss darauf reagieren."
+          }
+        ]
+      },
+      "kosten": "Speicher und Rechenzeit für Prüfungen, eine durchdachte Fehlerreaktion mit Entprellung und Zeitgrenzen.",
+      "verwandt": [
+        "sicherer-zustand"
+      ],
+      "lektionen": [
+        "p12-m2-l1"
+      ]
+    },
+    {
+      "id": "codierrichtlinie",
+      "name": "Codierrichtlinie und Verträge",
+      "kategorie": "Safety-Massnahme",
+      "kurz": "**MISRA C++:2023** schränkt fehleranfällige Sprachmittel ein, Werkzeuge prüfen die Regeln. Verträge (Vor- und Nachbedingungen) machen Annahmen an Schnittstellen explizit.",
+      "problem": "Ein `uint16_t` wird still zu `uint8_t`: Aus 300 wird 44. Der Code kompiliert, und der Fehler zeigt sich erst im Feld.",
+      "wann": [
+        "Sicherheitskritischer Code in C++",
+        "Auch ausserhalb von Safety-Projekten als Grundlage für Reviews und statische Analyse"
+      ],
+      "nichtWann": [
+        "Eine Regel pauschal für ganze Dateien abschalten: Abweichungen werden einzeln begründet und dokumentiert"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "skaliere.cpp",
+        "zeilen": [
+          "int32_t skaliere(int32_t roh, int32_t faktor)",
+          "    pre (roh >= 0 && roh <= 4095)",
+          "    pre (faktor > 0)",
+          "    post (r: r >= 0);"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 2,
+            "text": "C++26-Contracts: Vorbedingungen gehören zur Deklaration und sind für Leser und Werkzeuge sichtbar."
+          },
+          {
+            "zeile": 4,
+            "text": "Nachbedingung über den Rückgabewert `r`. Die Auswertung (ignorieren, beobachten, erzwingen) wählt man beim Übersetzen."
+          }
+        ]
+      },
+      "kosten": "Werkzeuge für die Regelprüfung, Abweichungsverfahren, etwas mehr Schreibarbeit bei Umwandlungen.",
+      "verwandt": [
+        "haertung-fuzzing"
+      ],
+      "lektionen": [
+        "p12-m2-l2"
+      ]
+    },
+    {
+      "id": "stride",
+      "name": "Bedrohungsanalyse mit STRIDE",
+      "kategorie": "Security-Methode",
+      "kurz": "Für jedes Element eines Datenflussdiagramms fragt man nach sechs Bedrohungen: **S**poofing, **T**ampering, **R**epudiation, **I**nformation Disclosure, **D**enial of Service, **E**levation of Privilege.",
+      "problem": "Die Telemetrie ist verschlüsselt, aber die Debug-Schnittstelle steht offen. Ohne Analyse landen Massnahmen an der falschen Stelle.",
+      "wann": [
+        "Am Anfang der Entwicklung, solange Architekturentscheidungen günstig sind",
+        "Bei jeder neuen Schnittstelle über eine Vertrauensgrenze (Netz, Funk, USB, Debug, Bus)"
+      ],
+      "nichtWann": [
+        "Einmalig am Ende als Formalität: Die Analyse wird mit dem System fortgeschrieben"
+      ],
+      "code": {
+        "sprache": "text",
+        "datei": "bedrohungen.txt",
+        "zeilen": [
+          "Element:    SWD-Schnittstelle der Platine",
+          "Bedrohung:  Information Disclosure, Schlüssel aus dem Flash lesen",
+          "Folge:      Spoofing, Angreifer gibt sich als Gerät aus",
+          "Massnahme:  Readout Protection, Schlüssel pro Gerät im Secure Element"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Jede Schnittstelle über eine Vertrauensgrenze ist ein Kandidat."
+          },
+          {
+            "zeile": 3,
+            "text": "Eine Bedrohung führt oft zur nächsten. Ist der Schlüssel auf allen Geräten gleich, sind alle betroffen."
+          },
+          {
+            "zeile": 4,
+            "text": "Massnahme und Restrisiko werden festgehalten und im Repository gepflegt."
+          }
+        ]
+      },
+      "kosten": "Ein Datenflussdiagramm und regelmässige Workshops mit den Entwicklern, die die Schnittstellen kennen.",
+      "verwandt": [
+        "regulierung-security",
+        "secure-boot"
+      ],
+      "lektionen": [
+        "p12-m3-l1"
+      ]
+    },
+    {
+      "id": "regulierung-security",
+      "name": "Security-Regulierung und -Normen",
+      "kategorie": "Security-Norm",
+      "kurz": "**Cyber Resilience Act** (EU, Produkte mit digitalen Elementen), **IEC 62443** (Industrieautomation), **ISO/SAE 21434** mit **UN R155/R156** (Fahrzeuge). Gemeinsam: Security über den ganzen Lebenszyklus mit Nachweisen.",
+      "problem": "Ein vernetztes Gerät wird verkauft und bekommt nie ein Sicherheitsupdate. Schwachstellen bleiben jahrelang offen.",
+      "wann": [
+        "Vernetzte Produkte für den EU-Markt (CRA)",
+        "Komponenten und Systeme für Industrieanlagen (IEC 62443)",
+        "Fahrzeuge und ihre Steuergeräte (ISO/SAE 21434, UN R155 für Cybersecurity, R156 für Software-Updates)"
+      ],
+      "nichtWann": [
+        "Security als einmaliger Test vor dem Verkauf: Verlangt werden Prozesse für Schwachstellen und Updates über den Supportzeitraum"
+      ],
+      "code": {
+        "sprache": "text",
+        "datei": "pflichten.txt",
+        "zeilen": [
+          "Sichere Voreinstellungen, keine universellen Standardpasswörter",
+          "Umgang mit Schwachstellen und Sicherheitsupdates",
+          "Software-Stückliste (SBOM) aller enthaltenen Komponenten"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Gleiche Standardpasswörter auf allen Geräten waren die Ursache grosser Botnetze wie Mirai."
+          },
+          {
+            "zeile": 2,
+            "text": "Updates müssen über den zugesagten Supportzeitraum bereitgestellt werden."
+          },
+          {
+            "zeile": 3,
+            "text": "Mit einer SBOM weiss man bei einer neuen Schwachstelle sofort, welche Produkte betroffen sind."
+          }
+        ]
+      },
+      "kosten": "Dauerhafte Prozesse für Schwachstellen, Updates und Dokumentation, nicht nur Entwicklungsaufwand.",
+      "verwandt": [
+        "stride",
+        "haertung-fuzzing"
+      ],
+      "lektionen": [
+        "p12-m3-l1"
+      ]
+    },
+    {
+      "id": "secure-boot",
+      "name": "Secure Boot und Schlüsselverwaltung",
+      "kategorie": "Security-Massnahme",
+      "kurz": "Eine **Vertrauenskette** ab einem unveränderlichen Root of Trust: Jede Stufe prüft die Signatur der nächsten, bevor sie sie startet. Private Schlüssel liegen pro Gerät in einem Secure Element.",
+      "problem": "Ein Angreifer spielt manipulierte Firmware ein oder liest einen Schlüssel aus, der auf allen Geräten gleich ist.",
+      "wann": [
+        "Jedes Gerät, dessen Firmware im Feld aktualisiert oder physisch erreicht werden kann",
+        "Geräte, die sich mit eigenem Schlüssel gegenüber einer Cloud ausweisen"
+      ],
+      "nichtWann": [
+        "Der Signaturschlüssel des Herstellers gehört nie auf ein Gerät, sondern in ein HSM beim Hersteller"
+      ],
+      "code": {
+        "sprache": "text",
+        "datei": "kette.txt",
+        "zeilen": [
+          "Boot-ROM (unveränderlich) + Hash des Schlüssels im OTP",
+          "  prüft Bootloader",
+          "    prüft Firmware oder Kernel",
+          "      prüft Dateisystem (z. B. dm-verity)"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Root of Trust: Code und Schlüssel, die niemand austauschen kann."
+          },
+          {
+            "zeile": 2,
+            "text": "Reisst ein Glied, etwa ein Rückfall-Bootloader ohne Prüfung, ist die ganze Kette wertlos."
+          }
+        ]
+      },
+      "kosten": "Schlüssel in der Fertigung einbringen, Signierprozess, Widerruf und Erneuerung planen.",
+      "verwandt": [
+        "krypto",
+        "stride"
+      ],
+      "lektionen": [
+        "p12-m3-l2"
+      ]
+    },
+    {
+      "id": "krypto",
+      "name": "Kryptobausteine richtig wählen",
+      "kategorie": "Security-Massnahme",
+      "kurz": "Signatur für Echtheit, die jeder prüfen kann; MAC mit gemeinsamem Schlüssel; authentifizierte Verschlüsselung (AES-GCM, ChaCha20-Poly1305) für Vertraulichkeit und Integrität. **Keine eigene Kryptografie.**",
+      "problem": "Telemetrie wird mit AES-GCM verschlüsselt, aber immer mit derselben Nonce. Damit sind Vertraulichkeit und Schutz gegen Fälschung verloren.",
+      "wann": [
+        "Geprüfte Bibliotheken (mbed TLS, wolfSSL, PSA Crypto) oder Hardwarebeschleuniger des Chips",
+        "Wenn möglich gleich TLS oder DTLS statt eigener Protokolle"
+      ],
+      "nichtWann": [
+        "Ein Hash allein schützt nicht gegen gezielte Manipulation, dazu braucht es einen Schlüssel"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "datei": "vergleich.cpp",
+        "zeilen": [
+          "uint8_t diff = 0;",
+          "for (std::size_t i = 0; i < 32; ++i) diff |= erhalten[i] ^ erwartet[i];",
+          "return diff == 0;"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 2,
+            "text": "Konstante Laufzeit: Die Schleife bricht nicht beim ersten Unterschied ab, die Zeit verrät nichts."
+          },
+          {
+            "zeile": 3,
+            "text": "Noch besser: die Vergleichsfunktion der Kryptobibliothek verwenden."
+          }
+        ]
+      },
+      "kosten": "Sorgfalt bei Nonces, Zufallszahlen und Schlüsseln. Fehler entstehen fast immer bei der Verwendung, nicht im Algorithmus.",
+      "verwandt": [
+        "secure-boot"
+      ],
+      "lektionen": [
+        "p12-m3-l2"
+      ]
+    },
+    {
+      "id": "haertung-fuzzing",
+      "name": "Härtung und Fuzzing",
+      "kategorie": "Security-Massnahme",
+      "kurz": "Speicherfehler sind die häufigste Ursache schwerer Lücken in C und C++. Härtungsoptionen erschweren das Ausnutzen, Sanitizer und Fuzzing finden die Fehler vorher.",
+      "problem": "Ein Bluetooth-Parser übernimmt eine Länge vom Angreifer und kopiert ungeprüft auf den Stack.",
+      "wann": [
+        "Jeder Parser an einer Vertrauensgrenze (Protokolle, Dateiformate, Befehle)",
+        "Härtungsoptionen in jedem Release-Build"
+      ],
+      "nichtWann": [
+        "Härtung als Ersatz für Prüfungen: Sie macht Ausnutzen schwerer, verhindert den Fehler aber nicht"
+      ],
+      "code": {
+        "sprache": "bash",
+        "datei": "build.sh",
+        "zeilen": [
+          "clang++ -fsanitize=fuzzer,address befehl_fuzz.cpp befehl.cpp -o befehl_fuzzer",
+          "./befehl_fuzzer -max_total_time=600 korpus/",
+          "g++ -O2 -fstack-protector-strong -D_FORTIFY_SOURCE=3 -D_GLIBCXX_ASSERTIONS ..."
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Fuzz-Ziel mit AddressSanitizer: Speicherfehler werden sofort gemeldet."
+          },
+          {
+            "zeile": 2,
+            "text": "Gefundene Eingaben landen als Dateien im Verzeichnis und werden Regressionstests."
+          },
+          {
+            "zeile": 3,
+            "text": "Härtung im Produkt-Build: Stack-Kanarienwert, geprüfte Kopierfunktionen, Grenzprüfungen in Containern."
+          }
+        ]
+      },
+      "kosten": "Rechenzeit für Fuzzing in der CI, Parser müssen auf dem PC übersetzbar sein, Härtung kostet etwas Laufzeit.",
+      "verwandt": [
+        "codierrichtlinie",
+        "regulierung-security"
+      ],
+      "lektionen": [
+        "p12-m3-l3"
+      ]
+    }
+  ]
+}

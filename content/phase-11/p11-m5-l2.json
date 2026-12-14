@@ -9,6 +9,14 @@
     "Den Wandel zu zentralen Fahrzeugrechnern einordnen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "AUTOSAR Classic verteilt Signale zyklisch nach einer festen Konfiguration. Für Fahrerassistenz, Infotainment und Funktionen, die per Update dazukommen, ist das zu starr.",
+    "kern": "**AUTOSAR Adaptive** läuft auf leistungsfähigen Mehrkernprozessoren mit POSIX-Betriebssystem und ist **serviceorientiert**. Eine Anwendung bietet einen Dienst an, etwa `Fahrzeugposition`, mit:\n\n- **Methoden**: Anfrage und Antwort\n- **Events**: Benachrichtigungen an Abonnenten\n- **Fields**: Werte mit Getter, Setter und Änderungsmeldung\n\nClients finden Dienste zur Laufzeit über **Service Discovery** und abonnieren nur, was sie brauchen. Im Netz übernimmt das meist **SOME/IP** über Automotive Ethernet. Im Code sieht man nur generierte Klassen: Der Client spricht mit einem **Proxy**, der Anbieter implementiert ein **Skeleton**.\n\nClassic und Adaptive laufen nebeneinander im selben Fahrzeug: Mikrocontroller für harte Echtzeit, Zentralrechner für rechenintensive und aktualisierbare Funktionen.",
+    "merksatz": "Classic verteilt Signale nach Plan, Adaptive bietet Dienste an, die man zur Laufzeit findet.",
+    "spickzettel": [
+      "architekturstile-ipc"
+    ]
+  },
   "schritte": [
     {
       "typ": "zuordnen",
@@ -28,6 +36,7 @@
     },
     {
       "typ": "code-lesen",
+      "hinweis": "Welche Rolle hat ein *Proxy*, und was bewirkt `Subscribe`?",
       "frage": "Was macht dieser Client-Code (vereinfacht nach ara::com)?",
       "code": {
         "sprache": "cpp",
@@ -42,49 +51,63 @@
         ]
       },
       "optionen": [
-        "Er sucht einen Positionsdienst, abonniert dessen Event `Aktuell` mit einem Puffer für 10 Werte und verarbeitet neue Werte in einem Callback",
-        "Er sendet zyklisch die eigene Position",
-        "Er liest direkt eine CAN-Nachricht"
+        "Er sucht den Positionsdienst, abonniert sein Event `Aktuell` und verarbeitet neue Werte im Callback",
+        "Er bietet selbst einen Positionsdienst an und sendet zyklisch die eigene Position",
+        "Er fragt die Position einmal per Methodenaufruf ab und wartet blockierend auf die Antwort des Dienstes"
       ],
       "korrekt": 0,
       "erklaerung": "Der Proxy verbirgt, ob der Dienst im selben Prozess, auf einem anderen Kern oder in einem anderen Steuergerät läuft. Das ist Ports & Adapters (Modul 10.3) auf Fahrzeugebene. Die Zahl bei `Subscribe` legt fest, wie viele Werte zwischengespeichert werden, also auch, wie viel Speicher dafür reserviert wird.",
       "begruendungen": [
-        "Richtig.",
-        "Das wäre die Serverseite mit einem Skeleton.",
-        "SOME/IP läuft typischerweise über Ethernet, nicht CAN."
+        "`FindService` sucht den Dienst, `Subscribe(10)` abonniert das Event mit Puffer für 10 Werte, und der Receive-Handler holt neue Werte ab.",
+        "Das wäre die Serverseite mit einem Skeleton, nicht ein Proxy.",
+        "Es wird keine Methode aufgerufen: `Aktuell` ist ein Event, das neue Werte von sich aus liefert."
       ]
     },
     {
       "typ": "multiple-choice",
       "frage": "Was ist der Hauptgrund für den Trend zu wenigen zentralen Fahrzeugrechnern statt vieler kleiner Steuergeräte?",
       "optionen": [
-        "Funktionen lassen sich als Software verteilen und per Update erweitern, Verkabelung und Hardwarekosten sinken. Man spricht vom **Software-Defined Vehicle**",
-        "Weil Mikrocontroller nicht mehr hergestellt werden",
-        "Weil zentrale Rechner keine Echtzeit brauchen"
+        "Funktionen werden zu Software, die per Update kommt; Verkabelung und Hardware werden einfacher",
+        "Mikrocontroller werden knapp und teuer und sollen deshalb ganz aus dem Fahrzeug verschwinden",
+        "Zentrale Rechner brauchen keine Echtzeit, dadurch wird die Software einfacher"
       ],
       "korrekt": 0,
       "erklaerung": "Die neue Architektur heisst oft **zonal**: Zonensteuergeräte sammeln Sensoren und Aktoren einer Fahrzeugregion und sind per Ethernet mit Zentralrechnern verbunden. Auf diesen laufen Hypervisoren mit mehreren Partitionen: Linux oder QNX für Infotainment, ein Echtzeitbetriebssystem für sicherheitskritische Funktionen. Mikrocontroller mit AUTOSAR Classic bleiben in den Zonen und für harte Echtzeit.",
       "begruendungen": [
-        "Richtig.",
-        "Mikrocontroller bleiben wichtig, nur ihre Rolle ändert sich.",
-        "Auch Zentralrechner haben Echtzeitanforderungen."
+        "Man spricht vom Software-Defined Vehicle: Zonensteuergeräte sammeln Sensoren und Aktoren, Zentralrechner führen die Funktionen aus.",
+        "Mikrocontroller bleiben, etwa in Zonensteuergeräten und für harte Echtzeit. Nur ihre Rolle ändert sich.",
+        "Auch Zentralrechner haben Echtzeitanforderungen, dafür laufen dort Hypervisoren mit Echtzeitpartitionen."
       ]
     },
     {
       "typ": "multiple-choice",
       "frage": "Welche Herausforderung bringt die serviceorientierte Architektur gegenüber festen Signalen mit sich?",
       "optionen": [
-        "Das Zeitverhalten ist schwerer vorherzusagen: Dienste kommen und gehen, Last und Latenz hängen davon ab, wer was abonniert hat",
-        "Man kann keine Daten mehr übertragen",
-        "Es gibt keine Typsicherheit"
+        "Das Zeitverhalten ist schwerer vorherzusagen, weil Dienste kommen und gehen",
+        "Die generierten Proxies sind nicht typsicher, Fehler zeigen sich erst zur Laufzeit",
+        "Dienste können nur im selben Steuergerät genutzt werden, nicht übers Netzwerk"
       ],
       "korrekt": 0,
       "erklaerung": "Dynamik bringt Flexibilität, aber auch neue Fehlerbilder: Dienst noch nicht gestartet, Discovery zu langsam, Netzwerk überlastet. Darum gibt es in Adaptive den **Execution Manager** (Startreihenfolge, Zustände), den **Platform Health Manager** (Überwachung) und Zeitbudgets. Auch Security wird wichtiger, weil Dienste über das Netzwerk erreichbar sind.",
       "begruendungen": [
-        "Richtig.",
-        "Daten werden weiterhin übertragen, nur anders organisiert.",
-        "Die generierten C++-Proxies sind typsicher."
+        "Ob ein Dienst schon läuft, wer was abonniert hat und wie stark das Netz belastet ist, ändert sich zur Laufzeit. Feste Signale waren vorab planbar.",
+        "Die generierten C++-Proxies sind typsicher, der Compiler prüft die Datentypen.",
+        "Gerade über das Netzwerk, etwa mit SOME/IP über Ethernet, werden Dienste typischerweise genutzt."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "soa-risiken-erklaeren",
+      "frage": "Ein Hersteller will eine Fahrerassistenzfunktion und das Infotainment als Dienste auf demselben Zentralrechner betreiben. Welche Probleme muss die Architektur lösen, die es mit festen Signalen so nicht gab?",
+      "kernpunkte": [
+        "Dienste starten und verschwinden: Startreihenfolge und Discovery überwachen",
+        "Last und Latenz hängen von den Abonnenten ab, Zeitbudgets sind nötig",
+        "Kritische und unkritische Funktionen trennen, z. B. in Partitionen eines Hypervisors",
+        "Über das Netz erreichbare Dienste brauchen Security"
+      ],
+      "musterantwort": "Bei festen Signalen war vorab bekannt, wer wann was sendet. Dienste dagegen starten, verschwinden und werden zur Laufzeit gefunden, darum braucht es Überwachung von Startreihenfolge und Zustand. Last und Latenz hängen davon ab, wer was abonniert, also braucht es Zeitbudgets. Die Assistenzfunktion muss vom Infotainment getrennt sein, etwa in einer eigenen Partition. Und weil Dienste über das Netz erreichbar sind, wird Security zur Pflicht.",
+      "erklaerung": "AUTOSAR Adaptive bringt dafür eigene Funktionen mit, etwa den Execution Manager für Start und Zustände und den Platform Health Manager für die Überwachung.",
+      "hinweis": "Was ist bei einer festen Signalliste vorab bekannt, bei Diensten aber erst zur Laufzeit?"
     }
   ],
   "praxis": "Für C++-Entwickler ist der Automotive-Bereich durch Adaptive, Fahrerassistenz und zentrale Rechner deutlich attraktiver geworden. Gefragt sind modernes C++, Linux/QNX, Nebenläufigkeit, Ethernet-Kommunikation und funktionale Sicherheit. Neben AUTOSAR wächst Open Source: Eclipse SDV, COVESA VSS (ein einheitlicher Signalkatalog) und SOME/IP-Implementierungen wie vsomeip.",

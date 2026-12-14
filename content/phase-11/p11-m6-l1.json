@@ -9,25 +9,34 @@
     "Das Entity-Component-System-Muster verstehen"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Moderne CPUs rechnen viel schneller, als der Hauptspeicher Daten liefern kann. Ein Programm, dessen Daten verstreut im Speicher liegen, wartet oft mehr, als es rechnet.",
+    "kern": "Die CPU lädt Speicher nicht byteweise, sondern in **Cache-Zeilen**, typisch 64 Byte. Ein Zugriff, der nicht im Cache liegt, kostet auf grossen CPUs leicht hundert Takte und mehr. Entscheidend ist deshalb: Wie viele der geladenen Bytes braucht die Schleife wirklich?\n\n**Datenorientiertes Design** ordnet Daten nach ihrem Zugriffsmuster:\n\n- **Array of Structures** (AoS): alle Felder eines Objekts beieinander. Gut, wenn man meist ganze Objekte braucht.\n- **Structure of Arrays** (SoA): je Feld ein eigenes Array. Gut, wenn eine Schleife wenige Felder vieler Elemente liest; dicht liegende Werte lassen sich zudem mit SIMD verarbeiten.\n- **Hot/Cold Splitting**: häufig gelesene Felder von selten gelesenen trennen.\n\nDas **Entity Component System** (ECS) macht daraus eine Architektur: Entities sind IDs, Komponenten reine Daten in dichten Arrays, Systeme Funktionen über alle passenden Komponenten.",
+    "merksatz": "Frag nicht, was ein Objekt ist, sondern welche Daten deine heisseste Schleife liest.",
+    "spickzettel": [
+      "architekturstile-ipc"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Was ist die Grundidee von **datenorientiertem Design**?",
       "optionen": [
-        "Die Daten so anordnen, wie sie verarbeitet werden, damit die CPU sie mit wenigen Cache-Misses lesen kann",
-        "Möglichst viele Klassen mit Vererbung bilden",
-        "Alle Daten in einer Datenbank speichern"
+        "Daten so anordnen, wie sie verarbeitet werden, damit die CPU wenig auf den Speicher wartet",
+        "Daten in Klassen mit tiefer Vererbung kapseln, damit jedes Objekt seine Daten selbst verwaltet",
+        "Alle Daten zentral in einer Datenbank ablegen, damit jedes Modul sie abfragen kann"
       ],
       "korrekt": 0,
       "erklaerung": "Ein Speicherzugriff, der nicht im Cache liegt, kostet auf modernen CPUs 100 Takte und mehr (Modul 5.4). Objektorientierter Code verteilt Daten oft über viele Objekte auf dem Heap. Datenorientiertes Design fragt: Welche Daten werden zusammen gelesen? Die gehören zusammen in den Speicher.",
       "begruendungen": [
-        "Richtig.",
-        "Tiefe Hierarchien führen oft zu verstreuten Daten.",
-        "Es geht um die Anordnung im Hauptspeicher."
+        "Ein Cache-Miss kostet viele Takte. Liegen Daten, die zusammen gelesen werden, auch zusammen im Speicher, lädt jede Cache-Zeile nur Nützliches.",
+        "Tiefe Hierarchien verteilen Daten oft über viele Objekte auf dem Heap, das Gegenteil einer dichten Anordnung.",
+        "Es geht um die Anordnung im Hauptspeicher, nicht um die Datenhaltung."
       ]
     },
     {
       "typ": "code-lesen",
+      "hinweis": "Wie viele der 64 Byte, die eine Cache-Zeile lädt, braucht die Schleife in A und in B wirklich?",
       "frage": "Eine Schleife aktualisiert nur die Positionen von 100 000 Partikeln. Warum ist Variante B schneller?",
       "code": {
         "sprache": "cpp",
@@ -43,16 +52,16 @@
         ]
       },
       "optionen": [
-        "In B liegen die benötigten Werte dicht hintereinander. Jede Cache-Zeile enthält nur nützliche Daten, und der Compiler kann die Schleife vektorisieren (SIMD)",
-        "Weil B weniger Speicher braucht",
-        "Weil `std::vector<float>` schneller ist als `std::vector<Partikel>`"
+        "In B liegen die benötigten Werte dicht hintereinander, jede Cache-Zeile ist voll nutzbar",
+        "`std::vector<float>` ist intern optimiert und darum schneller als ein Vektor von Strukturen",
+        "In A muss die Schleife jedes Partikel erst kopieren, bevor sie `x` ändern kann"
       ],
       "korrekt": 0,
       "erklaerung": "In A ist jedes Partikel 64 Byte gross. Für `x += vx * dt` braucht man 8 Byte davon, der Rest wird mitgeladen und verschwendet. In B füllen 16 `float`-Werte eine 64-Byte-Cache-Zeile vollständig. Mit AVX kann die CPU 8 Werte pro Instruktion bearbeiten. Unterschiede um Faktor 3 bis 10 sind typisch.",
       "begruendungen": [
-        "Richtig.",
-        "Der Speicherbedarf ist etwa gleich, nur anders angeordnet.",
-        "Der Unterschied liegt in der Anordnung, nicht im Container."
+        "Die Schleife braucht nur `x` und `vx`. In B füllen 16 `float`-Werte eine 64-Byte-Cache-Zeile, und der Compiler kann vektorisieren.",
+        "Beide Container sind gleich effizient. Der Unterschied liegt in der Anordnung der Daten, nicht im Container.",
+        "Auch in A wird direkt im Vektor geändert. Teuer ist, dass mit jedem `x` die ungenutzten Felder in den Cache geladen werden."
       ]
     },
     {
@@ -75,16 +84,16 @@
       "typ": "multiple-choice",
       "frage": "Wann lohnt sich datenorientiertes Design, und wann nicht?",
       "optionen": [
-        "Es lohnt sich bei vielen gleichartigen Elementen in heissen Schleifen. Bei wenigen, unterschiedlichen Objekten mit komplexem Verhalten ist objektorientierter Code oft klarer",
-        "Es lohnt sich immer, Objektorientierung ist veraltet",
-        "Nur auf Spielkonsolen"
+        "Bei vielen gleichartigen Elementen in heissen Schleifen, nicht bei wenigen Objekten mit viel Logik",
+        "Immer, denn objektorientierter Code ist auf modernen CPUs grundsätzlich zu langsam",
+        "Nur auf Spielkonsolen und GPUs, weil normale CPUs kaum von Caches profitieren"
       ],
       "korrekt": 0,
       "erklaerung": "Ein Steuergerät mit zehn Zustandsautomaten profitiert kaum. Eine Punktwolke mit einer Million Punkten, eine Simulation mit vielen Körpern oder eine Signalverarbeitung mit vielen Kanälen dagegen sehr. Wie immer gilt: zuerst messen (Profiler, `perf stat` für Cache-Misses), dann umbauen.",
       "begruendungen": [
-        "Richtig.",
-        "Beide Ansätze haben ihren Platz.",
-        "Das Prinzip gilt auf jeder CPU mit Cache."
+        "Gewinn entsteht, wo eine Schleife über viele Elemente läuft. Zehn Zustandsautomaten profitieren kaum, eine Million Punkte sehr.",
+        "Bei wenigen, unterschiedlichen Objekten mit komplexem Verhalten ist objektorientierter Code oft klarer und schnell genug.",
+        "Das Prinzip gilt für jede CPU mit Cache, also auch für Desktop, Server und grössere Embedded-Prozessoren."
       ]
     },
     {
@@ -98,17 +107,31 @@
         ]
       },
       "optionen": [
-        "SoA hat etwa achtmal weniger Cache-Misses und braucht knapp ein Fünftel der Takte",
-        "Beide sind gleich schnell",
-        "AoS ist schneller, weil es mehr Takte nutzt"
+        "SoA hat etwa achtmal weniger Cache-Misses und braucht rund ein Fünftel der Takte",
+        "SoA hat weniger Cache-Misses, braucht aber mehr Takte, weil es mehr Arrays verwaltet",
+        "AoS ist schneller, weil es in derselben Zeit fast fünfmal so viele Takte ausführt"
       ],
       "korrekt": 0,
       "erklaerung": "Die Zahlen zeigen den Zusammenhang direkt: Weniger verschwendete Cache-Zeilen bedeuten weniger Wartezeit auf den Speicher. Zusätzlich hilft die Vektorisierung, die man mit `-fopt-info-vec` beim Übersetzen sichtbar macht.",
       "begruendungen": [
-        "Richtig.",
-        "Die Unterschiede sind deutlich.",
-        "Mehr Takte heisst langsamer."
+        "18,4 gegen 2,3 Millionen Misses ist Faktor 8, 2,9 gegen 0,6 Milliarden Takte etwa Faktor 4,8. Weniger Warten auf Speicher heisst weniger Takte.",
+        "Mit 0,6 Milliarden braucht SoA deutlich weniger Takte als AoS mit 2,9 Milliarden.",
+        "Mehr Takte für dieselbe Arbeit heisst längere Laufzeit, nicht schneller."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "punktwolke-soa-erklaeren",
+      "frage": "Eine Punktwolke liegt als `std::vector<Punkt>` vor, mit `struct Punkt { float x, y, z; uint8_t r, g, b; std::string quelle; Zeitstempel t; }`. Die Hauptschleife filtert nur nach `z`, und `perf` zeigt viele Cache-Misses. Was schlägst du vor, und wie prüfst du den Erfolg?",
+      "kernpunkte": [
+        "Die Schleife braucht nur `z`, lädt aber pro Punkt alle Felder in den Cache",
+        "`z` (oder die Koordinaten) in ein eigenes, dichtes Array legen",
+        "Dann enthalten die Cache-Zeilen nur benötigte Werte, SIMD wird möglich",
+        "Vorher und nachher mit `perf stat` Cache-Misses und Takte messen"
+      ],
+      "musterantwort": "Die Filterschleife liest pro Punkt nur 4 Byte für `z`, lädt aber den ganzen `Punkt` mit Farbe, `std::string` und Zeitstempel in den Cache. Ich lege die Koordinaten als Structure of Arrays ab, mindestens `z` in ein eigenes Array, und trenne selten gebrauchte Felder ab. Dann enthält jede Cache-Zeile 16 nützliche Werte, und der Compiler kann vektorisieren. Ob es wirkt, zeige ich mit `perf stat` vorher und nachher.",
+      "erklaerung": "Ein `std::string` im Punkt ist zusätzlich teuer: Er macht die Struktur gross, und längere Texte liegen in einem eigenen Speicherblock auf dem Heap. Selten gebrauchte Felder wie `quelle` gehören in eine getrennte, kalte Struktur.",
+      "hinweis": "Wie viele Bytes eines `Punkt` braucht die Filterschleife?"
     }
   ],
   "praxis": "Datenorientiertes Denken hilft auch ohne vollständiges ECS: Strukturen nach Zugriffsmustern schneiden, Daten in zusammenhängenden Arrays statt verstreuten Objekten halten, Indizes statt Zeigern verwenden, Polymorphie über Typ-Gruppierung statt virtuelle Aufrufe in heissen Schleifen. Mike Actons Vortrag „Data-Oriented Design and C++“ ist ein Klassiker zum Thema.",

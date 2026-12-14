@@ -9,21 +9,29 @@
     "Einen einfachen ROS-2-Node in C++ lesen"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Ein Roboter besteht aus vielen Teilen: Sensoren, Lokalisierung, Planung, Antrieb. Ohne gemeinsame Kommunikation baut jedes Team eigene Schnittstellen, und Werkzeuge zum Aufzeichnen und Visualisieren fehlen.",
+    "kern": "**ROS 2** ist kein Betriebssystem, sondern ein Framework. Eine Anwendung besteht aus **Nodes**, die über **Topics** (Publish-Subscribe), **Services** (Anfrage und Antwort) und **Actions** (lange Aufträge mit Rückmeldung) kommunizieren.\n\nDarunter liegt **DDS** (*Data Distribution Service*), Publish-Subscribe ohne zentralen Broker. Pro Topic legen **QoS-Profile** fest, wie geliefert wird: `reliable` oder `best_effort`, wie viele Nachrichten gepuffert werden und ob späte Abonnenten die letzte Nachricht nachgeliefert bekommen (`transient_local`) oder nur neue (`volatile`).\n\nPublisher **bieten** eine QoS an, Subscriber **verlangen** eine. Eine Verbindung entsteht nur, wenn das Angebot mindestens so stark ist wie die Forderung, und geliefert wird nur, was der Subscriber verlangt hat.",
+    "merksatz": "In DDS bekommt ein Subscriber nur, was er verlangt, und nur, wenn der Publisher es anbietet.",
+    "spickzettel": [
+      "architekturstile-ipc"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Was ist **ROS 2**?",
       "optionen": [
-        "Ein Framework für Robotiksoftware mit Kommunikations-Middleware, Werkzeugen und vielen fertigen Paketen, kein Betriebssystem im klassischen Sinn",
-        "Ein Echtzeitbetriebssystem für Mikrocontroller",
-        "Eine Programmiersprache für Roboter"
+        "Ein Framework mit Middleware, Werkzeugen und Paketen für Robotik, das meist auf Linux läuft",
+        "Ein Echtzeitbetriebssystem, das direkt auf dem Mikrocontroller des Roboters läuft",
+        "Eine Programmiersprache mit eigenem Compiler, in der man Roboterverhalten beschreibt"
       ],
       "korrekt": 0,
       "erklaerung": "Das *Robot Operating System* läuft meist auf Linux. Eine Anwendung besteht aus vielen **Nodes**, die über Nachrichten kommunizieren: Kamera, Lokalisierung, Planung, Motorsteuerung. ROS 2 löste ROS 1 ab, unter anderem wegen fehlender Echtzeitfähigkeit, Sicherheit und Mehr-Roboter-Unterstützung.",
       "begruendungen": [
-        "Richtig.",
-        "Für Mikrocontroller gibt es micro-ROS, das sich mit ROS 2 verbindet.",
-        "Nodes schreibt man in C++ oder Python."
+        "Trotz des Namens ist ROS 2 kein Betriebssystem: Es bringt Kommunikation zwischen Nodes, Werkzeuge und fertige Pakete mit und läuft meist auf Linux.",
+        "Für Mikrocontroller gibt es micro-ROS, das sich mit ROS 2 verbindet. ROS 2 selbst braucht ein Betriebssystem.",
+        "Nodes schreibt man in C++ oder Python; Nachrichtentypen werden aus `.msg`-Dateien generiert."
       ]
     },
     {
@@ -39,6 +47,7 @@
     },
     {
       "typ": "code-lesen",
+      "hinweis": "Was steht in einem leeren `Twist`, und wann wird `publish` überhaupt aufgerufen?",
       "frage": "Was macht dieser Node?",
       "code": {
         "sprache": "cpp",
@@ -60,16 +69,16 @@
         ]
       },
       "optionen": [
-        "Er abonniert Laserscans und sendet einen Geschwindigkeitsbefehl mit Nullwerten, sobald ein Hindernis näher als 30 cm ist",
-        "Er steuert den Laserscanner an",
-        "Er speichert die Scans in eine Datei"
+        "Er sendet einen Befehl mit Nullgeschwindigkeit, sobald ein Hindernis näher als 30 cm ist",
+        "Er steuert den Laserscanner an und stellt dessen Abtastrate über `cmd_vel` ein",
+        "Er sendet bei jedem Scan die kleinste gemessene Distanz als Geschwindigkeit weiter"
       ],
       "korrekt": 0,
       "erklaerung": "Ein leeres `Twist` heisst: keine Bewegung. Der Node kennt weder den Scanner noch den Motortreiber, nur die Topics `scan` und `cmd_vel`. `SensorDataQoS` wählt Einstellungen für Sensordaten: Lieber den neuesten Wert schnell als jeden Wert garantiert. Für eine echte Sicherheitsfunktion reicht so ein Node allerdings nicht, dazu später in Phase 12.",
       "begruendungen": [
-        "Richtig.",
-        "Der Node liest nur die Daten des Scanners.",
-        "Zum Aufzeichnen gibt es `ros2 bag`."
+        "Ist der kleinste Abstand unter 0,3 m, veröffentlicht er ein leeres `Twist`, also Geschwindigkeit null, auf `cmd_vel`.",
+        "Der Node abonniert `scan` nur und liest die Daten. `cmd_vel` ist ein Geschwindigkeitsbefehl für den Antrieb.",
+        "Er veröffentlicht nur, wenn ein Hindernis zu nahe ist, und dann ein leeres `Twist`, keine Distanz."
       ]
     },
     {
@@ -92,33 +101,47 @@
         ]
       },
       "optionen": [
-        "Die QoS sind kompatibel. Der Planer erhält aber nur Karten, die nach seinem Start veröffentlicht werden, weil er `VOLATILE` verlangt. Wurde die Karte nur einmal beim Start gesendet, verpasst er sie",
-        "Die Topics haben verschiedene Namen",
-        "Der Publisher ist abgestürzt"
+        "QoS passen, aber `VOLATILE` beim Planer verpasst eine Karte, die vor seinem Start kam",
+        "Die QoS sind unverträglich, deshalb verbindet DDS die beiden gar nicht erst",
+        "Der Kartendienst ist abgestürzt und sendet seit dem Start nichts mehr auf dem Topic"
       ],
       "korrekt": 0,
       "erklaerung": "Ein `TRANSIENT_LOCAL`-Publisher bewahrt die letzte Nachricht für späte Abonnenten auf. Das wirkt aber nur, wenn auch der Subscriber `TRANSIENT_LOCAL` anfordert. Für Daten, die selten gesendet werden (Karten, Konfiguration), ist das die richtige Wahl. Mit `ros2 doctor` und `ros2 topic info --verbose` findet man solche Probleme schnell.",
       "begruendungen": [
-        "Richtig.",
-        "Beide hängen am Topic `/karte`.",
-        "Der Publisher ist gelistet und damit aktiv."
+        "RELIABLE/RELIABLE und TRANSIENT_LOCAL/VOLATILE sind verträglich. Nur wer selbst TRANSIENT_LOCAL verlangt, bekommt die zuletzt gesendete Karte nachgeliefert.",
+        "Ein `TRANSIENT_LOCAL`-Publisher bedient auch `VOLATILE`-Subscriber. Unverträglich wäre die umgekehrte Kombination.",
+        "Der Publisher ist mit seinem Node-Namen gelistet und damit vorhanden."
       ]
     },
     {
       "typ": "multiple-choice",
       "frage": "Ein Roboter soll eine Mikrocontroller-Motorsteuerung in das ROS-2-System einbinden. Was ist ein gängiger Weg?",
       "optionen": [
-        "**micro-ROS** auf dem Mikrocontroller (z. B. mit FreeRTOS oder Zephyr), verbunden über einen Agent auf dem Linux-Rechner per UART, USB oder UDP",
-        "ROS 2 vollständig auf dem Mikrocontroller installieren",
-        "Den Mikrocontroller durch einen zweiten Linux-Rechner ersetzen"
+        "micro-ROS auf dem Mikrocontroller, verbunden über einen Agent auf dem Linux-Rechner",
+        "ROS 2 mit DDS vollständig auf dem Mikrocontroller installieren und dort Nodes starten",
+        "Den Mikrocontroller durch einen zweiten Linux-Rechner mit ROS 2 ersetzen"
       ],
       "korrekt": 0,
       "erklaerung": "micro-ROS verwendet DDS-XRCE, eine schlanke DDS-Variante für Geräte mit wenigen KB RAM. Der Agent übersetzt in normales DDS. Alternativ schreibt man ein eigenes Protokoll mit einem Brückenknoten auf Linux. Das ist einfacher, aber man verliert die einheitlichen Werkzeuge.",
       "begruendungen": [
-        "Richtig.",
-        "Dafür fehlen auf einem Mikrocontroller Speicher und Betriebssystem.",
+        "micro-ROS nutzt XRCE-DDS für Geräte mit wenig RAM. Der Agent übersetzt in normales DDS, etwa über UART, USB oder UDP.",
+        "Dafür fehlen einem Mikrocontroller Speicher und ein passendes Betriebssystem.",
         "Das verschenkt die Echtzeitvorteile des Mikrocontrollers."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "ros-notstopp-erklaeren",
+      "frage": "Der Notstopp-Node aus dieser Lektion funktioniert im Labor zuverlässig. Warum reicht er trotzdem nicht als Sicherheitsfunktion für einen Roboter, der neben Menschen fährt?",
+      "kernpunkte": [
+        "Er stoppt nur, wenn Scanner, Linux, DDS, Node und Antrieb alle funktionieren",
+        "Stürzt der Node ab oder fehlen Scans, wird gar kein Stopp gesendet",
+        "Niemand bemerkt den Ausfall, es gibt keine Überwachung",
+        "Eine Sicherheitsfunktion läuft unabhängig von ROS und geht bei Fehlern in den sicheren Zustand"
+      ],
+      "musterantwort": "Der Node stoppt nur, wenn die ganze Kette funktioniert: Scanner, Linux, DDS, Node und Motortreiber. Stürzt er ab oder kommen keine Scans mehr, wird gar kein Stopp-Befehl gesendet, und niemand bemerkt es. Eine Sicherheitsfunktion muss im Fehlerfall von selbst in den sicheren Zustand gehen und nachweisbar sein. Darum läuft sie unabhängig von ROS, etwa mit einem Sicherheits-Laserscanner, der den Antrieb direkt abschaltet.",
+      "erklaerung": "Phase 12 vertieft das: Funktionale Sicherheit verlangt, dass Ausfälle erkannt werden und das System dann in einen sicheren Zustand geht. Ein Befehl, der nur im Gutfall gesendet wird, erfüllt das nicht.",
+      "hinweis": "Was passiert, wenn der Node abstürzt oder keine Scans mehr kommen?"
     }
   ],
   "praxis": "ROS 2 ist in Forschung und Industrie (mobile Roboter, Landmaschinen, Drohnen, autonome Fahrzeuge in der Entwicklung) Standard. Für Produkte achtet man besonders auf: Echtzeitfähige Executors, QoS bewusst wählen, Speicheranforderungen im Regelpfad vermeiden, Sicherheit mit SROS 2 und eine klare Trennung zwischen ROS-Welt und sicherheitskritischen Funktionen, die nicht von ROS abhängen dürfen.",

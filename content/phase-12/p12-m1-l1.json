@@ -9,6 +9,14 @@
     "Verstehen, wie aus einer Gefährdungsanalyse Anforderungen an die Software entstehen"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Wenn eine Steuerung versagt, können Menschen sterben: eine Lenkung, die selbst einlenkt, ein Medizingerät, das falsch dosiert. Gesetzgeber und Branchen verlangen deshalb einen nachweisbaren Weg, wie solche Systeme entwickelt werden.",
+    "kern": "**Funktionale Sicherheit** (*safety*) schützt Menschen vor Fehlfunktionen eines Systems, **Security** schützt das System vor Angriffen. Fehler sind entweder **zufällig** (Hardware altert, ein Bit kippt) oder **systematisch** (ein Entwurfs- oder Softwarefehler, der in jedem Gerät steckt). Software hat nur systematische Fehler.\n\nDie Grundnorm **IEC 61508** und die davon abgeleiteten Branchennormen folgen demselben Gedanken: Zuerst kommt eine **Gefährdungs- und Risikoanalyse**. Je schwerer der mögliche Schaden, je häufiger die Situation und je schlechter ein Mensch eingreifen kann, desto höher die **Integritätsstufe**. Die Stufe bestimmt, wie streng Entwicklung, Test und Nachweise sein müssen.\n\nWeil das teuer ist, will man die hohe Stufe auf möglichst wenig Code beschränken. Das geht nur, wenn unkritischer Code den kritischen nachweislich nicht stören kann.",
+    "merksatz": "Die Stufe folgt aus dem Risiko, und sie gilt für alles, was die Sicherheitsfunktion stören kann.",
+    "spickzettel": [
+      "safety-security"
+    ]
+  },
   "schritte": [
     {
       "typ": "zuordnen",
@@ -41,38 +49,53 @@
     {
       "typ": "multiple-choice",
       "frage": "Eine Fehlfunktion der elektrischen Lenkung kann bei hoher Geschwindigkeit zu tödlichen Unfällen führen, die Situation ist häufig, und der Fahrer kann sie kaum beherrschen. Welche Stufe ist zu erwarten?",
-      "optionen": ["ASIL D", "ASIL A", "QM"],
+      "optionen": ["ASIL D", "ASIL C", "ASIL A"],
       "korrekt": 0,
-      "erklaerung": "Höchste Schwere, hohe Häufigkeit und geringe Beherrschbarkeit ergeben ASIL D. Typische ASIL-D-Funktionen sind Lenkung, Bremse und Airbag. Für die Software heisst das unter anderem: formal geprüfte Anforderungen, eingeschränkte Sprachmittel (MISRA), hohe Testabdeckung bis MC/DC, unabhängige Reviews und ein qualifizierter Compiler.",
+      "erklaerung": "Höchste Schwere, hohe Häufigkeit und geringe Beherrschbarkeit ergeben ASIL D. Typische ASIL-D-Funktionen sind Lenkung und Bremse. Für die Software heisst das unter anderem: strengere Methoden bei Anforderungen und Entwurf, eingeschränkte Sprachmittel (z. B. nach MISRA), hohe strukturelle Testabdeckung bis hin zu MC/DC, unabhängige Bestätigungsmassnahmen und Vertrauen in die eingesetzten Werkzeuge.",
       "begruendungen": [
-        "Richtig.",
-        "ASIL A gilt für deutlich geringere Risiken.",
-        "QM bedeutet: keine sicherheitsrelevante Gefährdung."
+        "Höchste Schwere, häufige Situation und kaum beherrschbar ist die ungünstigste Kombination. Sie ergibt die strengste Stufe.",
+        "ASIL C ergäbe sich eher, wenn eine der drei Grössen günstiger wäre, etwa die Situation seltener.",
+        "ASIL A gilt für deutlich geringere Risiken, etwa leichtere Verletzungen oder seltene Situationen."
       ]
     },
     {
       "typ": "multiple-choice",
       "frage": "Wie kann man vermeiden, dass die gesamte Software eines Steuergeräts nach ASIL D entwickelt werden muss?",
       "optionen": [
-        "Durch **Freiheit von Rückwirkung** (*freedom from interference*): Sicherheitskritische Teile werden räumlich und zeitlich von den anderen getrennt, etwa mit MPU, getrennten Kernen oder Partitionen",
-        "Indem man die Sicherheitsstufe im Dokument herabsetzt",
-        "Indem man nur die Hauptfunktion testet"
+        "Kritische Teile räumlich und zeitlich von den übrigen trennen (Freiheit von Rückwirkung)",
+        "Den QM-Code besonders gründlich testen, dann darf er neben der ASIL-Funktion laufen",
+        "Den ASIL-D-Code in eigene Quelldateien legen, damit er getrennt übersetzt wird"
       ],
       "korrekt": 0,
       "erklaerung": "Läuft QM-Code im selben Adressraum, könnte er durch einen Speicherfehler die ASIL-Funktion beschädigen. Dann gilt die höchste Stufe für alles. Mit Speicherschutz (MPU), zeitlicher Überwachung und geprüften Kommunikationswegen (E2E-Schutz) kann man **gemischt kritische** Systeme bauen. Das ist eine zentrale Architekturaufgabe.",
       "begruendungen": [
-        "Richtig.",
-        "Die Stufe folgt aus der Analyse, nicht aus dem Wunsch.",
-        "Die Norm verlangt Nachweise für alle Teile."
+        "Kann QM-Code die ASIL-Funktion weder im Speicher noch zeitlich stören, etwa dank MPU, Partitionen und Zeitüberwachung, darf er nach einer niedrigeren Stufe entwickelt werden.",
+        "Tests zeigen das Verhalten im geprüften Fall. Gegen einen Speicherfehler, der die ASIL-Funktion überschreibt, braucht es eine technische Trennung.",
+        "Getrennte Dateien trennen nur den Quelltext. Zur Laufzeit teilen sich beide weiterhin Speicher und Rechenzeit."
       ]
     },
     {
       "typ": "lueckentext",
+      "hinweis": "Bei ASIL zählen Buchstaben, bei IEC 61508 Zahlen. Welcher Buchstabe ist am strengsten, und wie heisst das Kürzel mit den Zahlen?",
       "frage": "Ergänze.",
       "text": "In ISO 26262 ist ASIL {{?}} die strengste Stufe. In IEC 61508 heissen die Stufen {{?}} 1 bis 4.",
       "luecken": [{ "loesungen": ["D"] }, { "loesungen": ["SIL"] }],
       "auswahl": ["D", "SIL", "A", "PL"],
       "erklaerung": "PL (Performance Level a bis e) ist die Einteilung aus ISO 13849 für Maschinensteuerungen."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "rueckwirkung-erklaeren",
+      "frage": "Ein Steuergerät enthält eine ASIL-D-Bremsfunktion und eine QM-Diagnoseanzeige im selben Speicher, ohne MPU. Das Team will die Anzeige nach QM entwickeln. Warum geht das so nicht, und was müsste man ändern?",
+      "kernpunkte": [
+        "Ein Fehler im QM-Code kann den Speicher der Bremsfunktion überschreiben",
+        "Ohne Trennung gilt die höchste Stufe für allen Code, der stören kann",
+        "Räumliche Trennung, z. B. mit MPU oder Partitionen",
+        "Zeitliche Trennung bzw. Überwachung der Rechenzeit"
+      ],
+      "musterantwort": "Ohne Speicherschutz kann ein Fehler in der Anzeige, etwa ein Pufferüberlauf, Daten der Bremsfunktion überschreiben. Dann kann der QM-Code die Sicherheitsfunktion stören und müsste selbst nach ASIL D entwickelt werden. Um ihn nach QM zu entwickeln, braucht es Freiheit von Rückwirkung: räumlich, etwa mit MPU oder Partitionen, und zeitlich, etwa mit Zeitüberwachung, damit die Anzeige der Bremse keine Rechenzeit wegnimmt.",
+      "erklaerung": "Dazu kommt die Kommunikation: Daten, die die Bremsfunktion von der QM-Seite erhält, werden vor der Verwendung geprüft, etwa mit CRC und Zähler (E2E-Schutz).",
+      "hinweis": "Was kann ein Pufferüberlauf in der Anzeige anrichten, wenn alles im selben Speicher liegt?"
     }
   ],
   "praxis": "Als Entwickler in einem Safety-Projekt merkst du die Norm vor allem an Prozessen: Anforderungen mit IDs, Reviews mit Protokoll, Code nach Richtlinien, Testabdeckung, Werkzeuge mit Qualifizierung, Änderungen nur über Change Requests. Das wirkt anfangs schwerfällig. Es dient aber dazu, systematische Fehler zu verhindern, und die Disziplin macht dich auch in anderen Projekten besser.",

@@ -9,21 +9,26 @@
     "Den Abbau gegenüber Nicht-Technikern begründen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Jedes Team nimmt Abkürzungen, um Termine zu halten. Wer sie nie zurückzahlt, merkt es daran, dass jede neue Funktion länger dauert und mehr Fehler bringt, ohne dass jemand genau sagen kann, warum.",
+    "kern": "Ward Cunningham verglich Abkürzungen im Code mit einem **Kredit**: Man kommt jetzt schneller voran, zahlt aber **Zinsen**, denn jede Änderung im betroffenen Bereich kostet mehr Zeit und Risiko. Wer den Mangel behebt, zahlt das **Kapital** zurück.\n\nDaraus folgt die wichtigste Regel für die Priorisierung: Zinsen fallen nur dort an, wo Code **geändert** wird. Die teuersten Stellen (*Hotspots*) verbinden häufige Änderungen mit hoher Komplexität oder vielen Fehlern. Die Git-Historie liefert dazu objektive Daten.\n\nNicht jede Schuld ist ein Fehler: Eine bewusste, umsichtige Abkürzung mit geplanter Rückzahlung kann richtig sein. Damit Schulden abgebaut werden, müssen sie sichtbar sein, als Tickets mit ihrer Wirkung in Zeit, Fehlern und Risiko, also in den Begriffen, über die eine Projektleitung entscheidet.",
+    "merksatz": "Aufräumen lohnt sich dort, wo am häufigsten geändert wird, nicht dort, wo der Code am hässlichsten ist."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Was meint der Begriff **technische Schulden**?",
       "optionen": [
-        "Abkürzungen und Mängel im Code, die jede künftige Änderung teurer machen, bis man sie behebt",
-        "Lizenzkosten für Entwicklungswerkzeuge",
-        "Fehler, die Kunden gemeldet haben"
+        "Abkürzungen und Mängel im Code, die jede künftige Änderung verteuern, bis man sie behebt",
+        "Die laufenden Kosten für Lizenzen, Werkzeuge und Server eines Softwareprojekts",
+        "Die Menge der gemeldeten, aber noch nicht behobenen Fehler im Ticketsystem"
       ],
       "korrekt": 0,
       "erklaerung": "Die Metapher stammt von Ward Cunningham: Eine Abkürzung ist wie ein Kredit. Man kommt schneller voran, zahlt aber **Zinsen**: Jede Änderung in diesem Bereich kostet mehr Zeit und Risiko. Behebt man den Mangel, zahlt man das **Kapital** zurück, und die Zinsen enden.",
       "begruendungen": [
-        "Richtig.",
-        "Mit Geld im wörtlichen Sinn hat der Begriff nichts zu tun.",
-        "Fehler können eine Folge technischer Schulden sein, sind aber nicht dasselbe."
+        "Wie bei einem Kredit kommt man schneller voran, zahlt aber Zinsen: Jede Änderung im betroffenen Bereich kostet mehr Zeit und Risiko, bis man den Mangel behebt.",
+        "Gemeint sind keine Geldausgaben, sondern Mängel im Code, die Änderungen verteuern.",
+        "Offene Fehler können eine Folge technischer Schulden sein, sind aber nicht dasselbe."
       ]
     },
     {
@@ -59,15 +64,15 @@
       "frage": "Ihr habt Zeit für ein Aufräumprojekt. Wo lohnt es sich am meisten?",
       "optionen": [
         "Im Modul, das sehr oft geändert wird und in dem die meisten Fehler entstehen",
-        "Im ältesten Modul, das seit Jahren niemand geändert hat",
-        "Im Modul mit dem unschönsten Code"
+        "Im ältesten Modul, das seit Jahren niemand geändert hat und das keiner mehr versteht",
+        "Im Modul mit dem unschönsten Code und den meisten Verstössen gegen die Richtlinie"
       ],
       "korrekt": 0,
       "erklaerung": "Hohe Änderungshäufigkeit mal hohe Komplexität ergibt die teuersten Stellen, man nennt sie **Hotspots**. Dort zahlt das Team die meisten Zinsen, und dort wirkt Aufräumen sofort. Schöner Code ist kein Selbstzweck.",
       "begruendungen": [
-        "Richtig.",
-        "Code, den niemand ändert, verursacht kaum Kosten.",
-        "Hässlich, aber selten geändert, kostet wenig."
+        "Zinsen zahlt man nur dort, wo Code geändert wird. Häufige Änderungen und viele Fehler zeigen, wo Aufräumen sofort Zeit spart.",
+        "Code, den niemand ändert, verursacht kaum laufende Kosten, so alt er auch ist.",
+        "Unschöner, aber selten geänderter Code kostet wenig. Schönheit ist kein Selbstzweck."
       ]
     },
     {
@@ -84,15 +89,15 @@
       },
       "optionen": [
         "Bei `parser.cpp`: viele Änderungen und viele Fehler, dort sind die Zinsen am höchsten",
-        "Bei `alt_export.cpp`: Legacy-Code sollte man zuerst modernisieren",
-        "Bei `can.cpp`: Treiber sind immer am kritischsten"
+        "Bei `alt_export.cpp`: Legacy-Code, den kaum jemand kennt, sollte man zuerst modernisieren",
+        "Bei `can.cpp`: Treiber sind immer am kritischsten, egal wie oft sie geändert werden"
       ],
       "korrekt": 0,
       "erklaerung": "Die Git-Historie ist eine objektive Datenquelle für technische Schulden. Kombiniert mit einem Mass für Komplexität (Länge, Verschachtelung) und dem Anteil von Fehlerbehebungen ergibt sie eine Prioritätenliste, die man auch Nicht-Technikern zeigen kann.",
       "begruendungen": [
-        "Richtig.",
+        "142 Änderungen im Jahr und fast die Hälfte davon Fehlerbehebungen: Hier zahlt das Team die meisten Zinsen, und Aufräumen wirkt sofort.",
         "Drei Änderungen im Jahr kosten kaum etwas, so alt der Code auch ist.",
-        "Kritisch ja, aber mit 12 Änderungen offenbar stabil."
+        "Kritisch ja, aber mit 12 Änderungen im Jahr offenbar stabil."
       ]
     },
     {
@@ -104,26 +109,28 @@
       "typ": "multiple-choice",
       "frage": "Wie begründest du gegenüber der Projektleitung zwei Wochen Aufräumarbeit am Parser am überzeugendsten?",
       "optionen": [
-        "„Jede Änderung am Parser dauert etwa doppelt so lange wie anderswo, und er verursacht 40 % unserer Fehler. Mit zwei Wochen Umbau sparen wir das in etwa drei Monaten wieder ein.“",
-        "„Der Code ist hässlich und entspricht nicht den Best Practices.“",
-        "„Wir Entwickler wollen das schon lange machen.“"
+        "„Jede Änderung am Parser dauert doppelt so lange, er verursacht 40 % der Fehler; der Umbau rechnet sich in drei Monaten.“",
+        "„Der Code ist hässlich und entspricht nicht den Best Practices, die heute üblich sind.“",
+        "„Wir Entwickler wollen das schon lange machen, das würde die Motivation im Team stärken.“"
       ],
       "korrekt": 0,
       "erklaerung": "Die Projektleitung entscheidet über Zeit, Kosten und Risiko. Ein Argument in diesen Begriffen, mit Zahlen aus Git und Ticketsystem, macht aus einer Bitte eine Investitionsentscheidung. Ob der Code „schön“ ist, interessiert sie zu Recht nicht.",
       "begruendungen": [
-        "Richtig.",
-        "Für Nicht-Techniker ist das nicht greifbar.",
-        "Das klingt nach Eigeninteresse statt nach Nutzen."
+        "Die Projektleitung entscheidet über Zeit, Kosten und Risiko. Zahlen zu Aufwand und Fehlern machen aus einer Bitte eine Investitionsentscheidung.",
+        "Für Nicht-Techniker ist das nicht greifbar, und es nennt keinen Nutzen.",
+        "Motivation ist wichtig, klingt hier aber nach Eigeninteresse statt nach Nutzen für das Projekt."
       ]
     },
     {
       "typ": "lueckentext",
+      "hinweis": "Die Regel stammt vom Lagerplatz der Pfadfinder. Wie soll der Platz nach dem Besuch aussehen?",
       "frage": "Ergänze die Pfadfinderregel.",
       "text": "Hinterlasse den Code {{?}}, als du ihn vorgefunden hast.",
       "luecken": [
         {
           "loesungen": [
-            "sauberer"
+            "sauberer",
+            "besser"
           ]
         }
       ],
@@ -134,6 +141,20 @@
         "älter"
       ],
       "erklaerung": "Kleine Verbesserungen bei jeder Änderung, z. B. einen besseren Namen, eine extrahierte Funktion oder einen fehlenden Test, summieren sich. Wichtig: in eigenen Commits, getrennt von der fachlichen Änderung, damit Reviews übersichtlich bleiben."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "schulden-priorisieren-erklaeren",
+      "frage": "Ein Kollege will das nächste Quartal komplett in das älteste Modul stecken, weil dessen Code am schlechtesten aussieht. Wie entscheidest du stattdessen, wo sich Aufräumen lohnt?",
+      "kernpunkte": [
+        "Zinsen entstehen nur dort, wo Code geändert wird",
+        "Hotspots finden: Änderungshäufigkeit aus Git mit Komplexität oder Fehlern kombinieren",
+        "Den Nutzen in Zeit, Fehlern und Risiko beziffern",
+        "Gezielt an Hotspots aufräumen statt nach Aussehen"
+      ],
+      "musterantwort": "Schlechter Code kostet nur dort etwas, wo er geändert wird. Ich würde zuerst aus der Git-Historie die Änderungshäufigkeit pro Datei holen und mit Komplexität oder dem Anteil der Fehlerbehebungen kombinieren. Die Hotspots oben auf der Liste sind die Kandidaten. Für sie beziffere ich, was sie heute an Zeit und Fehlern kosten. Das alte Modul kommt nur dran, wenn es dort auch auftaucht.",
+      "erklaerung": "Ein ganzes Quartal am Stück ist zudem riskant: Lieber einen festen Anteil jedes Sprints für die wichtigsten Hotspots einplanen und dazu die Pfadfinderregel anwenden.",
+      "hinweis": "Was kostet unschöner Code, den niemand mehr anfasst?"
     }
   ],
   "praxis": "Ein Senior hat ein Gespür dafür, welche Schulden das Team wirklich bremsen, und kann das mit Daten belegen. In Planungsrunden bringst du konkrete Vorschläge mit Kosten und Nutzen ein, statt allgemein über Codequalität zu klagen. Und bei Termindruck hilfst du, eine bewusste Schuld aufzunehmen, mit einem Ticket, das sicherstellt, dass sie wieder abgebaut wird.",

@@ -9,6 +9,14 @@
     "Anweisungs-, Zweig- und MC/DC-Abdeckung unterscheiden"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Ein Prüfer will nicht hören, dass „alles getestet“ ist, sondern sehen, welcher Test welche Anforderung nachweist. Ohne diese Verbindung weiss auch niemand, was eine Änderung kurz vor dem Release alles betrifft.",
+    "kern": "Das **V-Modell** ordnet jeder Entwurfsebene links eine Prüfebene rechts zu: Systemanforderungen dem Systemtest, Architektur dem Integrationstest, Feinentwurf dem Unit-Test. Es beschreibt Beziehungen, keinen zwingend sequenziellen Ablauf.\n\n**Traceability** (Rückverfolgbarkeit) verknüpft Anforderungen mit Architektur, Code und Tests in beide Richtungen. So sieht man, ob jede Anforderung getestet ist, ob jeder Code eine Anforderung hat und was eine Änderung betrifft.\n\n**Strukturelle Abdeckung** misst, was die Tests ausgeführt haben, nicht was sie geprüft haben. Es gibt sie in Stufen: Anweisungen, Zweige und **MC/DC** (*modified condition/decision coverage*). MC/DC verlangt für jede Teilbedingung zwei Tests, die sich nur in dieser Bedingung unterscheiden und das Ergebnis umschalten. Je höher die Integritätsstufe, desto strenger die verlangte Abdeckung.",
+    "merksatz": "Abdeckung zeigt, was ausgeführt wurde; erst eine Prüfung im Test zeigt, dass es richtig war.",
+    "spickzettel": [
+      "safety-security"
+    ]
+  },
   "schritte": [
     {
       "typ": "reihenfolge",
@@ -41,6 +49,7 @@
     },
     {
       "typ": "code-lesen",
+      "hinweis": "Jede Teilbedingung braucht zwei Tests, die sich nur in ihr unterscheiden. Können sich verschiedene Paare Tests teilen?",
       "frage": "Wie viele Testfälle braucht man für 100 % **MC/DC**-Abdeckung dieser Bedingung mindestens?",
       "code": {
         "sprache": "cpp",
@@ -50,19 +59,20 @@
           "}"
         ]
       },
-      "optionen": ["4", "2", "8", "3"],
-      "korrekt": 0,
+      "optionen": ["2", "3", "4", "8"],
+      "korrekt": 2,
       "fest": true,
-      "erklaerung": "**MC/DC** (*modified condition/decision coverage*) verlangt: Jede Teilbedingung muss nachweislich das Ergebnis allein umschalten können, während die anderen gleich bleiben. Für n Teilbedingungen genügen n+1 Tests, hier 4, zum Beispiel (F,W,F), (W,W,F), (W,F,F), (W,F,W). Zweigabdeckung wäre schon mit 2 Tests erreicht, alle Kombinationen wären 8. MC/DC wird für ASIL D und DO-178C Level A gefordert.",
+      "erklaerung": "**MC/DC** (*modified condition/decision coverage*) verlangt: Jede Teilbedingung muss nachweislich das Ergebnis allein umschalten können, während die anderen gleich bleiben. Für n Teilbedingungen braucht man mindestens n+1 Tests, hier genügen 4, zum Beispiel (F,W,F), (W,W,F), (W,F,F), (W,F,W). Zweigabdeckung wäre schon mit 2 Tests erreicht, alle Kombinationen wären 8. DO-178C verlangt MC/DC für Level A, ISO 26262 empfiehlt es für ASIL D dringend.",
       "begruendungen": [
-        "Richtig.",
-        "Das reicht für Zweigabdeckung, aber nicht für MC/DC.",
-        "Das sind alle Kombinationen, mehr als nötig.",
-        "Mit drei Bedingungen braucht MC/DC mindestens n+1 = 4."
+        "Zwei Tests reichen für Zweigabdeckung (einmal wahr, einmal falsch), zeigen aber nicht für jede Teilbedingung, dass sie allein umschaltet.",
+        "Mit drei Tests lassen sich nicht für alle drei Teilbedingungen Paare bilden, die sich nur in ihr unterscheiden. MC/DC braucht mindestens n+1 Tests.",
+        "Jede Teilbedingung braucht ein Testpaar, das sich nur in ihr unterscheidet und das Ergebnis umschaltet. Weil sich die Paare Tests teilen, genügen 4.",
+        "Acht sind alle Kombinationen. Das wäre vollständig, aber mehr, als MC/DC verlangt."
       ]
     },
     {
       "typ": "fehler-finden",
+      "hinweis": "Was müsste der Test nach `m.zyklus()` prüfen, damit er bei falschem Verhalten fehlschlägt?",
       "frage": "Dieser Test soll eine Anforderung nachweisen. Was fehlt für die Rückverfolgbarkeit und Aussagekraft am meisten?",
       "code": {
         "sprache": "cpp",
@@ -81,17 +91,31 @@
       "typ": "multiple-choice",
       "frage": "In einem Safety-Projekt wird ein Fehler kurz vor dem Release gefunden. Der Fix ist eine Zeile. Was ist nötig?",
       "optionen": [
-        "Eine Auswirkungsanalyse: Welche Anforderungen, Tests und Nachweise sind betroffen? Dann Fix, Review, betroffene Tests wiederholen und Dokumentation aktualisieren",
-        "Die Zeile ändern und sofort ausliefern",
-        "Den Fehler bis zum nächsten Release ignorieren, ohne ihn zu dokumentieren"
+        "Auswirkungen analysieren, dann Fix mit Review, betroffene Tests wiederholen, Nachweise nachführen",
+        "Die eine Zeile ändern, alle Unit-Tests laufen lassen und bei Grün sofort ausliefern",
+        "Den Fehler bis zum nächsten Release stillschweigend im Code lassen, um die Zulassung nicht zu gefährden"
       ],
       "korrekt": 0,
       "erklaerung": "Jede Änderung in einem zertifizierten Produkt läuft über das Change Management. Kleine Änderungen können grosse Auswirkungen haben, etwa auf das Zeitverhalten. Mit guter Traceability und automatisierten Tests in der CI (Phase 8) ist der Aufwand trotzdem überschaubar. Ohne beides wird jeder Fix zum Projekt.",
       "begruendungen": [
-        "Richtig.",
-        "Ohne Analyse und Nachweise verliert das Produkt seine Zulassungsgrundlage.",
-        "Bekannte Fehler müssen dokumentiert und bewertet werden."
+        "Jede Änderung läuft über das Change Management. Dank Traceability zeigt die Auswirkungsanalyse, welche Anforderungen, Tests und Nachweise betroffen sind.",
+        "Auch eine Zeile kann das Zeitverhalten oder andere Anforderungen ändern. Ohne Analyse, Review und Nachweise fehlt die Grundlage für die Freigabe.",
+        "Ein bekannter Fehler muss dokumentiert und bewertet werden. Ihn zu verschweigen gefährdet Menschen und die Zulassung."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "abdeckung-nachweis-erklaeren",
+      "frage": "Ein Kollege sagt: „Wir haben 100 % Zweigabdeckung, also sind alle Anforderungen nachgewiesen.“ Was antwortest du?",
+      "kernpunkte": [
+        "Abdeckung misst, was ausgeführt wurde, nicht was geprüft wurde",
+        "Ein Test ohne Prüfung erhöht die Abdeckung trotzdem",
+        "Nachweis heisst: Jede Anforderung hat einen verknüpften Test, der ihr Verhalten prüft",
+        "Zweigabdeckung zeigt nicht, dass jede Teilbedingung wirkt (MC/DC)"
+      ],
+      "musterantwort": "Abdeckung zeigt nur, welcher Code ausgeführt wurde. Ein Test, der eine Funktion aufruft und nichts prüft, erhöht sie ebenso. Nachgewiesen ist eine Anforderung erst, wenn ein mit ihr verknüpfter Test ihr Verhalten prüft und bei falschem Verhalten fehlschlägt. Zudem zeigt Zweigabdeckung bei zusammengesetzten Bedingungen nicht, dass jede Teilbedingung wirkt, dafür gibt es MC/DC.",
+      "erklaerung": "Abdeckung ist trotzdem nützlich, nämlich umgekehrt: Code, den kein Test erreicht, ist entweder ungetestet oder überflüssig. Beides ist ein Befund.",
+      "hinweis": "Was würde die Abdeckung anzeigen, wenn alle Tests Funktionen nur aufrufen und nichts prüfen?"
     }
   ],
   "praxis": "Die Prozesse in Safety-Projekten werden oft durch **Automotive SPICE** (ASPICE) bewertet, ein Reifegradmodell für Entwicklungsprozesse. Was das für dich heisst: Anforderungen lesen und hinterfragen, Tests mit Bezug zu Anforderungen schreiben, Reviews dokumentieren. Investiere in Automatisierung: Abdeckung, statische Analyse und Traceability-Berichte direkt aus der CI sparen enorm Zeit.",

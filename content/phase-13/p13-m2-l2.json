@@ -9,21 +9,26 @@
     "Entscheidungen bewusst umkehrbar gestalten"
   ],
   "dauerMinuten": 5,
+  "theorie": {
+    "warum": "Teams verlieren viel Zeit, wenn sie jede Entscheidung gleich behandeln: Über den Namen einer Hilfsfunktion wird wochenlang diskutiert, das Datenformat für ausgelieferte Geräte im Vorbeigehen festgelegt.",
+    "kern": "Entscheidend ist, wie teuer eine Entscheidung **rückgängig zu machen** ist. Jeff Bezos unterscheidet **Einbahnstrassen** (*one-way doors*), die sich kaum umkehren lassen, von **Drehtüren** (*two-way doors*), durch die man jederzeit zurückkann.\n\n- Drehtüren schnell entscheiden, von der Person, die am nächsten dran ist, notfalls mit Frist.\n- Einbahnstrassen sorgfältig prüfen, mit Daten, Prototyp und mehreren Meinungen.\n\nGute Architektur verwandelt Einbahnstrassen in Drehtüren: Eine Bibliothek hinter einem Adapter, Hardware hinter einer HAL, ein Datenformat mit Versionsfeld lassen sich später korrigieren. Was einmal beim Kunden ist, etwa gespeicherte Daten oder ein Protokoll, bleibt dagegen lange bestehen.",
+    "merksatz": "Wie sorgfältig du entscheidest, hängt davon ab, wie teuer der Rückweg ist."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Welche dieser Entscheidungen lässt sich am schwersten rückgängig machen?",
       "optionen": [
         "Das Datenformat, in dem 100 000 ausgelieferte Geräte ihre Einstellungen speichern",
-        "Der Name einer internen Hilfsfunktion",
-        "Die Logging-Bibliothek hinter einer eigenen `ILogger`-Schnittstelle"
+        "Der Name einer internen Hilfsfunktion, die in vierzig Dateien aufgerufen wird",
+        "Die Logging-Bibliothek, die hinter der eigenen `ILogger`-Schnittstelle des Projekts steckt"
       ],
       "korrekt": 0,
       "erklaerung": "Sind die Geräte beim Kunden, muss jede künftige Firmware dieses Format lesen können, für Jahre. Eine solche Entscheidung ist praktisch **unumkehrbar** und verdient sorgfältige Prüfung. Die beiden anderen lassen sich in Stunden ändern.",
       "begruendungen": [
-        "Richtig.",
-        "Eine Umbenennung ist eine Sache von Minuten.",
-        "Dank Adapter (Modul 10.4) ist das in einem Modul austauschbar."
+        "Sind die Geräte beim Kunden, muss jede künftige Firmware dieses Format lesen können, über Jahre. Das ist praktisch unumkehrbar.",
+        "Auch bei vierzig Aufrufen ist eine Umbenennung mit dem Werkzeug eine Sache von Minuten.",
+        "Dank Adapter (Modul 10.4) ist sie in einem Modul austauschbar."
       ]
     },
     {
@@ -56,6 +61,7 @@
     },
     {
       "typ": "lueckentext",
+      "hinweis": "Woran erkennt künftige Firmware, nach welchen Regeln eine alte Datei geschrieben wurde?",
       "frage": "Ergänze den Kopf eines Datenformats so, dass spätere Änderungen möglich bleiben.",
       "code": {
         "sprache": "cpp",
@@ -71,7 +77,9 @@
       "luecken": [
         {
           "loesungen": [
-            "version"
+            "version",
+            "formatVersion",
+            "format_version"
           ]
         }
       ],
@@ -87,15 +95,15 @@
       "typ": "multiple-choice",
       "frage": "Wann sollte man eine schwer umkehrbare Entscheidung treffen?",
       "optionen": [
-        "So spät wie verantwortbar: wenn man genug weiss, aber bevor das Warten selbst teurer wird",
-        "So früh wie möglich, damit sie vom Tisch ist",
-        "Erst, wenn es gar nicht mehr anders geht"
+        "So spät wie verantwortbar: wenn man genug weiss, aber bevor Warten teurer wird",
+        "So früh wie möglich, damit sie vom Tisch ist und alle Planungssicherheit haben",
+        "Erst wenn es gar nicht mehr anders geht und der Termin die Entscheidung erzwingt"
       ],
       "korrekt": 0,
       "erklaerung": "Das Prinzip heisst *last responsible moment*. Bis dahin sammelt man Informationen, etwa mit einem Prototyp, und hält die Optionen offen. Zu frühe Entscheidungen beruhen auf Vermutungen, zu späte blockieren das Team oder werden vom Termin erzwungen.",
       "begruendungen": [
-        "Richtig.",
-        "Dann entscheidet man mit dem geringsten Wissen.",
+        "Bis dahin sammelt man Wissen, etwa mit einem Prototyp, und hält Optionen offen. Das Prinzip heisst *last responsible moment*.",
+        "Dann entscheidet man mit dem geringsten Wissen, und die Planungssicherheit ist trügerisch.",
         "Dann entscheidet der Zeitdruck statt der Überlegung."
       ]
     },
@@ -108,17 +116,31 @@
       "typ": "multiple-choice",
       "frage": "Das Team diskutiert seit drei Wochen über die Logging-Bibliothek. Sie steckt hinter einer eigenen Schnittstelle `ILogger`. Was schlägst du vor?",
       "optionen": [
-        "Eine Frist bis Freitag setzen, dann eine Wahl treffen. Die Entscheidung ist dank Adapter leicht umkehrbar",
-        "Weiter diskutieren, bis alle einverstanden sind",
-        "Alle infrage kommenden Bibliotheken gleichzeitig einbauen"
+        "Eine Frist bis Freitag setzen und dann wählen; dank Adapter ist die Wahl leicht umkehrbar",
+        "Weiter diskutieren, bis alle einverstanden sind, damit niemand übergangen wird",
+        "Alle infrage kommenden Bibliotheken einbauen und per Konfiguration umschaltbar machen"
       ],
       "korrekt": 0,
       "erklaerung": "Bei einer Drehtür kostet die Diskussion mehr als eine spätere Korrektur. Drei Wochen Diskussion für eine Entscheidung, die sich in einem Tag umkehren lässt, sind ein typisches Zeichen für fehlende Entscheidungsregeln.",
       "begruendungen": [
-        "Richtig.",
-        "Einstimmigkeit ist bei Geschmacksfragen selten zu erreichen und hier nicht nötig.",
+        "Bei einer Drehtür kostet die Diskussion mehr als eine spätere Korrektur. Eine Frist und eine klare Zuständigkeit beenden sie.",
+        "Einstimmigkeit ist bei Geschmacksfragen selten erreichbar und hier nicht nötig.",
         "Das erhöht Komplexität und Abhängigkeiten ohne Nutzen."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "protokoll-einbahnstrasse-erklaeren",
+      "frage": "Dein Team legt das Protokoll zwischen Gerät und Cloud fest. Warum verdient diese Entscheidung mehr Sorgfalt als die Wahl der JSON-Bibliothek im Backend, und wie machst du sie trotzdem etwas umkehrbarer?",
+      "kernpunkte": [
+        "Ausgelieferte Geräte sprechen das Protokoll jahrelang, ein Wechsel betrifft das ganze Feld",
+        "Die Bibliothek steckt in einem System, das man selbst kontrolliert und jederzeit austauschen kann",
+        "Ein Versionsfeld im Protokoll erlaubt spätere Änderungen",
+        "Vor der Auslieferung sorgfältig prüfen, z. B. mit einem Prototyp"
+      ],
+      "musterantwort": "Das Protokoll ist eine Einbahnstrasse: Sobald Geräte ausgeliefert sind, sprechen sie es jahrelang, und jede Änderung muss mit allen alten Geräten zurechtkommen. Die JSON-Bibliothek steckt dagegen in unserem Backend, das wir selbst kontrollieren und jederzeit austauschen können. Darum prüfen wir das Protokoll vor der Auslieferung sorgfältig, etwa mit einem Prototyp, und bauen ein Versionsfeld ein, damit spätere Erweiterungen möglich bleiben.",
+      "erklaerung": "Ein Versionsfeld macht aus der Einbahnstrasse keine Drehtür, aber es öffnet eine Seitenstrasse: Neue Geräte können ein neues Format sprechen, während das Backend beide versteht.",
+      "hinweis": "Wer muss mitziehen, wenn sich das Protokoll ändert, und wer, wenn sich die Bibliothek ändert?"
     }
   ],
   "praxis": "Eine der wertvollsten Fähigkeiten eines Seniors ist, Entscheidungen richtig einzuordnen: bei Kleinigkeiten das Team zügig weiterbringen, bei Einbahnstrassen bremsen und gründlich prüfen. In Embedded-Projekten sind Einbahnstrassen besonders häufig: Speicherformate, Protokolle, Bootloader, Pinbelegungen. Alles, was im Feld beim Kunden landet, verdient einen zweiten Blick und ein Versionsfeld.",

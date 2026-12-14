@@ -9,21 +9,63 @@
     "Die Fallen bei Shared Memory kennen"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "In einem einzigen Prozess kann ein Speicherfehler in der Bedienoberfläche die Daten der Regelung überschreiben. Getrennte Prozesse verhindern das, aber dann müssen die Teile über Prozessgrenzen hinweg Daten austauschen.",
+    "kern": "Jeder Prozess hat einen **eigenen Adressraum**. Abstürze und Speicherfehler bleiben darin, Rechte lassen sich pro Prozess vergeben. Daten wandern nur noch über **IPC** (*inter-process communication*). Welcher Mechanismus passt, folgt aus drei Fragen:\n\n- **Wie viele Daten, wie oft?** Kurze Befehle vertragen eine Kopie durch den Kernel, Kamerabilder mit 30 Hz nicht.\n- **Darf der Empfänger warten?** Ein Echtzeitpfad darf weder blockieren noch Speicher anfordern.\n- **Wer darf zugreifen?** Dateirechte auf Socket-Pfaden und Shared-Memory-Objekten sind ein einfacher Schutz.\n\nBei **Shared Memory** sehen beide Prozesse dieselben physischen Seiten, oft an verschiedenen virtuellen Adressen. Zeiger gehören dort nicht hin, und die Synchronisation ist deine Aufgabe.",
+    "tabelle": {
+      "kopf": [
+        "Mechanismus",
+        "gut für",
+        "Vorsicht"
+      ],
+      "zeilen": [
+        [
+          "Unix Domain Socket",
+          "Befehle und Antworten auf demselben Rechner",
+          "Kopie durch den Kernel pro Nachricht"
+        ],
+        [
+          "Shared Memory",
+          "Grosse Daten, Echtzeitpfade",
+          "Synchronisation selbst bauen"
+        ],
+        [
+          "POSIX Message Queue",
+          "Kurze Nachrichten mit Priorität",
+          "Grenzen für Anzahl und Grösse"
+        ],
+        [
+          "D-Bus",
+          "Systemdienste, Methoden und Signale",
+          "Jede Nachricht über den Bus-Dienst"
+        ],
+        [
+          "TCP/UDP-Socket",
+          "Über Rechnergrenzen",
+          "Netzwerkfehler, Security"
+        ]
+      ]
+    },
+    "merksatz": "Datenmenge, Wartezeit und Zugriffsrechte bestimmen den IPC-Mechanismus, nicht die Gewohnheit.",
+    "spickzettel": [
+      "architekturstile-ipc"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Warum teilt man ein Embedded-Linux-System überhaupt in mehrere Prozesse auf, statt alles in einen Prozess mit Threads zu packen?",
       "optionen": [
-        "Isolation: Ein abstürzender Prozess reisst die anderen nicht mit, Rechte lassen sich pro Prozess beschränken, und Teile können unabhängig aktualisiert werden",
-        "Weil Prozesse schneller sind als Threads",
-        "Weil Linux nur einen Thread pro Prozess erlaubt"
+        "Isolation: Ein Absturz bleibt im Prozess, Rechte und Updates lassen sich pro Prozess trennen",
+        "Prozesse sind schneller als Threads, weil jeder seinen eigenen Speicher hat",
+        "Threads eines Prozesses können unter Linux nicht auf verschiedenen Kernen laufen, Prozesse schon"
       ],
       "korrekt": 0,
       "erklaerung": "Jeder Prozess hat seinen eigenen Adressraum. Ein Speicherfehler in der Bedienoberfläche kann die Regelung nicht beschädigen. Der Preis ist die Kommunikation: Daten müssen über **IPC** (*inter-process communication*) ausgetauscht werden, was Kopien, Serialisierung und Latenz kostet.",
       "begruendungen": [
-        "Richtig.",
-        "Prozesse sind eher teurer als Threads, sowohl beim Start als auch bei der Kommunikation.",
-        "Linux unterstützt viele Threads pro Prozess."
+        "Jeder Prozess hat einen eigenen Adressraum. Ein Speicherfehler in der Bedienoberfläche kann die Regelung so nicht beschädigen.",
+        "Prozesse sind eher teurer als Threads, beim Start wie bei der Kommunikation.",
+        "Linux verteilt Threads genauso auf alle Kerne wie Prozesse."
       ]
     },
     {
@@ -40,6 +82,7 @@
     },
     {
       "typ": "code-lesen",
+      "hinweis": "Was bewirken der Name `/kamera` und `MAP_SHARED`?",
       "frage": "Was macht dieser Code?",
       "code": {
         "sprache": "cpp",
@@ -51,20 +94,21 @@
         ]
       },
       "optionen": [
-        "Er legt ein benanntes Shared-Memory-Objekt an und blendet es in den eigenen Adressraum ein. Ein anderer Prozess kann es mit demselben Namen ebenfalls einblenden",
-        "Er schreibt das Bild in eine Datei auf der SD-Karte",
-        "Er reserviert normalen Heap-Speicher"
+        "Er legt ein benanntes Shared-Memory-Objekt an und blendet es in den eigenen Adressraum ein",
+        "Er legt eine Datei auf dem Datenträger an und schreibt das Bild bei jedem Zugriff auf die SD-Karte",
+        "Er reserviert Speicher, den nur dieser Prozess sieht, ähnlich wie `malloc`"
       ],
       "korrekt": 0,
       "erklaerung": "Unter Linux liegt `/kamera` dann in `/dev/shm`, also im RAM. Beide Prozesse sehen denselben physischen Speicher, eventuell an verschiedenen virtuellen Adressen. Darum dürfen im gemeinsamen Bereich keine Zeiger stehen, nur Offsets. Auch `std::string` oder `std::vector` funktionieren dort nicht, sie verweisen auf den Heap ihres Prozesses.",
       "begruendungen": [
-        "Richtig.",
-        "`/dev/shm` liegt im RAM, nicht auf einem Datenträger.",
-        "Der Speicher ist gerade nicht prozesslokal."
+        "`shm_open` erzeugt ein benanntes Objekt im RAM, `mmap` mit `MAP_SHARED` blendet es ein. Ein anderer Prozess kann es unter demselben Namen ebenfalls einblenden.",
+        "Unter Linux liegt das Objekt in `/dev/shm`, also im RAM. Ein Datenträger ist nicht beteiligt.",
+        "Durch den Namen und `MAP_SHARED` ist der Speicher gerade nicht prozesslokal."
       ]
     },
     {
       "typ": "fehler-finden",
+      "hinweis": "Was garantiert ein gewöhnliches `bool` darüber, in welcher Reihenfolge ein anderer Prozess die Schreibzugriffe sieht?",
       "frage": "Diese Struktur liegt im Shared Memory zwischen Kamera- und Auswerteprozess. Gelegentlich liest der Auswerter ein halb geschriebenes Bild. Welche Zeile ist das Problem?",
       "code": {
         "sprache": "cpp",
@@ -83,16 +127,16 @@
       "typ": "multiple-choice",
       "frage": "Ein Regelprozess muss alle 1 ms Sollwerte bekommen, ein Bedienprozess sendet sie. Was ist die wichtigste Anforderung an den IPC-Mechanismus?",
       "optionen": [
-        "Begrenzte, vorhersagbare Latenz: Der Regelprozess darf beim Lesen nicht blockieren und keine Speicheranforderung auslösen",
-        "Möglichst hoher Durchsatz",
-        "Eine lesbare Textdarstellung der Daten"
+        "Begrenzte Latenz: Der Regler darf beim Lesen weder blockieren noch Speicher anfordern",
+        "Zuverlässige Zustellung: Jeder einzelne Sollwert muss ankommen, notfalls verspätet",
+        "Möglichst hoher Durchsatz, damit viele Sollwerte pro Sekunde übertragen werden"
       ],
       "korrekt": 0,
       "erklaerung": "Für Echtzeitprozesse (Modul 7.5) eignet sich ein lockfreier Ringpuffer oder ein Dreifachpuffer im Shared Memory: Der Regler nimmt immer den neuesten vollständigen Sollwert, ohne zu warten. Sockets und D-Bus sind dafür ungeeignet, weil sie Systemaufrufe und eventuell Kopien im Kernel brauchen.",
       "begruendungen": [
-        "Richtig.",
-        "Bei wenigen Bytes pro Millisekunde ist der Durchsatz unkritisch.",
-        "Lesbarkeit kostet Parse-Zeit und ist für Echtzeitdaten unnötig."
+        "Eine Regelung mit 1 ms Takt muss jeden Zyklus pünktlich rechnen. Sie nimmt den neuesten vollständigen Sollwert, ohne zu warten.",
+        "Ein verspäteter Sollwert ist für den Regler wertlos. Wichtiger ist der neueste Wert ohne Warten.",
+        "Ein paar Bytes pro Millisekunde sind kein Durchsatzproblem."
       ]
     },
     {
@@ -105,17 +149,31 @@
         ]
       },
       "optionen": [
-        "Der Prozess `steuerungd` wartet auf einem Unix Domain Socket unter `/run/steuerung.sock` auf Verbindungen",
-        "Ein TCP-Server auf Port 16",
-        "Eine Shared-Memory-Verbindung"
+        "`steuerungd` wartet auf einem Unix Domain Socket unter `/run/steuerung.sock`",
+        "Ein TCP-Server lauscht auf Port 16 und nimmt Verbindungen aus dem Netzwerk an",
+        "`steuerungd` hat gerade 16 Clients verbunden, die auf eine Antwort warten"
       ],
       "korrekt": 0,
       "erklaerung": "`u_str` ist ein Unix-Stream-Socket, `LISTEN` heisst: Er nimmt Verbindungen an. Die Rechte der Datei `/run/steuerung.sock` bestimmen, wer sich verbinden darf. Das ist ein einfacher, oft unterschätzter Sicherheitsmechanismus.",
       "begruendungen": [
-        "Richtig.",
-        "16 ist die maximale Länge der Warteschlange für Verbindungen, kein Port.",
-        "Shared Memory erscheint nicht in `ss`."
+        "`u_str` steht für einen Unix-Stream-Socket, `LISTEN` für einen Server, der Verbindungen annimmt. Die Adresse ist ein Pfad, kein Port.",
+        "Unix-Sockets haben Pfade statt Ports. 16 ist die maximale Länge der Warteschlange für Verbindungen.",
+        "Ein lauschender Socket zeigt keine Clients. 16 ist die maximale Länge der Warteschlange für noch nicht angenommene Verbindungen."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "ipc-wahl-erklaeren",
+      "frage": "Ein Team will Kamerabilder (2 MB, 30 Bilder pro Sekunde) per D-Bus vom Erfassungs- zum Auswerteprozess schicken, weil es D-Bus schon für Statusmeldungen nutzt. Was rätst du, und warum?",
+      "kernpunkte": [
+        "D-Bus ist für Methoden und Signale gedacht, jedes Bild würde mehrfach kopiert",
+        "Für grosse Daten mit hoher Rate passt Shared Memory",
+        "Nur die Benachrichtigung läuft über einen kleinen Kanal, z. B. Socket oder eventfd",
+        "Mehrere Puffer oder eine atomare Sequenznummer verhindern halbe Bilder"
+      ],
+      "musterantwort": "D-Bus ist für Methodenaufrufe und Statussignale gedacht. Jedes Bild ginge über den Bus-Dienst und würde mehrfach kopiert, bei rund 60 MB pro Sekunde. Besser liegen die Bilder in Shared Memory mit zwei oder drei Puffern, und der Erfasser meldet über einen Socket oder eventfd nur, welcher Puffer neu ist. Eine atomare Sequenznummer verhindert, dass der Auswerter ein halbes Bild liest.",
+      "erklaerung": "D-Bus bleibt dabei sinnvoll, nämlich für das, wofür es gebaut ist: Statusmeldungen und seltene Befehle. Ein System nutzt oft mehrere IPC-Mechanismen nebeneinander.",
+      "hinweis": "Wie viele Bytes pro Sekunde sind das, und wie oft würden sie kopiert?"
     }
   ],
   "praxis": "Die Prozessaufteilung ist eine zentrale Architekturentscheidung für Embedded-Linux-Produkte: Was muss isoliert werden (Sicherheit, Stabilität, Lizenzen)? Was muss schnell kommunizieren? Für viele Systeme bewährt sich: ein Echtzeitprozess mit Shared Memory für zeitkritische Daten, Systemdienste über D-Bus oder Sockets, verbunden durch ein klar dokumentiertes Nachrichtenformat.",

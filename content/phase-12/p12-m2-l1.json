@@ -9,21 +9,29 @@
     "Daten- und Programmflussüberwachung verstehen"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Fehler lassen sich nie ganz vermeiden: Sensoren fallen aus, Bits kippen, Software hat Bugs. Ein sicheres System muss Fehler deshalb erkennen und rechtzeitig richtig darauf reagieren.",
+    "kern": "Jede Sicherheitsfunktion braucht einen **sicheren Zustand**: einen Zustand ohne unvertretbares Risiko, den das System bei einem erkannten Fehler zuverlässig erreicht. Oft ist das „aus“ (**fail-safe**). Wo „aus“ selbst gefährlich ist, etwa bei einer Lenkung, muss das System eingeschränkt weiterarbeiten (**fail-operational**), meist mit Redundanz.\n\nErkannt werden Fehler durch Redundanz im weiten Sinn:\n\n- **Informationsredundanz**: Werte doppelt oder mit Prüfsumme speichern\n- **Plausibilität**: Wertebereich, Änderungsrate, Vergleich mit anderen Quellen\n- **Programmflusskontrolle**: Kontrollpunkte belegen, dass alle Schritte in der richtigen Reihenfolge liefen\n- **Mehrere Kanäle**, die einander überwachen\n\nZwei identische Kanäle schützen aber nicht gegen denselben Softwarefehler in beiden. Dagegen hilft **Diversität**: ein anders gebauter, meist einfacherer Überwachungskanal.",
+    "merksatz": "Ein Fehler, den man nicht erkennt, lässt sich nicht beherrschen, und eine Erkennung ohne Reaktion nützt nichts.",
+    "spickzettel": [
+      "safety-security"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Was ist der **sichere Zustand** einer Industriepresse, wenn die Steuerung einen Fehler erkennt?",
       "optionen": [
         "Die Bewegung stoppen und die Antriebe energielos schalten",
-        "Mit reduzierter Geschwindigkeit weiterlaufen",
+        "Mit reduzierter Geschwindigkeit weiterlaufen, bis der Hub beendet ist",
         "Die Steuerung neu starten und den Hub fortsetzen"
       ],
       "korrekt": 0,
       "erklaerung": "Ein **sicherer Zustand** ist ein Zustand ohne unvertretbares Risiko, den das System bei einem Fehler zuverlässig erreicht. Bei vielen Maschinen ist das „aus“ (*fail-safe*). Nicht immer: Bei einer Lenkung oder einem Flugzeug ist „aus“ gerade gefährlich. Dann braucht es einen eingeschränkten Weiterbetrieb (*fail-operational*), meist mit Redundanz.",
       "begruendungen": [
-        "Richtig.",
-        "Das kann ein Notbetrieb sein, ist aber nur mit nachgewiesener Sicherheit zulässig.",
-        "Ein Neustart ohne Ursachenanalyse kann den Fehler wiederholen."
+        "Bei einer Presse ist Stillstand ohne Energie der Zustand ohne unvertretbares Risiko, und er lässt sich auch bei einem Steuerungsfehler zuverlässig erreichen.",
+        "Weiterlaufen ist ein Notbetrieb und nur zulässig, wenn seine Sicherheit nachgewiesen ist. Eine Presse braucht das nicht.",
+        "Ein Neustart ohne Ursachenanalyse kann den Fehler wiederholen, und der Hub läuft dabei weiter."
       ]
     },
     {
@@ -44,6 +52,7 @@
     },
     {
       "typ": "code-lesen",
+      "hinweis": "Was passiert mit der Bedingung in `lese`, wenn nach `setze` ein Bit in `wert_` kippt?",
       "frage": "Wozu dient diese Speicherung eines sicherheitsrelevanten Werts?",
       "code": {
         "sprache": "cpp",
@@ -62,20 +71,21 @@
         ]
       },
       "optionen": [
-        "Ein verfälschter Wert im RAM (gekipptes Bit, Überschreiben durch einen Fehler) wird beim Lesen erkannt, weil Wert und Inverses nicht mehr zusammenpassen",
-        "Der Wert wird verschlüsselt",
-        "Die Speicherung ist doppelt so schnell"
+        "Ein verfälschter Wert im RAM wird beim Lesen erkannt, weil Wert und Inverses nicht mehr passen",
+        "Der Wert wird durch das Inverse verschlüsselt und ist für Angreifer nicht lesbar",
+        "Ein beim Schreiben falsch berechneter Wert wird erkannt und automatisch korrigiert"
       ],
       "korrekt": 0,
       "erklaerung": "Das ist **Informationsredundanz**. Sie erkennt Fehler, die in beiden Kopien unterschiedlich wirken, aber keine korrekten Schreibzugriffe mit falschem Wert. Weitere Techniken sind CRCs über Datenblöcke, ECC-RAM und periodische Tests von RAM und Flash im Betrieb. `volatile` verhindert, dass der Compiler die Prüfung wegoptimiert, weil er sie für immer wahr hält.",
       "begruendungen": [
-        "Richtig.",
-        "Das Inverse ist kein Schutz gegen Angreifer.",
-        "Es kostet doppelt Speicher und etwas Zeit."
+        "Kippt ein Bit oder überschreibt ein Fehler eine der beiden Kopien, ist `wert_` nicht mehr gleich `~invers_`, und `lese` liefert `std::nullopt`.",
+        "Das Inverse ist eine bitweise Negation, kein Geheimnis. Gegen Angreifer schützt es nicht.",
+        "Wird ein falscher Wert korrekt geschrieben, passen Wert und Inverses zusammen. Erkannt werden nur spätere Verfälschungen, korrigiert wird nichts."
       ]
     },
     {
       "typ": "fehler-finden",
+      "hinweis": "Rechne die XOR-Prüfsumme mit allen tatsächlich erreichten Punkten aus. Was geschieht, wenn derselbe Punkt zweimal vorkommt?",
       "frage": "Die Programmflussüberwachung soll erkennen, wenn ein Schritt übersprungen wird. Welche Zeile macht sie wirkungslos?",
       "code": {
         "sprache": "cpp",
@@ -97,17 +107,31 @@
       "typ": "multiple-choice",
       "frage": "Ein Temperatursensor meldet plötzlich 850 °C bei einem Gerät, das höchstens 90 °C erreichen kann. Was ist die richtige Reaktion der Software?",
       "optionen": [
-        "Den Wert als unplausibel erkennen, als Sensorfehler behandeln und abhängig von der Gefährdung einen sicheren Zustand oder einen Ersatzwert verwenden",
-        "Den Wert verwenden und die Heizung abschalten",
-        "Den Wert ignorieren und den letzten guten Wert für immer weiterverwenden"
+        "Als unplausibel erkennen, als Sensorfehler behandeln, je nach Gefährdung reagieren",
+        "Den Wert verwenden und die Heizung abschalten, weil die Temperatur ja zu hoch ist",
+        "Den Wert verwerfen und ab sofort dauerhaft mit dem letzten gültigen Messwert weiterrechnen"
       ],
       "korrekt": 0,
       "erklaerung": "**Plausibilitätsprüfungen** gehören zu den wichtigsten Techniken: Wertebereich, maximale Änderungsrate, Vergleich mit anderen Sensoren oder einem Modell. Wichtig ist eine definierte Fehlerreaktion: Wie lange darf ein Ersatzwert verwendet werden? Wann wird ein Fehler gemeldet? Wann ist der Sensor wieder gültig (*Entprellung* des Fehlerzustands)?",
       "begruendungen": [
-        "Richtig.",
-        "Hier hat man Glück, dass „Heizung aus“ sicher ist. Bei einem Kühlsystem wäre es umgekehrt gefährlich.",
-        "Ein eingefrorener Wert kann eine echte Überhitzung verdecken."
+        "850 °C ist physikalisch unmöglich, also ist der Sensor defekt. Die Reaktion, sicherer Zustand oder Ersatzwert mit Zeitgrenze, richtet sich nach der Gefährdung.",
+        "Hier hat man Glück, dass „Heizung aus“ sicher ist. Bei einem Kühlsystem wäre dieselbe Logik gefährlich.",
+        "Ein eingefrorener Wert kann eine echte Überhitzung verdecken. Ersatzwerte brauchen eine Zeitgrenze."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "diversitaet-erklaeren",
+      "frage": "Ein Team setzt zwei identische Mikrocontroller mit derselben Firmware ein, die ihre Ergebnisse vergleichen, und hält die Steuerung damit für sicher gegen alle Fehler. Was übersieht es?",
+      "kernpunkte": [
+        "Zwei Kanäle erkennen zufällige Hardwarefehler, die nur einen Kanal treffen",
+        "Ein Softwarefehler steckt in beiden Kanälen und wirkt gleichzeitig",
+        "Beide liefern dann dasselbe falsche Ergebnis, der Vergleich bemerkt nichts",
+        "Abhilfe: Diversität, z. B. ein einfacher, anders gebauter Überwachungskanal"
+      ],
+      "musterantwort": "Der Vergleich erkennt zufällige Hardwarefehler, etwa ein gekipptes Bit in einem der beiden Controller. Ein Softwarefehler steckt aber in beiden Kanälen und wirkt unter denselben Bedingungen gleichzeitig (common cause). Dann liefern beide dasselbe falsche Ergebnis, und der Vergleich bemerkt nichts. Dagegen hilft Diversität, zum Beispiel ein einfacher Überwachungskanal mit anderem Algorithmus, der nur prüft, ob die Ausgabe plausibel ist.",
+      "erklaerung": "Gemeinsame Ursachen gibt es auch in der Hardware: dieselbe Versorgung, derselbe Takt, dieselbe Temperatur. Eine Analyse gemeinsamer Fehlerursachen gehört deshalb zu jedem redundanten Entwurf.",
+      "hinweis": "Welche Fehler treten in beiden Kanälen gleichzeitig auf?"
     }
   ],
   "praxis": "Sicherheit entsteht im Entwurf: Welche Fehler sind möglich? Wie werden sie erkannt? Was ist die Reaktion, und wie schnell muss sie kommen (*fault tolerant time interval*)? Eine **FMEA** (Fehlermöglichkeits- und Einflussanalyse) für die Software-Architektur stellt diese Fragen systematisch für jede Komponente. Als Senior-Entwickler bringst du dabei das Wissen über tatsächliche Fehlerbilder ein.",

@@ -9,21 +9,30 @@
     "Den Entwicklungsablauf mit Konfiguration und Codegenerierung einordnen"
   ],
   "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Ein Auto hat über hundert Steuergeräte von vielen Zulieferern. Ohne gemeinsame Architektur müsste jede Funktion für jede Hardware und jeden Bus neu geschrieben werden.",
+    "kern": "**AUTOSAR Classic** ist eine konsequente Schichtenarchitektur für Steuergeräte auf Mikrocontrollern. Oben liegen **Software-Komponenten** (SWCs) mit der Funktionslogik. Sie kennen weder Hardware noch Bus, sondern lesen und schreiben Daten über **Ports**. Darunter verbindet die generierte **RTE** (*Runtime Environment*) die Ports mit der **Basic Software**, die Kommunikation, Speicher, Diagnose und Betriebssystem bereitstellt.\n\nVieles wird **konfiguriert** statt programmiert: In ARXML-Dateien steht, welches Signal woher kommt, welche Funktion wann läuft und welche Tasks es gibt. Generatoren erzeugen daraus RTE und Basic Software.\n\nAlles ist **statisch**: Tasks, Prioritäten und Speicher stehen vor dem Start fest. Überlege bei den Übungen, was man über ein System sicher sagen kann, dessen Aufbau sich zur Laufzeit nie ändert.",
+    "merksatz": "Eine SWC weiss, *was* sie liest, aber nie, *woher* es kommt.",
+    "spickzettel": [
+      "architekturstile-ipc",
+      "architekturmuster"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Wozu dient **AUTOSAR**?",
       "optionen": [
-        "Ein Standard der Automobilindustrie für die Software-Architektur von Steuergeräten, damit Software zwischen Herstellern, Zulieferern und Hardware wiederverwendbar ist",
-        "Eine Programmiersprache für Autos",
-        "Ein Betriebssystem eines einzelnen Herstellers"
+        "Ein Branchenstandard für die Software-Architektur von Steuergeräten, damit Software wiederverwendbar ist",
+        "Ein Echtzeitbetriebssystem, das ein einzelner Hersteller für seine Steuergeräte anbietet",
+        "Eine Programmiersprache, in der die Funktionen eines Fahrzeugs modelliert werden"
       ],
       "korrekt": 0,
       "erklaerung": "Ein modernes Auto hat über 100 Steuergeräte von vielen Zulieferern. AUTOSAR (*AUTomotive Open System ARchitecture*) legt eine gemeinsame Schichtenarchitektur, Schnittstellen und eine Methodik fest. **Classic** ist für tief eingebettete Steuergeräte auf Mikrocontrollern mit harter Echtzeit gedacht, **Adaptive** für leistungsfähige Rechner (nächste Lektion).",
       "begruendungen": [
-        "Richtig.",
-        "Implementiert wird meist in C, zunehmend auch in C++.",
-        "AUTOSAR ist ein offener Standard mit Implementierungen verschiedener Anbieter."
+        "AUTOSAR legt Schichten, Schnittstellen und Methodik fest, damit Software zwischen Herstellern, Zulieferern und Hardware wiederverwendet werden kann.",
+        "AUTOSAR ist ein offener Standard mit Implementierungen verschiedener Anbieter. Das Betriebssystem ist nur ein Teil davon.",
+        "Implementiert wird meist in C, bei Adaptive in C++. AUTOSAR beschreibt Architektur und Konfiguration, keine Sprache."
       ]
     },
     {
@@ -51,6 +60,7 @@
     },
     {
       "typ": "code-lesen",
+      "hinweis": "Woher kommen die Werte hinter `Rte_Read_…`, und weiss die SWC das?",
       "frage": "Was macht dieses Runnable?",
       "code": {
         "sprache": "cpp",
@@ -66,16 +76,16 @@
         ]
       },
       "optionen": [
-        "Es liest alle 10 ms zwei Signale über die RTE, rechnet einen Reglerschritt und schreibt das Ergebnis, ohne zu wissen, woher die Signale kommen",
-        "Es sendet direkt eine CAN-Nachricht",
-        "Es konfiguriert die Hardware des Mikrocontrollers"
+        "Es liest zwei Signale über die RTE, rechnet einen Reglerschritt und schreibt das Moment",
+        "Es liest die Geschwindigkeit direkt aus einer CAN-Nachricht und sendet das Moment auf den Bus",
+        "Es startet sich selbst alle 10 ms über einen eigenen Hardware-Timer des Mikrocontrollers"
       ],
       "korrekt": 0,
       "erklaerung": "Die `Rte_Read_…`- und `Rte_Write_…`-Funktionen erzeugt ein Generator aus der Konfiguration. Hinter `Rte_Read_PP_Geschwindigkeit_Wert` kann eine lokale Variable, eine CAN-Nachricht von einem anderen Steuergerät oder ein Wert aus einem anderen Kern stecken. So lässt sich die SWC auf ein anderes Steuergerät verschieben, ohne dass ihr Code sich ändert.",
       "begruendungen": [
-        "Richtig.",
-        "Den Bus kennt die SWC nicht, das erledigt die Basic Software.",
-        "Hardware gehört in die unteren Schichten."
+        "Die `Rte_Read`- und `Rte_Write`-Aufrufe sind generiert. Ob ein Signal lokal, über CAN oder von einem anderen Kern kommt, weiss die SWC nicht.",
+        "Den Bus kennt die SWC nicht, das erledigen RTE und Basic Software nach der Konfiguration.",
+        "Den 10-ms-Aufruf konfiguriert man: Die RTE ruft das Runnable aus einer Task des AUTOSAR OS auf."
       ]
     },
     {
@@ -87,17 +97,31 @@
       "typ": "multiple-choice",
       "frage": "Warum ist das Betriebssystem in AUTOSAR Classic statisch konfiguriert, ohne dynamisches Anlegen von Tasks?",
       "optionen": [
-        "Vorhersagbarkeit: Alle Tasks, Prioritäten und Ressourcen sind zur Übersetzungszeit bekannt, das Zeitverhalten lässt sich analysieren und für die funktionale Sicherheit nachweisen",
-        "Weil Mikrocontroller keine dynamischen Tasks unterstützen",
-        "Aus Lizenzgründen"
+        "Alle Tasks und Ressourcen sind vorab bekannt, so ist das Zeitverhalten nachweisbar",
+        "Mikrocontroller können technisch keine Tasks zur Laufzeit anlegen, dafür fehlt die MMU",
+        "Statische Tasks sparen vor allem Flash-Speicher für den Code des Betriebssystems selbst"
       ],
       "korrekt": 0,
       "erklaerung": "Das passt zu allem, was du in Phase 7 gelernt hast: kein Heap, statische Allokation, bekannte Auslastung, Analyse der Antwortzeiten. Für ISO 26262 (Modul 12.1) ist dieser Nachweis Pflicht.",
       "begruendungen": [
-        "Richtig.",
-        "Technisch wäre es möglich, wie FreeRTOS zeigt.",
-        "Es ist eine technische Entscheidung."
+        "Ein statisches System lässt sich vor dem Einsatz analysieren: Antwortzeiten, Auslastung, Ressourcen. Diesen Nachweis verlangt die funktionale Sicherheit.",
+        "Technisch ginge es, wie FreeRTOS zeigt; eine MMU ist dafür nicht nötig.",
+        "Speicher spielt eine Rolle, entscheidend ist aber, dass das Zeitverhalten vorhersagbar wird."
       ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "swc-umzug-erklaeren",
+      "frage": "Die Tempomat-SWC soll vom Motorsteuergerät auf ein zentrales Fahrdynamik-Steuergerät umziehen. Warum muss ihr C-Code dafür nicht geändert werden, und was ändert sich stattdessen?",
+      "kernpunkte": [
+        "Die SWC greift nur über RTE-Ports zu und kennt weder Bus noch Hardware",
+        "Woher ein Signal kommt, steht in der Konfiguration (ARXML)",
+        "Die Konfiguration wird angepasst, RTE und Basic Software neu generiert",
+        "Vorher lokale Signale laufen danach z. B. über CAN"
+      ],
+      "musterantwort": "Die SWC greift nur über `Rte_Read` und `Rte_Write` auf Ports zu und kennt weder Bus noch Hardware. Woher ein Signal kommt, legt die Konfiguration in ARXML fest. Beim Umzug ändert man diese Konfiguration: Signale, die vorher lokal waren, kommen nun etwa über CAN. Daraus werden RTE und Basic Software neu generiert, der Code der SWC bleibt gleich.",
+      "erklaerung": "Ändern kann sich trotzdem das Zeitverhalten: Ein Signal über CAN kommt später und eventuell seltener an als eine lokale Variable. Die Annahmen der Regelung müssen deshalb neu geprüft werden.",
+      "hinweis": "Was steht in den Funktionen hinter `Rte_Read_…`, und wer erzeugt sie?"
     }
   ],
   "praxis": "Wer im Automotive-Umfeld arbeitet, begegnet AUTOSAR Classic fast überall in Steuergeräten. Als Entwickler schreibst du meist SWCs oder Komplexe Treiber (*Complex Device Drivers*), die ausserhalb der Standardschichten auf Hardware zugreifen. Die Architekturprinzipien sind übertragbar: Funktionslogik ohne Hardwarewissen, Kommunikation über definierte Ports, Verteilung durch Konfiguration.",

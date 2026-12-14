@@ -9,21 +9,29 @@
     "Diagramme als Code pflegen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Code zeigt, wie etwas gebaut ist, aber kaum, warum. Wer neu ins Team kommt, rekonstruiert sonst Struktur und Entscheidungen mühsam aus dem Code oder fragt immer wieder dieselben Leute.",
+    "kern": "Gute Architekturdokumentation ist **kurz, aktuell und für ihre Leser geschrieben**. Zwei Werkzeuge haben sich bewährt:\n\n- **arc42** ist eine freie Gliederung mit zwölf Kapiteln, von Zielen und Kontext über Bausteine, Laufzeit und Verteilung bis zu Entscheidungen und Risiken. Man füllt nur, was dem Leser hilft.\n- **C4** von Simon Brown beschreibt Software auf vier Zoomstufen, wie eine Landkarte: vom Umfeld des Systems über die ausführbaren Einheiten und ihre Bausteine bis zum Code.\n\nDiagramme werden verständlich, wenn jedes Kästchen Name, Typ, Technologie und Aufgabe hat und jede Linie beschriftet ist. Als Code (Structurizr, PlantUML, Mermaid) liegen sie in Git, und Änderungen erscheinen im Review.\n\n**Qualitätsziele** gehören an den Anfang: wenige, priorisiert und so konkret, dass sie eine Entscheidung beeinflussen.",
+    "merksatz": "Dokumentiere das Warum; das Wie steht schon im Code.",
+    "spickzettel": [
+      "architekturmuster"
+    ]
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
       "frage": "Wozu dokumentiert man eine Architektur überhaupt?",
       "optionen": [
-        "Damit neue Teammitglieder, Reviewer und spätere Entwickler die Struktur und die Gründe für Entscheidungen verstehen, ohne den ganzen Code zu lesen",
-        "Weil es der Prozess verlangt, gelesen wird es nicht",
-        "Um den Code zu ersetzen"
+        "Damit andere Struktur und Gründe der Entscheidungen verstehen, ohne den ganzen Code zu lesen",
+        "Damit der Code selbst knapper sein kann, weil die Details in der Dokumentation stehen",
+        "Weil Normen sie verlangen; für die Entwicklung selbst bringt sie keinen Nutzen"
       ],
       "korrekt": 0,
       "erklaerung": "Code zeigt, *wie* etwas gebaut ist, aber selten, *warum*. Gute Architekturdokumentation ist kurz, aktuell und auf ihre Leser zugeschnitten. Sie beantwortet die Fragen, die immer wieder gestellt werden. In regulierten Bereichen (Phase 12) ist sie zusätzlich Pflicht.",
       "begruendungen": [
-        "Richtig.",
-        "Ungelesene Dokumentation ist ein Zeichen für schlechte Dokumentation, nicht für ihren fehlenden Nutzen.",
-        "Sie ergänzt den Code, sie ersetzt ihn nicht."
+        "Code zeigt, *wie* etwas gebaut ist, selten *warum*. Die Dokumentation beantwortet die Fragen, die neue Teammitglieder und Reviewer immer wieder stellen.",
+        "Dokumentation ergänzt den Code, sie ersetzt ihn nicht. Details gehören weiterhin in den Code.",
+        "In regulierten Bereichen ist sie Pflicht, ihr Hauptnutzen ist aber das gemeinsame Verständnis im Team."
       ]
     },
     {
@@ -46,6 +54,7 @@
     },
     {
       "typ": "code-lesen",
+      "hinweis": "Wird die Ladestation als Blackbox gezeigt oder in Teile zerlegt? Und was für Teile sind das?",
       "frage": "Was beschreibt dieses Diagramm in Structurizr DSL?",
       "code": {
         "sprache": "text",
@@ -67,20 +76,21 @@
         ]
       },
       "optionen": [
-        "Ein Containerdiagramm der Ladestation mit zwei Containern auf verschiedenen Prozessoren, einem Benutzer und einem externen System, alle Beziehungen mit Technologie",
-        "Den Klassenentwurf der Firmware",
-        "Den zeitlichen Ablauf eines Ladevorgangs"
+        "Ein Containerdiagramm: zwei Container auf verschiedenen Prozessoren, Benutzer und Fremdsystem",
+        "Ein Kontextdiagramm, das nur die Ladestation als Ganzes mit Benutzern und Nachbarsystemen zeigt",
+        "Ein Klassendiagramm der Firmware mit ihren Abhängigkeiten zum Backend"
       ],
       "korrekt": 0,
       "erklaerung": "Diagramme als Code (Structurizr, PlantUML, Mermaid) haben grosse Vorteile: Sie liegen in Git neben dem Code, Änderungen sind im Review sichtbar, und aus einem Modell entstehen mehrere konsistente Sichten. Für Embedded-Systeme ist die Containerebene besonders wertvoll, weil sie die Verteilung auf Prozessoren und Busse zeigt.",
       "begruendungen": [
-        "Richtig.",
-        "Klassen wären die vierte Ebene, die hier fehlt.",
-        "Abläufe gehören in die Laufzeitsicht, z. B. als Sequenzdiagramm."
+        "Die Ladestation ist in zwei `container` mit Technologie zerlegt, dazu eine Person, ein externes System und beschriftete Beziehungen.",
+        "Ein Kontextdiagramm zeigte die Ladestation als Blackbox. Hier ist sie in Container zerlegt, das ist die zweite Ebene.",
+        "Klassen wären die vierte Ebene, die hier fehlt."
       ]
     },
     {
       "typ": "fehler-finden",
+      "hinweis": "Welche dieser Zeilen könnte man unverändert in die Dokumentation jedes beliebigen Systems schreiben?",
       "frage": "Welche Zeile in dieser Architekturbeschreibung ist für einen Leser am wenigsten hilfreich?",
       "code": {
         "sprache": "text",
@@ -99,11 +109,38 @@
     },
     {
       "typ": "lueckentext",
+      "hinweis": "C4 zoomt vom Umfeld bis zum Code. Wie heisst die Ebene der ausführbaren Einheiten?",
       "frage": "Ergänze.",
       "text": "Das C4-Modell hat die Ebenen Context, {{?}}, Component und Code. Eine Vorlage mit zwölf Kapiteln für Architekturdokumentation heisst {{?}}.",
-      "luecken": [{ "loesungen": ["Container"] }, { "loesungen": ["arc42"] }],
+      "luecken": [
+        {
+          "loesungen": [
+            "Container"
+          ]
+        },
+        {
+          "loesungen": [
+            "arc42",
+            "arc 42"
+          ]
+        }
+      ],
       "auswahl": ["Container", "arc42", "Klasse", "UML"],
       "erklaerung": "„Container“ hat im C4-Modell nichts mit Docker zu tun. Gemeint ist jede eigenständig ausführbare oder speichernde Einheit."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "doku-start-erklaeren",
+      "frage": "Du kommst neu in ein Projekt ohne Architekturdokumentation. Was dokumentierst du in den ersten Tagen, und warum genau das?",
+      "kernpunkte": [
+        "Kontextdiagramm: System, Benutzer und Nachbarsysteme",
+        "Containerdiagramm: ausführbare Einheiten mit Technologie und Verbindungen",
+        "Wenige, priorisierte und konkrete Qualitätsziele",
+        "Die wichtigsten Entscheidungen mit Begründung als ADRs im Repository"
+      ],
+      "musterantwort": "Zuerst ein Kontextdiagramm, damit klar ist, mit wem das System spricht, dann ein Containerdiagramm mit den ausführbaren Einheiten, ihrer Technologie und den Verbindungen. Dazu drei bis fünf priorisierte, messbare Qualitätsziele und die wichtigsten Entscheidungen als ADRs. Das beantwortet die häufigsten Fragen, ist schnell gemacht und liegt als Markdown und Diagramm-Code im Repository, wo es mit dem Code gepflegt wird.",
+      "erklaerung": "Vollständigkeit ist nicht das Ziel. Eine kurze, aktuelle Dokumentation, die mit Pull Requests mitwächst, ist wertvoller als ein umfassendes Dokument, das nach einem Jahr niemand mehr pflegt.",
+      "hinweis": "Welche Fragen stellt jedes neue Teammitglied zuerst?"
     }
   ],
   "praxis": "Ein guter Start in einem bestehenden Projekt: ein Kontextdiagramm, ein Containerdiagramm, eine Liste der Qualitätsziele und die wichtigsten ADRs (Modul 10.7), alles als Markdown und Diagramm-Code im Repository. Das ist an einem Tag gemacht und hilft jedem neuen Teammitglied. Halte die Dokumentation aktuell, indem sie Teil von Pull Requests ist, die die Architektur ändern.",

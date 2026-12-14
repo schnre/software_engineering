@@ -9,6 +9,11 @@
     "Schrittweise Ablösung einem Neuschreiben vorziehen"
   ],
   "dauerMinuten": 6,
+  "theorie": {
+    "warum": "Code ohne Tests lässt sich nicht sicher ändern: Nach jeder Änderung weiss niemand, ob noch alles funktioniert. Gleichzeitig verlangt das Schreiben von Tests oft Änderungen am Code, ein scheinbarer Teufelskreis.",
+    "kern": "Michael Feathers nennt Code ohne Tests **Legacy-Code**, unabhängig vom Alter. Um ihn testbar zu machen, sucht man **Nähte** (*seams*): Stellen, an denen sich Verhalten austauschen lässt, ohne den Code dort zu bearbeiten, etwa über eine Schnittstelle, einen Parameter oder eine andere Datei beim Linken.\n\nWeil die ersten Umbauten noch ohne Tests passieren, nimmt man dafür nur **kleine, mechanische Schritte**, die das Verhalten nicht ändern können, am besten automatische Refactorings der IDE. Danach halten **Charakterisierungstests** das heutige Verhalten fest, und erst dann wird geändert. Struktur- und Verhaltensänderungen gehören in getrennte Commits.\n\nGanze Subsysteme ersetzt man schrittweise: Neues wächst neben dem Alten, und Aufrufe werden Stück für Stück umgeleitet.",
+    "merksatz": "Erst absichern, dann ändern, und nie Struktur und Verhalten im selben Schritt."
+  },
   "schritte": [
     {
       "typ": "multiple-choice",
@@ -21,7 +26,7 @@
       "korrekt": 0,
       "erklaerung": "Nach Feathers ist nicht das Alter entscheidend, sondern ob man den Code sicher ändern kann. Ohne Tests weiss man nach jeder Änderung nicht, ob noch alles funktioniert. Auch Code von gestern kann so schon Legacy sein.",
       "begruendungen": [
-        "Richtig.",
+        "Für Feathers zählt, ob man Code sicher ändern kann. Ohne Tests weiss man nach keiner Änderung, ob noch alles funktioniert.",
         "Alter Code mit guten Tests lässt sich problemlos ändern.",
         "Auch modernes C++ ohne Tests ist nach dieser Definition Legacy."
       ]
@@ -70,15 +75,15 @@
       "typ": "multiple-choice",
       "frage": "Du sollst eine Funktion mit 600 Zeilen ohne Tests ändern. Welcher erste Umbau ist am sichersten?",
       "optionen": [
-        "Mit dem automatischen Refactoring der IDE einen in sich geschlossenen Block in eine eigene Funktion auslagern und einzeln committen",
-        "Die ganze Funktion neu schreiben, so wie sie sein sollte",
-        "Gleichzeitig die Logik korrigieren und die Struktur verbessern"
+        "Mit dem IDE-Refactoring einen geschlossenen Block in eine Funktion auslagern, einzeln committen",
+        "Die ganze Funktion so neu schreiben, wie sie eigentlich sein sollte, und danach von Hand testen",
+        "Logik korrigieren und Struktur verbessern in einem Schritt, damit es schnell geht"
       ],
       "korrekt": 0,
       "erklaerung": "Werkzeug-gestützte Refactorings wie *Extract Function* oder *Rename* verändern das Verhalten nachweislich nicht. Jeder kleine Schritt ist einzeln prüfbar und einzeln rückgängig zu machen. Struktur- und Verhaltensänderungen gehören in getrennte Commits.",
       "begruendungen": [
-        "Richtig.",
-        "Ohne Tests gehen dabei fast sicher Sonderfälle verloren.",
+        "Werkzeuggestützte Refactorings wie *Extract Function* ändern das Verhalten nicht. Jeder kleine Schritt ist einzeln prüfbar und rückgängig zu machen.",
+        "Ohne Tests gehen dabei fast sicher Sonderfälle verloren, und es gibt nichts, wogegen man danach prüfen könnte.",
         "Geht dann etwas kaputt, weiss niemand, welche der beiden Änderungen schuld war."
       ]
     },
@@ -91,26 +96,29 @@
       "typ": "multiple-choice",
       "frage": "Das Team will ein zehn Jahre altes Subsystem komplett neu schreiben. Was ist das grösste Risiko?",
       "optionen": [
-        "Die Neuentwicklung dauert viel länger als geplant, das alte System muss parallel weiter gepflegt werden, und unzählige Sonderfälle gehen verloren",
-        "Neuer Code ist immer langsamer",
-        "Es gibt kein Risiko, neuer Code ist immer besser"
+        "Es dauert viel länger als geplant, das Altsystem läuft parallel weiter, Sonderfälle gehen verloren",
+        "Neuer Code ist zwangsläufig langsamer als über Jahre optimierter alter Code",
+        "Kein nennenswertes: Mit heutigem Wissen wird neuer Code ohnehin besser"
       ],
       "korrekt": 0,
       "erklaerung": "Alter Code enthält zehn Jahre Wissen über Sonderfälle, Kundenwünsche und Hardware-Eigenheiten, oft undokumentiert. Grosse Neuschreib-Projekte scheitern deshalb häufig oder liefern Jahre später ein System mit neuen Fehlern. Schrittweise Ablösung ist fast immer die sicherere Wahl.",
       "begruendungen": [
-        "Richtig.",
-        "Um die Geschwindigkeit geht es selten.",
-        "Neuer Code hat neue, noch unbekannte Fehler."
+        "Alter Code enthält Jahre an Wissen über Sonderfälle, oft undokumentiert. Während der Neuentwicklung muss das alte System zudem weiter gepflegt werden.",
+        "Um Geschwindigkeit geht es selten; neuer Code kann schneller oder langsamer sein.",
+        "Neuer Code hat neue, noch unbekannte Fehler, und ihm fehlt das Wissen des alten."
       ]
     },
     {
       "typ": "lueckentext",
+      "hinweis": "Das Muster ist nach einer Pflanze benannt, die einen Baum langsam umwächst, bis sie ihn ersetzt.",
       "frage": "Ergänze den Namen des Musters.",
       "text": "Beim Muster {{?}} wird ein Altsystem schrittweise ersetzt: Neue Funktionen entstehen daneben, und Aufrufe werden Stück für Stück umgeleitet.",
       "luecken": [
         {
           "loesungen": [
-            "Strangler Fig"
+            "Strangler Fig",
+            "Strangler-Fig",
+            "Strangler"
           ]
         }
       ],
@@ -121,6 +129,20 @@
         "Observer"
       ],
       "erklaerung": "Martin Fowler hat den Namen nach Würgefeigen gewählt, die an einem Baum emporwachsen, bis sie ihn ersetzen. Das Gegenstück, alles auf einmal umzustellen, heisst *Big Bang* und ist berüchtigt."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "naht-schaffen-erklaeren",
+      "frage": "`berechneTarif()` ruft direkt `Datenbank::instanz().lese(...)` auf und hat keine Tests. Du sollst eine Tarifregel ändern. Beschreibe dein Vorgehen und warum es sicher ist.",
+      "kernpunkte": [
+        "Zuerst eine Naht schaffen, z. B. die Datenbank als Parameter oder Schnittstelle übergeben",
+        "Dafür nur kleine, mechanische Schritte, die das Verhalten nicht ändern",
+        "Charakterisierungstests halten das heutige Verhalten fest",
+        "Erst dann die Regel ändern, in einem eigenen Commit"
+      ],
+      "musterantwort": "Ohne echte Datenbank kann ich `berechneTarif()` nicht testen. Darum schaffe ich zuerst eine Naht: Die Funktion bekommt eine Schnittstelle zur Datenbank als Parameter, mit dem Refactoring-Werkzeug und in kleinen Schritten, die das Verhalten nicht ändern. Dann schreibe ich Charakterisierungstests mit einem Fake, die das heutige Verhalten festhalten. Erst danach ändere ich die Tarifregel, in einem eigenen Commit, und sehe an den Tests, was sich sonst noch ändert.",
+      "erklaerung": "Die Charakterisierungstests beschreiben, was der Code heute tut, nicht was er tun sollte. Findet man dabei Verhalten, das falsch wirkt, notiert man es und ändert es bewusst in einem eigenen Schritt.",
+      "hinweis": "Was brauchst du, um `berechneTarif()` ohne echte Datenbank aufzurufen?"
     }
   ],
   "praxis": "Fast jeder Senior arbeitet an Legacy-Code, das ist der Normalfall, nicht die Ausnahme. Die Fähigkeit, in fremdem, ungetestetem Code sicher kleine Schritte zu machen, ist deshalb eine der wertvollsten überhaupt. Wenn im Team der Ruf nach „alles neu“ laut wird, hilfst du, einen schrittweisen Weg zu finden, und zeigst mit einem ersten kleinen Erfolg, dass er funktioniert.",
