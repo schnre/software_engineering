@@ -1,0 +1,374 @@
+{
+  "$schema": "../../schema/lesson.schema.json",
+  "id": "p2-m10-l4",
+  "phase": 2,
+  "modul": "2.10 Container, Iteratoren und Algorithmen",
+  "titel": "map und unordered_map im Detail",
+  "lernziele": [
+    "Erklären, wie Suchbaum und Hash-Tabelle einen Schlüssel finden",
+    "Eigene Schlüsseltypen mit Ordnung oder mit Hash und Gleichheit schreiben",
+    "Nachschauen, Einfügen und Überschreiben ohne Fallen formulieren",
+    "Zwischen `map`, `unordered_map` und sortiertem Vektor begründet wählen"
+  ],
+  "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Beide Container ordnen Schlüsseln Werte zu und lassen sich fast gleich bedienen. Innen sind sie grundverschieden. Wer das nicht weiss, wundert sich über zufällige Reihenfolgen, doppelte Einträge und Suchen, die plötzlich sehr lange dauern.",
+    "kern": "`std::map` ist in der Praxis ein **balancierter Suchbaum**. Jedes Element ist ein eigener Knoten, links liegt Kleineres, rechts Grösseres. Die Suche steigt von der Wurzel ab und vergleicht dabei mit `<`. Das sind immer höchstens O(log n) Vergleiche.\n\n`std::unordered_map` ist eine **Hash-Tabelle**. Eine Hash-Funktion macht aus dem Schlüssel eine Zahl, und diese wählt ein Fach, den **Bucket**. Nur dort wird gesucht, mit `==`. Liegen im Schnitt wenige Elemente in einem Bucket, ist das O(1).\n\nElemente geteilt durch Buckets heisst **Load Factor**. Überschreitet er die Grenze, ohne eigene Einstellung 1.0, legt die Tabelle mehr Buckets an und verteilt neu (**Rehash**).\n\nDaraus folgt, was ein Schlüssel können muss: für den Baum eine Ordnung, für die Hash-Tabelle Hash **und** Gleichheit. Gleiche Schlüssel müssen denselben Hash haben, sonst sucht man im falschen Fach.",
+    "merksatz": "Der Baum vergleicht und bleibt sortiert, die Hash-Tabelle rechnet und verteilt; sie ist nur so gut wie ihr Hash.",
+    "spickzettel": [
+      "container-und-algorithmen"
+    ]
+  },
+  "schritte": [
+    {
+      "typ": "code-lesen",
+      "id": "operator-legt-an",
+      "frage": "Was gibt dieser Code aus?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "std::map<std::string, int> lager{{\"Schraube\", 5}};",
+          "if (lager[\"Mutter\"] == 0) std::cout << \"leer \";",
+          "std::cout << lager.size();"
+        ]
+      },
+      "optionen": [
+        "`leer 1`",
+        "`leer 2`",
+        "`1`",
+        "Nichts, es fliegt `std::out_of_range`"
+      ],
+      "korrekt": 1,
+      "erklaerung": "`operator[]` muss eine Referenz auf einen Wert zurückgeben, auf den man zuweisen kann. Fehlt der Schlüssel, geht das nur, indem er angelegt wird. Praktisch ist das beim Zählen: `++anzahl[wort]`. Beim Nachschauen ist es eine Falle, die Map wächst mit jeder erfolglosen Abfrage. Aus demselben Grund gibt es `operator[]` für eine `const std::map` nicht, der Compiler lehnt den Aufruf ab.",
+      "begruendungen": [
+        "Der Vergleich ist wahr, aber die Abfrage hat die Map verändert. „Mutter“ steht jetzt mit dem Wert 0 darin.",
+        "`lager[\"Mutter\"]` findet nichts, legt den Schlüssel mit dem Standardwert 0 an und liefert ihn. Der Vergleich stimmt, und die Map hat jetzt zwei Einträge.",
+        "Dann müsste der Vergleich falsch sein. Der neu angelegte Wert ist aber 0.",
+        "Das macht `lager.at(\"Mutter\")`. `operator[]` meldet nie einen Fehler, sondern legt an."
+      ],
+      "hinweis": "Welchen Rückgabetyp hat `operator[]`, und was kann er liefern, wenn der Schlüssel fehlt?"
+    },
+    {
+      "typ": "erklaerung",
+      "id": "zugriffe-tabelle",
+      "titel": "Nachschauen, einfügen, überschreiben",
+      "text": "Diese Aufrufe gibt es bei beiden Containern. Wähle nach der Absicht: Was soll passieren, wenn der Schlüssel fehlt, und was, wenn er schon da ist?\n\n`find` liefert einen Iterator, damit suchst du nur einmal: `if (auto it = m.find(k); it != m.end())`. Erst `contains` und danach `m[k]` sucht zweimal.",
+      "tabelle": {
+        "kopf": [
+          "Aufruf",
+          "Schlüssel fehlt",
+          "Schlüssel ist da"
+        ],
+        "zeilen": [
+          [
+            "`m[k] = v`",
+            "legt mit Standardwert an, weist dann zu",
+            "überschreibt"
+          ],
+          [
+            "`m.insert_or_assign(k, v)`",
+            "legt mit `v` an",
+            "überschreibt"
+          ],
+          [
+            "`m.try_emplace(k, args...)`",
+            "baut den Wert aus `args`",
+            "tut nichts, rührt `args` nicht an"
+          ],
+          [
+            "`m.at(k)`",
+            "wirft `std::out_of_range`",
+            "liefert den Wert"
+          ],
+          [
+            "`m.contains(k)` (C++20)",
+            "`false`",
+            "`true`"
+          ]
+        ]
+      }
+    },
+    {
+      "typ": "code-lesen",
+      "id": "try-emplace-move",
+      "frage": "Was gibt dieser Code aus?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "std::map<int, std::unique_ptr<int>> m;",
+          "m.try_emplace(1, std::make_unique<int>(10));",
+          "",
+          "auto neu = std::make_unique<int>(20);",
+          "m.try_emplace(1, std::move(neu));",
+          "std::cout << *m.at(1) << (neu ? \" voll\" : \" leer\");"
+        ]
+      },
+      "optionen": [
+        "`20 leer`",
+        "`10 leer`",
+        "`10 voll`"
+      ],
+      "korrekt": 2,
+      "erklaerung": "Diese Garantie ist der Grund, warum es `try_emplace` neben `emplace` gibt. `emplace` darf das Element schon bauen, bevor es den Schlüssel sucht. Dann ist der Inhalt von `neu` verloren, obwohl nichts eingefügt wurde. Ob es geklappt hat, sagt der Rückgabewert: ein Paar aus Iterator und `bool`.",
+      "begruendungen": [
+        "Überschrieben hätte `insert_or_assign`. `try_emplace` lässt einen vorhandenen Eintrag in Ruhe.",
+        "`std::move` selbst verschiebt nichts, es erlaubt es nur. Weil der Schlüssel schon da ist, holt `try_emplace` den Zeiger gar nicht ab.",
+        "Schlüssel 1 ist schon da, also passiert nichts. Garantiert ist auch, dass das Argument unberührt bleibt, `neu` besitzt sein Objekt noch."
+      ],
+      "hinweis": "Schau in die Tabelle: Was tut `try_emplace`, wenn der Schlüssel schon da ist? Und was macht `std::move` für sich allein?"
+    },
+    {
+      "typ": "lueckentext",
+      "id": "schluessel-fuer-map",
+      "frage": "`Version` soll Schlüssel einer `std::map` werden, geordnet nach Haupt-, dann nach Nebenversion. Ergänze.",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "struct Version {",
+          "    int haupt;",
+          "    int neben;",
+          "    {{?}} operator{{?}}(const Version&) const = default;",
+          "};",
+          "",
+          "std::map<Version, std::string> namen;"
+        ]
+      },
+      "luecken": [
+        {
+          "loesungen": [
+            "auto",
+            "std::strong_ordering",
+            "std::weak_ordering",
+            "std::partial_ordering"
+          ]
+        },
+        {
+          "loesungen": [
+            "<=>"
+          ]
+        }
+      ],
+      "auswahl": [
+        "auto",
+        "<=>",
+        "bool",
+        "==",
+        "<"
+      ],
+      "erklaerung": "`operator<=>` (C++20) beantwortet kleiner, gleich und grösser in einem Aufruf. Mit `= default` vergleicht der Compiler Feld für Feld in der Reihenfolge der Deklaration und leitet daraus `<` ab, das die Map braucht. Ein `= default` für `==` allein reicht nicht, denn es ordnet nicht. Ein `= default` für `<` ohne `<=>` ist gelöscht und führt zum Compilerfehler. Mehr zu `<=>` in Phase 3.",
+      "hinweis": "Die Map muss wissen, welcher Schlüssel davor kommt. Welcher der Operatoren liefert das Feld für Feld, und ist sein Ergebnis wirklich nur ein `bool`?"
+    },
+    {
+      "typ": "fehler-finden",
+      "id": "hash-passt-nicht",
+      "frage": "Zwei Kennungen gelten als gleich, wenn die Serie gleich ist; der Kommentar ist nur eine Notiz. Trotzdem liegen in einer `std::unordered_map<Kennung, int, KennungHash>` zwei Einträge mit derselben Serie. Welche Zeile ist falsch?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "struct Kennung {",
+          "    std::string serie;",
+          "    std::string kommentar;",
+          "    bool operator==(const Kennung& k) const { return serie == k.serie; }",
+          "};",
+          "",
+          "struct KennungHash {",
+          "    std::size_t operator()(const Kennung& k) const {",
+          "        return std::hash<std::string>{}(k.serie + k.kommentar);",
+          "    }",
+          "};"
+        ]
+      },
+      "fehlerZeile": 9,
+      "erklaerung": "Der Hash hängt vom Kommentar ab, die Gleichheit nicht. Zwei gleiche Kennungen bekommen so meist verschiedene Hashwerte und landen in verschiedenen Buckets. Dann vergleicht `==` die beiden gar nicht. Richtig ist `std::hash<std::string>{}(k.serie)`. Die Regel lautet: Der Hash darf nur Felder verwenden, die auch `==` vergleicht. Umgekehrt dürfen verschiedene Schlüssel denselben Hash haben, das kostet nur Zeit.",
+      "hinweis": "Welche Felder vergleicht `==`, welche fliessen in den Hash ein? Was passiert, wenn sich zwei Kennungen nur im Kommentar unterscheiden?"
+    },
+    {
+      "typ": "terminal-deuten",
+      "id": "schlechter-hash",
+      "frage": "Eine `unordered_map` enthält die 1000 Punkte (0,0), (1,1) … (999,999). Ihr Hash verknüpft die Koordinaten mit XOR (`^`). Was folgt aus der Ausgabe?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "std::size_t operator()(const Punkt& p) const {",
+          "    return std::hash<int>{}(p.x) ^ std::hash<int>{}(p.y);",
+          "}"
+        ]
+      },
+      "terminal": {
+        "befehl": "./diagonale",
+        "ausgabe": [
+          "Elemente:         1000",
+          "Buckets:          1109",
+          "Load Factor:      0.90",
+          "grösster Bucket:  1000"
+        ]
+      },
+      "optionen": [
+        "Der Load Factor liegt unter 1, also bleibt jede Suche im Schnitt O(1)",
+        "Punkte mit gleichem Hash gelten als gleich und überschreiben einander",
+        "Alle Punkte teilen sich einen Bucket, die Suche geht sie einzeln durch"
+      ],
+      "korrekt": 2,
+      "erklaerung": "O(1) gilt nur im Schnitt und nur bei guter Verteilung, im schlimmsten Fall ist jede Suche O(n). XOR ist beim Kombinieren besonders ungünstig: Es ist symmetrisch, (3,7) und (7,3) ergeben dasselbe, und gleiche Werte löschen sich aus. Besser ist es, den ersten Hash vor dem Verknüpfen zu verändern, etwa `h1 * 31 + h2`. Fertige Funktionen dafür bietet z. B. Boost mit `hash_combine`.",
+      "begruendungen": [
+        "Der Load Factor ist nur ein Durchschnitt über alle Buckets. Hier sind 1108 Buckets leer und einer enthält alles.",
+        "Über Gleichheit entscheidet `==`, nicht der Hash. Es sind ja auch alle 1000 Elemente vorhanden.",
+        "Bei `x == y` ergibt `x ^ y` immer 0. Alle Schlüssel landen im selben Bucket, und dort bleibt nur der Vergleich Element für Element: O(n)."
+      ]
+    },
+    {
+      "typ": "code-lesen",
+      "id": "reserve-buckets",
+      "frage": "Was gibt dieser Code aus?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "std::unordered_map<int, int> m;",
+          "m.reserve(1000);",
+          "const auto vorher = m.bucket_count();",
+          "for (int i = 0; i < 1000; ++i) m[i] = i;",
+          "std::cout << std::boolalpha << (m.bucket_count() == vorher);"
+        ]
+      },
+      "optionen": [
+        "`true`",
+        "`false`",
+        "Compilerfehler"
+      ],
+      "korrekt": 0,
+      "fest": true,
+      "erklaerung": "`reserve` spart die Rehashes, nicht die Knoten: Jedes Element braucht weiterhin eine eigene Allokation. Ohne Rehash bleiben beim Füllen auch alle Iteratoren gültig. Eine `std::map` braucht kein `reserve`, denn ein neuer Knoten wird nur in den Baum eingehängt.",
+      "begruendungen": [
+        "`reserve(1000)` legt genug Buckets für 1000 Elemente beim erlaubten Load Factor an. Bis dahin ist garantiert kein Rehash nötig, die Anzahl Buckets bleibt gleich.",
+        "Das wäre so ohne `reserve`: Die Tabelle würde mehrmals wachsen. Hier ist der Platz schon vorher da.",
+        "`reserve` gibt es auch bei `unordered_map`, sogar mit derselben Bedeutung: Platz für so viele Elemente. Nur `std::map` kennt es nicht."
+      ],
+      "hinweis": "Was bedeutet das Argument von `reserve`: Anzahl Buckets oder Anzahl Elemente? Und wann wächst die Tabelle?"
+    },
+    {
+      "typ": "code-lesen",
+      "id": "heterogene-suche",
+      "frage": "Bei welcher Suche entsteht ein temporärer `std::string`?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "std::map<std::string, int> a = lade();",
+          "std::map<std::string, int, std::less<>> b(a.begin(), a.end());",
+          "",
+          "a.find(\"Temperatursensor-Heizung-Obergeschoss\");",
+          "b.find(\"Temperatursensor-Heizung-Obergeschoss\");"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Ohne Angabe vergleicht die Map mit `std::less<std::string>`, also nur `std::string` mit `std::string`."
+          },
+          {
+            "zeile": 2,
+            "text": "`std::less<>` hat keinen festen Typ, es vergleicht alles, wofür es `<` gibt."
+          }
+        ]
+      },
+      "optionen": [
+        "Bei beiden",
+        "Nur bei `a`",
+        "Bei keinem"
+      ],
+      "korrekt": 1,
+      "erklaerung": "Das heisst **heterogene Suche** (heterogeneous lookup). Sie lohnt sich, wenn oft mit Literalen oder `std::string_view` gesucht wird. Bei `std::unordered_map` geht es seit C++20 auch, dort müssen aber sowohl der Hash als auch der Vergleich dafür vorbereitet sein: beide mit einem Typ `is_transparent`, als Vergleich genügt `std::equal_to<>`.",
+      "begruendungen": [
+        "`b` hat mit `std::less<>` einen Vergleich, der `std::string` und Literal direkt vergleicht. Dafür muss nichts gebaut werden.",
+        "`a.find` nimmt einen `const std::string&`. Aus dem Literal muss also erst ein `std::string` entstehen, hier mit Allokation. `b.find` nimmt mit `std::less<>` jeden vergleichbaren Typ.",
+        "`a.find` ist nur für den Schlüsseltyp deklariert. Ein Literal ist kein `std::string`, es wird dafür umgewandelt."
+      ],
+      "hinweis": "Welchen Typ kann der Vergleich der jeweiligen Map annehmen, und was muss mit dem Literal geschehen, wenn es nicht passt?"
+    },
+    {
+      "typ": "zuordnen",
+      "id": "tabelle-waehlen",
+      "frage": "Welche Struktur passt am besten?",
+      "paare": [
+        {
+          "links": "Buchungen kommen laufend dazu; oft gefragt sind alle zwischen zwei Daten",
+          "rechts": "`std::map`"
+        },
+        {
+          "links": "Millionen Sitzungen, ständig neue und gelöschte, Zugriff nur über die ID",
+          "rechts": "`std::unordered_map`"
+        },
+        {
+          "links": "Länder nach Kürzel: beim Start einmal geladen, danach nur noch gelesen",
+          "rechts": "sortierter `std::vector` oder `std::flat_map`"
+        },
+        {
+          "links": "Wie oft kommt jeder der 26 Buchstaben vor?",
+          "rechts": "`std::array` mit dem Buchstaben als Index"
+        }
+      ],
+      "erklaerung": "Bereiche abfragen kann nur, wer sortiert ist: `lower_bound` liefert bei der Map den Anfang. Ein sortierter Vektor sucht ebenfalls in O(log n), liegt aber in einem Block und braucht keine Knoten. Dafür kostet jedes Einfügen O(n). `std::flat_map` (C++23) verpackt genau das mit der Schnittstelle einer Map; die Bibliotheken von GCC 13 und Clang 18 haben sie noch nicht. Und kleine ganze Zahlen als Schlüssel sind schon ein Index."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "tausch-auf-unordered-erklaeren",
+      "frage": "Ein Kollege ersetzt in einem Berichtsmodul `std::map` durch `std::unordered_map`, „weil O(1) schneller ist als O(log n)“. Danach schlägt der Test fehl, der den erzeugten Bericht mit einer gespeicherten Datei vergleicht. Mit einem anderen Compiler sieht der Bericht noch einmal anders aus. Warum, und wie entscheidest du?",
+      "kernpunkte": [
+        "`std::map` liefert die Schlüssel beim Durchlaufen sortiert",
+        "Bei `unordered_map` folgt die Reihenfolge aus Hash und Buckets",
+        "Hash und Anzahl Buckets sind je nach Bibliothek verschieden",
+        "Entscheidung: `std::map` behalten oder die Schlüssel vor der Ausgabe sortieren"
+      ],
+      "musterantwort": "Eine `std::map` ist ein sortierter Baum, der Bericht kam also immer nach Schlüssel geordnet heraus. Bei der `unordered_map` ergibt sich die Reihenfolge aus Hashwerten und Buckets. Beides legt jede Standardbibliothek selbst fest, deshalb unterscheiden sich die Compiler. Der Bericht braucht eine feste Reihenfolge. Ich bleibe bei `std::map`, ausser eine Messung zeigt, dass die Suche zu langsam ist. Dann nehme ich die Hash-Tabelle und sortiere die Schlüssel vor der Ausgabe.",
+      "erklaerung": "Auch innerhalb eines Programms ist die Reihenfolge nicht fest: Nach einem Rehash kann sie sich ändern. Code, der sich darauf verlässt, funktioniert oft jahrelang und bricht dann beim Wechsel des Compilers.",
+      "hinweis": "Woraus ergibt sich die Reihenfolge beim Durchlaufen, einmal im Baum und einmal in der Hash-Tabelle?"
+    }
+  ],
+  "praxis": "Such in fremdem Code nach `[` auf Maps, die nur gelesen werden: Wächst eine Map im Betrieb ohne erkennbaren Grund, legt oft eine Abfrage Einträge an. Kommen Schlüssel von aussen, etwa aus HTTP-Anfragen, kann ein Angreifer gezielt viele Schlüssel für denselben Bucket schicken (Hash-Flooding). Dann schützt die Garantie der `std::map`, eine Obergrenze für die Anzahl oder ein Hash mit zufälligem Startwert.",
+  "labor": {
+    "titel": "Zwei Hash-Funktionen im Vergleich",
+    "anleitung": "Schreibe eine Struktur `Position` mit `int x` und `int y` und `operator==`. Schreibe dazu zwei Hash-Funktionen: eine mit `x ^ y`, eine eigene bessere. Fülle je eine `std::unordered_map<Position, int, …>` mit allen Positionen eines Rasters von 100 × 100. Gib für beide aus: Anzahl Buckets, Load Factor und die Grösse des grössten Buckets (`bucket_size(i)`). Miss auch, wie lange es dauert, jede Position einmal zu suchen. Ergänze zum Schluss `operator<=>` und lege dieselben Daten in eine `std::map`.",
+    "befehle": [
+      "g++ -std=c++20 -O2 -Wall -Wextra raster.cpp -o raster && ./raster"
+    ],
+    "beobachtung": "Mit XOR entstehen für 10'000 Positionen nur 128 verschiedene Hashwerte, im grössten Bucket liegen rund 100 Elemente. Deine Funktion sollte unter 10 kommen und beim Suchen klar schneller sein. Der Load Factor ist bei beiden gleich, er verrät das Problem nicht. Die `std::map` gibt die Positionen beim Durchlaufen sortiert aus."
+  },
+  "begriffe": [
+    {
+      "begriff": "Hash-Tabelle",
+      "englisch": "hash table",
+      "erklaerung": "Datenstruktur, die aus dem Schlüssel eine Zahl berechnet und damit das Fach bestimmt, in dem das Element liegt."
+    },
+    {
+      "begriff": "Bucket",
+      "englisch": "bucket",
+      "erklaerung": "Fach einer Hash-Tabelle. Alle Schlüssel mit demselben Hash liegen im selben Bucket."
+    },
+    {
+      "begriff": "Load Factor",
+      "englisch": "load factor",
+      "erklaerung": "Durchschnittliche Anzahl Elemente pro Bucket. Wird die Grenze überschritten, folgt ein Rehash."
+    },
+    {
+      "begriff": "Heterogene Suche",
+      "englisch": "heterogeneous lookup",
+      "erklaerung": "Suche mit einem anderen Typ als dem Schlüsseltyp, ohne den Schlüssel erst zu erzeugen, z. B. mit `std::less<>`."
+    }
+  ],
+  "weiterlesen": [
+    {
+      "titel": "cppreference: std::map",
+      "url": "https://en.cppreference.com/w/cpp/container/map"
+    },
+    {
+      "titel": "cppreference: std::unordered_map",
+      "url": "https://en.cppreference.com/w/cpp/container/unordered_map"
+    },
+    {
+      "titel": "cppreference: std::hash",
+      "url": "https://en.cppreference.com/w/cpp/utility/hash"
+    },
+    {
+      "titel": "cppreference: std::flat_map (C++23)",
+      "url": "https://en.cppreference.com/w/cpp/container/flat_map"
+    }
+  ]
+}

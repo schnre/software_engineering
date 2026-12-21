@@ -1,0 +1,338 @@
+{
+  "$schema": "../../schema/lesson.schema.json",
+  "id": "p8-m7-l2",
+  "phase": 8,
+  "modul": "8.7 Betrieb und Überwachung",
+  "titel": "Alarme, Vorfälle und Postmortems",
+  "lernziele": [
+    "Ein Fehlerbudget aus dem SLO berechnen und damit über Alarme entscheiden",
+    "Eine neue Version anhand von Metriken schrittweise ausliefern oder zurückrollen",
+    "Einen Core Dump aus dem Feld über die Build-Id dem richtigen Release zuordnen",
+    "Aus einem Vorfall überprüfbare Massnahmen ableiten"
+  ],
+  "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Kein Dienst läuft fehlerfrei. Ohne vereinbartes Ziel weckt entweder jede Kleinigkeit jemanden, oder die Kunden bemerken den Ausfall zuerst. Und ohne klares Vorgehen wird im Vorfall nach Ursachen gesucht, während die Nutzer weiter vor Fehlern sitzen.",
+    "kern": "Ein **SLI** (*service level indicator*) misst, was Nutzer spüren, etwa den Anteil erfolgreicher Anfragen. Das **SLO** (*objective*) setzt dafür ein Ziel über einen Zeitraum, zum Beispiel 99,9 % in 30 Tagen. Der erlaubte Rest ist das **Fehlerbudget** (*error budget*): So viele Anfragen dürfen scheitern. Ist es aufgebraucht, geht Stabilität vor neuen Funktionen.\n\nEin Alarm, der Menschen weckt, meldet ein **Symptom**: Nutzer sind betroffen, und jemand muss jetzt handeln. Mögliche Ursachen gehören aufs Dashboard. Sonst stumpft das Team ab (**Alarmmüdigkeit**, *alert fatigue*).\n\nEine neue Version bekommt zuerst wenig Verkehr oder wenige Geräte (**Canary**). Dort zeigt sich ein Fehler, bevor er alle trifft.\n\nIm Vorfall gilt: erst **stabilisieren**, dann verstehen. Für die spätere Analyse sichert man Logs und Core Dumps. Das **Postmortem** fragt danach, warum das System den Fehler zuliess, nicht, wer ihn gemacht hat.",
+    "code": {
+      "sprache": "yaml",
+      "datei": "regeln.yml (Ausschnitt)",
+      "zeilen": [
+        "- alert: FehlerbudgetBrenntSchnell",
+        "  expr: |",
+        "    sum(rate(anfragen_total{status=\"fehler\"}[1h]))",
+        "      / sum(rate(anfragen_total[1h])) > 14.4 * 0.001",
+        "  for: 2m",
+        "  labels:",
+        "    severity: page"
+      ],
+      "anmerkungen": [
+        {
+          "zeile": 3,
+          "text": "`rate(...[1h])` ist der Zuwachs pro Sekunde, gemittelt über eine Stunde. Fehler geteilt durch alle Anfragen ergibt die Fehlerquote."
+        },
+        {
+          "zeile": 4,
+          "text": "Das SLO erlaubt 0,1 % Fehler. Beim 14,4-fachen Tempo wären in einer Stunde 2 % des 30-Tage-Budgets weg."
+        },
+        {
+          "zeile": 7,
+          "text": "`page` heisst nach Absprache im Team: Das weckt jemanden."
+        }
+      ]
+    },
+    "merksatz": "Erst den Nutzern helfen, dann die Ursache finden, dann das System so ändern, dass derselbe Fehler nicht mehr durchkommt.",
+    "spickzettel": [
+      "debug-werkzeuge"
+    ]
+  },
+  "schritte": [
+    {
+      "typ": "multiple-choice",
+      "id": "fehlerbudget-rechnen",
+      "frage": "Ein Dienst beantwortet in 30 Tagen 10 Millionen Abrufe. Das SLO lautet: 99,9 % davon sind erfolgreich. Ein fehlerhaftes Release lässt 2 % von 250 000 Abrufen scheitern. Wie viel des Fehlerbudgets ist damit verbraucht?",
+      "optionen": [
+        "0,05 %",
+        "2 %",
+        "50 %"
+      ],
+      "korrekt": 2,
+      "fest": true,
+      "erklaerung": "Das Budget macht aus einem Prozentsatz eine Menge, mit der man planen kann. Nach diesem Vorfall bleiben 5000 Fehler für den Rest der 30 Tage. Ein zweites Release dieser Art darf nicht mehr passieren. Das Team liefert jetzt vorsichtiger aus oder arbeitet zuerst an der Stabilität.",
+      "begruendungen": [
+        "Das ist der Anteil an allen Abrufen: 5000 von 10 Millionen. Vergleichen musst du mit den erlaubten Fehlern.",
+        "Das ist die Fehlerquote während des Vorfalls. Sie sagt noch nichts darüber, wie viele Fehler insgesamt erlaubt sind.",
+        "Erlaubt sind 0,1 % von 10 Millionen, also 10 000 gescheiterte Abrufe. Gescheitert sind 2 % von 250 000, also 5000. Das ist die Hälfte."
+      ],
+      "hinweis": "Rechne beides in Anzahl Abrufe um: Wie viele dürfen scheitern, wie viele sind gescheitert?"
+    },
+    {
+      "typ": "code-lesen",
+      "id": "burn-rate-deuten",
+      "frage": "Die **Burn Rate** vergleicht die gemessene Fehlerquote mit der erlaubten. Bei 1 reicht das Budget genau für den ganzen Zeitraum, hier 30 Tage. Was gibt das Programm aus, und was heisst das?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "double burnRate(double fehler, double anfragen, double slo) {",
+          "    return (fehler / anfragen) / (1.0 - slo);",
+          "}",
+          "",
+          "int main() {",
+          "    // letzte Stunde: 60 Fehler bei 10 000 Anfragen, SLO 99,9 %",
+          "    const double rate = burnRate(60, 10'000, 0.999);",
+          "    std::cout << std::format(\"{:.1f} {:.1f}\\n\", rate, 30.0 / rate);",
+          "}"
+        ]
+      },
+      "optionen": [
+        "`6.0 5.0`, bei diesem Tempo ist das Budget in 5 Tagen leer",
+        "`0.6 50.0`, das Budget reicht über die 30 Tage hinaus",
+        "`6.0 5.0`, vom Budget sind bisher erst 5 % verbraucht"
+      ],
+      "korrekt": 0,
+      "erklaerung": "Die Burn Rate macht Alarme vergleichbar. Eine hohe Rate über eine Stunde heisst: sofort handeln. Eine Rate knapp über 1 über mehrere Tage heisst: ein Ticket für die nächsten Arbeitstage. Eine feste Schwelle wie „mehr als 10 Fehler pro Minute“ kann das nicht unterscheiden und passt nicht mehr, sobald der Verkehr wächst.",
+      "begruendungen": [
+        "Gemessen sind 0,6 % Fehler, erlaubt 0,1 %. Das Budget brennt also sechsmal so schnell wie vorgesehen: 30 Tage geteilt durch 6 sind 5 Tage.",
+        "0,6 ist die Fehlerquote in Prozent. Die Funktion teilt sie noch durch die erlaubte Quote von 0,1 %.",
+        "Die zweite Zahl ist 30 geteilt durch die Burn Rate, also eine Dauer in Tagen, kein Anteil."
+      ],
+      "hinweis": "Berechne zuerst die Fehlerquote und die erlaubte Quote `1.0 - slo`, dann das Verhältnis der beiden."
+    },
+    {
+      "typ": "multiple-choice",
+      "id": "alarm-der-wecken-darf",
+      "frage": "Dein Dienst hat ein SLO von 99,9 % erfolgreichen Abrufen. Welche Meldung darf nachts um drei jemanden wecken?",
+      "optionen": [
+        "2 % der Abrufe schlagen seit zehn Minuten fehl",
+        "Die CPU-Last liegt seit zehn Minuten über 90 %",
+        "Ein Prozess ist abgestürzt und wurde automatisch neu gestartet"
+      ],
+      "korrekt": 0,
+      "erklaerung": "Prüffrage für jeden Alarm: Spüren es die Nutzer, und kann jemand jetzt etwas tun? Ist eine Antwort Nein, gehört die Meldung aufs Dashboard oder in ein Ticket. Wer zehnmal umsonst geweckt wurde, klickt den elften Alarm ungelesen weg. Eine Ausnahme sind Ursachen, die sicher und bald zum Ausfall führen, etwa ein Datenträger, der in zwei Stunden voll ist.",
+      "begruendungen": [
+        "Nutzer sind betroffen, und das Budget brennt zwanzigmal so schnell wie erlaubt. Bei diesem Tempo ist es in anderthalb Tagen leer.",
+        "Hohe Last ist höchstens eine Ursache. Solange die Abrufe schnell und erfolgreich sind, nutzt der Dienst einfach seine Hardware.",
+        "Das System hat sich selbst geholfen. Den Absturz untersucht man am Tag, solange die Abrufe weiter gelingen."
+      ]
+    },
+    {
+      "typ": "code-lesen",
+      "id": "canary-verduennung",
+      "frage": "Version 1.9 bekommt als Canary 2 % des Verkehrs. Das Programm prüft einmal alle Anfragen zusammen und einmal nur den Canary. Was gibt es aus?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "struct Zaehler { double anfragen; double fehler; };",
+          "",
+          "std::string_view entscheide(Zaehler z) {",
+          "    return z.fehler / z.anfragen > 0.005 ? \"zurueck\" : \"weiter\";",
+          "}",
+          "",
+          "int main() {",
+          "    const Zaehler alt{98'000, 98};   // Version 1.8",
+          "    const Zaehler neu{2'000, 60};    // Version 1.9, Canary",
+          "    const Zaehler alle{alt.anfragen + neu.anfragen,",
+          "                       alt.fehler + neu.fehler};",
+          "    std::cout << entscheide(alle) << ' ' << entscheide(neu) << '\\n';",
+          "}"
+        ]
+      },
+      "optionen": [
+        "`weiter weiter`",
+        "`weiter zurueck`",
+        "`zurueck zurueck`"
+      ],
+      "korrekt": 1,
+      "fest": true,
+      "erklaerung": "Der kleine Canary schützt die Nutzer, **verdünnt** aber auch das Signal: 98 % gesunde Anfragen verdecken die kaputte Version. Deshalb brauchen die Metriken ein Label `version`, und die Auslieferung prüft den Canary für sich. Auf Geräteflotten gilt dasselbe für die erste Welle eines Firmware-Updates.",
+      "begruendungen": [
+        "Für alle zusammen stimmt das. Der Canary allein liegt mit 60 von 2000 aber bei 3 %, weit über der Schwelle.",
+        "Zusammen sind es 158 Fehler auf 100 000 Anfragen, rund 0,16 % und damit unter der Schwelle von 0,5 %. Der Canary allein hat 3 % und wird zurückgerollt.",
+        "Dafür müssten insgesamt mehr als 500 von 100 000 Anfragen scheitern. Es sind nur 158."
+      ],
+      "hinweis": "Rechne beide Fehlerquoten aus und vergleiche sie mit 0.005, also 0,5 %."
+    },
+    {
+      "typ": "fehler-finden",
+      "id": "canary-falscher-vergleich",
+      "frage": "Diese Prüfung läuft bei jeder Auslieferung. Als ein Netzanbieter eine Störung hatte, rollte sie ein gutes Release zurück. Welche Zeile ist schuld?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "Entscheid pruefeCanary(const Metriken& m) {",
+          "    const auto jetzt = letzte(30min);",
+          "    if (m.anfragen(\"1.9\", jetzt) < 5000) return Entscheid::Warten;",
+          "    const double neu = m.fehlerquote(\"1.9\", jetzt);",
+          "    const double alt = m.fehlerquote(\"1.8\", amVortag(jetzt));",
+          "    return neu > 2 * alt + 0.001 ? Entscheid::Zurueck",
+          "                                 : Entscheid::Ausweiten;",
+          "}"
+        ]
+      },
+      "fehlerZeile": 5,
+      "erklaerung": "Verglichen wird die neue Version von heute mit der alten von gestern. Dann wirkt jede Störung, die beide trifft, wie ein Fehler der neuen Version. Umgekehrt kann ein schlechter Vortag ein schlechtes Release verdecken. Richtig ist `m.fehlerquote(\"1.8\", jetzt)`: beide Versionen im selben Zeitraum, mit möglichst ähnlichem Verkehr. Zeile 3 ist Absicht: Aus wenigen Anfragen lässt sich keine Fehlerquote ablesen, der man trauen kann.",
+      "hinweis": "Die Störung traf Version 1.8 genauso. Warum hat die Prüfung das nicht bemerkt?"
+    },
+    {
+      "typ": "reihenfolge",
+      "id": "vorfall-ablauf",
+      "frage": "Zehn Minuten nach dem Release von Version 1.9 schlägt der Alarm an. In welcher Reihenfolge gehst du vor?",
+      "elemente": [
+        "Ausmass klären: Welche Version und wie viele Nutzer sind betroffen?",
+        "Auf Version 1.8 zurückrollen",
+        "Am SLI prüfen, ob die Fehlerquote wieder sinkt",
+        "In Core Dump und Logs die Ursache suchen, sie beheben und einen Test ergänzen",
+        "Im Postmortem Massnahmen mit Verantwortlichen und Termin festlegen"
+      ],
+      "erklaerung": "Zurückrollen kannst du, **ohne** die Ursache zu kennen: Der zeitliche Zusammenhang mit dem Release genügt als Anlass. Darum lohnt es sich, den Rollback vorher zu üben. Ohne den dritten Schritt weisst du nicht, ob es geholfen hat. Hilft es nicht, war die Annahme falsch, und du suchst die nächste Notmassnahme, etwa eine Funktion abzuschalten oder Last umzuleiten.",
+      "hinweis": "Was hilft den Nutzern am schnellsten, und woran erkennst du, dass es gewirkt hat?"
+    },
+    {
+      "typ": "fehler-finden",
+      "id": "symbole-aus-gestripptem-binary",
+      "frage": "Das Release-Skript läuft ohne Fehlermeldung durch, und das Paket soll genau so klein bleiben. Beim ersten Absturz sagt gdb zur Symboldatei aber: `No debugging symbols found`. Welche Zeile musst du ändern?",
+      "code": {
+        "sprache": "bash",
+        "datei": "release.sh",
+        "zeilen": [
+          "#!/usr/bin/env bash",
+          "set -euo pipefail",
+          "g++ -std=c++20 -O2 -g messdienst.cpp -o build/messdienst",
+          "cp build/messdienst paket/messdienst",
+          "strip --strip-all paket/messdienst",
+          "objcopy --only-keep-debug paket/messdienst symbole/messdienst.debug",
+          "readelf -n paket/messdienst | grep 'Build ID' > symbole/build-id.txt"
+        ]
+      },
+      "fehlerZeile": 6,
+      "erklaerung": "`objcopy --only-keep-debug` behält nur Symbole und Debug-Informationen. Im Paket hat `strip` sie aber gerade entfernt, die Datei ist also praktisch leer. Richtig ist `build/messdienst` als Quelle. Tückisch: Die **Build-Id** stimmt trotzdem, denn sie steht in einer eigenen Notiz, die `strip` stehen lässt. Prüfe deshalb in der Pipeline, ob die Symboldatei wirklich Debug-Informationen enthält, etwa mit `readelf -S` und der Suche nach `.debug_info`.",
+      "hinweis": "Welche der beiden Dateien, `build/messdienst` oder `paket/messdienst`, enthält nach Zeile 5 noch Debug-Informationen?"
+    },
+    {
+      "typ": "terminal-deuten",
+      "id": "build-id-zuordnen",
+      "frage": "Ein Kunde meldet: „Version 1.8 stürzt ab“, und schickt einen Core Dump. Du liest die Build-Id des abgestürzten Programms und die der archivierten Symboldateien. Welche Symbole lädst du?",
+      "terminal": {
+        "befehl": "eu-unstrip -n --core=feld.core | awk 'NR==1 {print $2}'",
+        "ausgabe": [
+          "8684c502da462b8aade77ac52064089796a68171@0x561ada2fc378",
+          "$ for v in 1.8 1.9; do echo \"$v $(readelf -n archiv/$v/messdienst.debug 2>/dev/null | grep 'Build ID')\"; done",
+          "1.8     Build ID: b40d0a139a1caaeafeaa3360bb78480bc1eee053",
+          "1.9     Build ID: 8684c502da462b8aade77ac52064089796a68171"
+        ]
+      },
+      "optionen": [
+        "Die von 1.9, denn ihre Build-Id steht auch im Core Dump",
+        "Die von 1.8, denn diese Version nennt der Kunde in der Meldung",
+        "Keine von beiden, man muss Version 1.8 mit `-g` neu bauen"
+      ],
+      "korrekt": 0,
+      "erklaerung": "Der Linker berechnet die Build-Id aus dem Inhalt des Binarys. Eine Versionsnummer in einer Meldung kann falsch sein, die Id im Core stammt direkt vom abgestürzten Programm. Legt man die Symbole unter `symbole/.build-id/86/84c502….debug` ab, findet gdb sie von selbst, sobald `set debug-file-directory` auf `symbole` zeigt: Die ersten zwei Zeichen der Id bilden den Ordner, der Rest den Dateinamen.\n\n`eu-unstrip` gehört zu den elfutils. Mit `-n --core` listet es das Programm und alle Bibliotheken, die beim Absturz geladen waren.",
+      "begruendungen": [
+        "Die Id im Core beginnt wie die von 1.9 mit `8684c502`. Abgestürzt ist also das Binary von 1.9, egal was in der Meldung steht.",
+        "Die Id von 1.8 beginnt mit `b40d0a13` und passt nicht zum Core. Mit diesen Symbolen zeigt gdb womöglich falsche Zeilen, die plausibel aussehen.",
+        "Neu bauen ist unnötig, denn passende Symbole liegen im Archiv. Ein neuer Build könnte zudem andere Adressen haben."
+      ]
+    },
+    {
+      "typ": "fehler-finden",
+      "id": "postmortem-massnahme",
+      "frage": "Du prüfst den Entwurf eines Postmortems. Welche Zeile wird den nächsten Vorfall dieser Art kaum verhindern, obwohl sie es soll?",
+      "code": {
+        "sprache": "text",
+        "datei": "postmortem-konfigdienst.txt",
+        "zeilen": [
+          "Auswirkung:  30 % der Abrufe gescheitert, 14:02 bis 14:31",
+          "Auslöser:    Version 1.9 stürzt bei einer leeren Konfigurationsdatei ab",
+          "Bemerkt:     Burn-Rate-Alarm um 14:09",
+          "Gestoppt:    Rollback auf 1.8 um 14:28",
+          "Massnahme 1: CI startet den Dienst mit leerer Datei (Team Plattform, 12. Juni)",
+          "Massnahme 2: Konfigurationen vor jedem Release sorgfältiger prüfen (alle, ab sofort)",
+          "Massnahme 3: Canary rollt bei Absturzquote über 1 % zurück (Team Betrieb, 20. Juni)"
+        ]
+      },
+      "fehlerZeile": 6,
+      "erklaerung": "„Sorgfältiger prüfen“ hat keinen Endzustand, und „alle“ heisst in der Praxis niemand. Die Zeile verlangt, dass Menschen künftig keine Fehler machen. Die Massnahmen 1 und 3 ändern dagegen das **System**: Der gleiche Fehler fällt in der CI auf oder trifft nur den Canary. Gute Massnahmen haben eine verantwortliche Stelle, einen Termin und ein prüfbares Ergebnis.",
+      "hinweis": "Stell dir vor, es ist August. Bei welchem Punkt könntest du nicht mit Ja oder Nein beantworten, ob er umgesetzt ist?"
+    },
+    {
+      "typ": "erklaeren",
+      "id": "rollout-stoppen-erklaeren",
+      "frage": "Firmware 4.2 läuft auf den ersten 1000 von 100 000 Geräten. Dort starten 40 Geräte pro Tag unerwartet neu. Bei 4.1 sind es 2 von 1000. Der Alarm auf die Neustartquote der Flotte schweigt. Ein Kollege will die Auslieferung weiterlaufen lassen, bis er die Ursache im Dump gefunden hat. Wie entscheidest du, und warum?",
+      "kernpunkte": [
+        "Version gegen Version verglichen startet 4.2 zwanzigmal so oft neu wie 4.1",
+        "Die Quote der ganzen Flotte verdünnt das Problem der kleinen Gruppe",
+        "Zuerst Auslieferung stoppen und zurückrollen, dafür braucht es keine Ursache",
+        "Dumps samt Build-Id sichern und die Ursache danach in Ruhe suchen"
+      ],
+      "musterantwort": "Ich stoppe die Auslieferung sofort und rolle die 1000 Geräte auf 4.1 zurück, denn dafür brauche ich keine Ursache. Der Vergleich der Versionen ist eindeutig: 4.2 startet zwanzigmal so oft neu wie 4.1. Der Alarm schweigt nur, weil die Quote über die ganze Flotte das Problem der kleinen Gruppe verdünnt. Dumps und Build-Id sichere ich vorher, damit der Kollege die Ursache danach in Ruhe suchen kann.",
+      "erklaerung": "Über die ganze Flotte steigt die Quote nur von 0,2 % auf rund 0,24 %. Eine Massnahme fürs Postmortem liegt damit nahe: ein Alarm, der die Neustarts pro Firmware-Version vergleicht. Am schnellsten rollen Geräte zurück, wenn die alte Firmware noch im zweiten Slot liegt (Modul 6.7).",
+      "hinweis": "Was kostet es, einen Tag zu warten, und was kostet es, zu Unrecht zu stoppen?"
+    }
+  ],
+  "praxis": "100 % ist fast nie das richtige Ziel: Jede weitere Neun kostet viel, und die Nutzer merken davon oft nichts, weil ihre eigene Verbindung öfter ausfällt. Als Senior vereinbarst du mit dem Produktteam ein SLO und was passiert, wenn das Budget leer ist. Geh die Alarme regelmässig durch und lösche jene, auf die niemand reagiert. Bei Firmware gehört die Build-Id mit `-Wl,--build-id` ins Image und in jeden Absturzbericht. Und übe den Rollback, bevor du ihn brauchst.",
+  "labor": {
+    "titel": "Ein Release-Skript, das Abstürze lesbar macht",
+    "anleitung": "Schreibe ein kleines C++-Programm `messdienst`, das bei einer leeren Eingabedatei über einen Nullzeiger abstürzt. Schreibe dazu ein eigenes `release.sh`, das eine Versionsnummer entgegennimmt und\n\n- mit `-g` baut und die Build-Id mit `readelf -n` ausliest,\n- die Debug-Symbole mit `objcopy --only-keep-debug` unter `symbole/.build-id/<2 Zeichen>/<Rest>.debug` ablegt,\n- ein gestripptes Binary nach `paket/<Version>/` legt und mit einem Fehler abbricht, falls die Symboldatei keine Sektion `.debug_info` hat.\n\nLösche danach `build/` und werte den Absturz nur mit Paket, Core Dump und `symbole/` aus.",
+    "befehle": [
+      "touch leer.txt; ulimit -c unlimited; ./release.sh 1.0 && ./paket/1.0/messdienst leer.txt",
+      "gdb -q -iex \"set debug-file-directory $PWD/symbole\" ./paket/1.0/messdienst core -ex bt -ex quit",
+      "gdb -q ./paket/1.0/messdienst core -ex bt -ex quit   # Gegenprobe ohne Archiv"
+    ],
+    "beobachtung": "Mit dem Archiv nennt `bt` Funktion, Datei und Zeile des Nullzeiger-Zugriffs. Ohne Archiv steht dort nur eine Adresse mit `??`. Ändere eine Zeile im Programm und starte `release.sh 1.1`: Es entsteht eine zweite Symboldatei unter einer anderen Build-Id, und der alte Absturz von 1.0 bleibt trotzdem lesbar. Lässt du `-g` weg, muss dein Skript abbrechen. Entsteht keine Datei `core`, leitet dein System Abstürze um (siehe `/proc/sys/kernel/core_pattern`), oft an `coredumpctl`."
+  },
+  "begriffe": [
+    {
+      "begriff": "SLI",
+      "englisch": "service level indicator",
+      "erklaerung": "Gemessene Grösse, die zeigt, was Nutzer vom Dienst spüren, z. B. der Anteil erfolgreicher Anfragen."
+    },
+    {
+      "begriff": "SLO",
+      "englisch": "service level objective",
+      "erklaerung": "Zielwert für einen SLI über einen Zeitraum, z. B. 99,9 % erfolgreiche Anfragen in 30 Tagen."
+    },
+    {
+      "begriff": "Fehlerbudget",
+      "englisch": "error budget",
+      "erklaerung": "Anteil oder Anzahl Fehler, die das SLO im Zeitraum erlaubt. Bei 99,9 % sind es 0,1 % der Anfragen."
+    },
+    {
+      "begriff": "Burn Rate",
+      "englisch": "burn rate",
+      "erklaerung": "Verhältnis der gemessenen zur erlaubten Fehlerquote. Bei 1 ist das Budget genau am Ende des Zeitraums aufgebraucht."
+    },
+    {
+      "begriff": "Canary-Auslieferung",
+      "englisch": "canary release",
+      "erklaerung": "Eine neue Version bekommt zuerst wenig Verkehr oder wenige Geräte und wird mit der alten verglichen, bevor alle sie erhalten."
+    },
+    {
+      "begriff": "Alarmmüdigkeit",
+      "englisch": "alert fatigue",
+      "erklaerung": "Abstumpfen durch zu viele unnötige Alarme, bis auch wichtige übersehen werden."
+    }
+  ],
+  "weiterlesen": [
+    {
+      "titel": "Google SRE Book: Service Level Objectives",
+      "url": "https://sre.google/sre-book/service-level-objectives/"
+    },
+    {
+      "titel": "Google SRE Workbook: Alerting on SLOs",
+      "url": "https://sre.google/workbook/alerting-on-slos/"
+    },
+    {
+      "titel": "Google SRE Workbook: Canarying Releases",
+      "url": "https://sre.google/workbook/canarying-releases/"
+    },
+    {
+      "titel": "Google SRE Workbook: Postmortem Culture",
+      "url": "https://sre.google/workbook/postmortem-culture/"
+    },
+    {
+      "titel": "GDB: Separate Debug Files",
+      "url": "https://sourceware.org/gdb/current/onlinedocs/gdb.html/Separate-Debug-Files.html"
+    }
+  ]
+}

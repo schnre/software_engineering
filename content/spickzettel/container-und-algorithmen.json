@@ -1,0 +1,780 @@
+{
+  "$schema": "../../schema/spickzettel.schema.json",
+  "id": "container-und-algorithmen",
+  "titel": "Container und Algorithmen: was wann",
+  "untertitel": "Vom Zugriffsmuster zum passenden Werkzeug",
+  "phasen": [
+    2
+  ],
+  "einleitung": "Beginne mit der häufigsten Operation: nach Position zugreifen, nach Schlüssel suchen, an einem Ende arbeiten? Daraus folgt der Container. Ohne klaren Grund dagegen ist es `std::vector`.\n\nBei Algorithmen gilt: Verlange nur so viel Ordnung, wie du brauchst, und erfülle die Vorbedingungen selbst. `n` steht für die Anzahl der Elemente. Komplexität sagt, wie der Aufwand wächst, nicht, wie lange er dauert.",
+  "entscheidung": {
+    "frage": "Was willst du tun?",
+    "zeilen": [
+      {
+        "wenn": "viele Elemente sammeln und der Reihe nach verarbeiten willst",
+        "dann": "`std::vector`",
+        "eintrag": "vector"
+      },
+      {
+        "wenn": "eine feste Anzahl Elemente brauchst, die beim Kompilieren feststeht",
+        "dann": "`std::array`",
+        "eintrag": "vector"
+      },
+      {
+        "wenn": "hinten anhängen und vorne entnehmen willst",
+        "dann": "`std::deque` oder `std::queue`",
+        "eintrag": "deque"
+      },
+      {
+        "wenn": "immer das wichtigste Element zuerst bearbeiten willst",
+        "dann": "`std::priority_queue`",
+        "eintrag": "adapter"
+      },
+      {
+        "wenn": "viele Schlüssel einzeln nachschlägst und die Reihenfolge egal ist",
+        "dann": "`std::unordered_map`",
+        "eintrag": "unordered-map"
+      },
+      {
+        "wenn": "nach Schlüssel sortiert ausgeben oder Bereiche abfragen willst",
+        "dann": "`std::map`",
+        "eintrag": "map"
+      },
+      {
+        "wenn": "eine Tabelle einmal füllst und danach nur noch liest",
+        "dann": "Sortierter Vektor / `std::flat_map`",
+        "eintrag": "flat-map"
+      },
+      {
+        "wenn": "wissen willst, ob oder wo es einen Treffer gibt",
+        "dann": "`any_of` / `find_if`",
+        "eintrag": "suchen-pruefen"
+      },
+      {
+        "wenn": "in sortierten Daten suchst",
+        "dann": "`std::lower_bound`",
+        "eintrag": "binaer-suchen"
+      },
+      {
+        "wenn": "nur die besten zehn oder den Median brauchst",
+        "dann": "`partial_sort` / `nth_element`",
+        "eintrag": "teilweise-sortieren"
+      },
+      {
+        "wenn": "alle Elemente löschen willst, die eine Bedingung erfüllen",
+        "dann": "`std::erase_if`",
+        "eintrag": "loeschen"
+      },
+      {
+        "wenn": "in einer Map etwas anlegen willst, ohne Vorhandenes zu überschreiben",
+        "dann": "`try_emplace`",
+        "eintrag": "einfuegen"
+      },
+      {
+        "wenn": "einen eigenen Typ als Schlüssel verwenden willst",
+        "dann": "`operator<=>` bzw. Hash und `==`",
+        "eintrag": "eigener-schluessel"
+      },
+      {
+        "wenn": "Verweise auf Elemente behalten willst, während sich der Container ändert",
+        "dann": "Container mit Knoten oder ID",
+        "eintrag": "stabile-verweise"
+      }
+    ]
+  },
+  "eintraege": [
+    {
+      "id": "vector",
+      "name": "`std::vector` und `std::array`",
+      "kategorie": "Folge",
+      "kurz": "Ein zusammenhängender Block. `vector` wächst auf dem Heap, `array` hat eine feste Grösse direkt im Objekt. Die erste Wahl, solange nichts dagegen spricht.",
+      "problem": "Viele gleichartige Elemente speichern und schnell durchlaufen.",
+      "wann": [
+        "`vector`: anhängen, durchlaufen, Zugriff über den Index",
+        "`array`: Anzahl steht beim Kompilieren fest, oder kein Heap erlaubt",
+        "`array` als Tabelle: Eine kleine ganze Zahl ist schon ein Index, das spart die Map"
+      ],
+      "nichtWann": [
+        "Du fügst oft vorne oder in der Mitte ein oder löschst dort",
+        "Andere Stellen halten Referenzen auf Elemente, während der Vektor wächst"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "std::vector<double> werte;",
+          "werte.reserve(1000);",
+          "werte.push_back(21.5);",
+          "",
+          "std::array<int, 26> anzahl{};",
+          "for (char c : text)",
+          "    if (c >= 'a' && c <= 'z') ++anzahl[c - 'a'];"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 2,
+            "text": "Platz für 1000 Elemente: bis dahin kein Umzug, die Grösse bleibt 0."
+          },
+          {
+            "zeile": 5,
+            "text": "`{}` setzt alle Elemente auf 0. Ohne die Klammern sind die Werte einer lokalen Variable unbestimmt."
+          },
+          {
+            "zeile": 7,
+            "text": "Der Buchstabe wird zum Index."
+          }
+        ]
+      },
+      "kosten": "Index O(1), Anhängen amortisiert O(1), Einfügen und Löschen sonst O(n). Ein Umzug macht alle Verweise ungültig.",
+      "verwandt": [
+        "deque",
+        "stabile-verweise"
+      ],
+      "lektionen": [
+        "p2-m10-l1",
+        "p2-m10-l2"
+      ]
+    },
+    {
+      "id": "deque",
+      "name": "`std::deque`",
+      "kategorie": "Folge",
+      "kurz": "Folge aus mehreren Blöcken. Wächst an beiden Enden in O(1), der Index funktioniert trotzdem.",
+      "problem": "Vorne entnehmen ist beim Vektor O(n), weil alles nachrückt.",
+      "wann": [
+        "Hinten anhängen und vorne entnehmen, dazu Zugriff per Index",
+        "Referenzen sollen das Anhängen an den Enden überleben"
+      ],
+      "nichtWann": [
+        "Du brauchst einen zusammenhängenden Block, z. B. für eine C-Schnittstelle",
+        "Einfügen in der Mitte: ebenfalls O(n)"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "std::deque<double> verlauf;",
+          "verlauf.push_back(messwert);",
+          "if (verlauf.size() > 100) verlauf.pop_front();",
+          "double aeltester = verlauf.front();"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 3,
+            "text": "`pop_front` lässt nichts nachrücken, beim Vektor wäre das `erase(begin())` mit O(n)."
+          },
+          {
+            "zeile": 4,
+            "text": "Eine Referenz auf ein Element überlebt `push_back`, ein Iterator nicht."
+          }
+        ]
+      },
+      "kosten": "Der Zugriff braucht einen Zwischenschritt mehr als beim Vektor. Auch eine leere `deque` belegt bei GCC schon Heap-Speicher.",
+      "verwandt": [
+        "vector",
+        "adapter"
+      ],
+      "lektionen": [
+        "p2-m10-l1",
+        "p2-m10-l2"
+      ]
+    },
+    {
+      "id": "map",
+      "name": "`std::map` und `std::set`",
+      "kategorie": "Nachschlagen",
+      "kurz": "Sortierter Suchbaum: `map` mit Wert, `set` nur mit Schlüssel. Suchen, Einfügen und Löschen sind garantiert O(log n).",
+      "problem": "Schlüssel nachschlagen und sie zugleich in fester Reihenfolge brauchen.",
+      "wann": [
+        "Ausgabe nach Schlüssel sortiert",
+        "Bereiche abfragen: alles zwischen zwei Schlüsseln",
+        "Kein Ausreisser erlaubt: auch der schlimmste Fall ist O(log n)"
+      ],
+      "nichtWann": [
+        "Du suchst nur einzelne Schlüssel und die Reihenfolge ist egal",
+        "Die Daten stehen nach dem Laden fest: sortierter Vektor"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "std::map<int, std::string> termine{{900, \"Standup\"}, {1030, \"Review\"}, {1400, \"Retro\"}};",
+          "auto von = termine.lower_bound(1000);",
+          "auto bis = termine.upper_bound(1400);",
+          "for (auto it = von; it != bis; ++it) std::cout << it->second << ' ';"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 2,
+            "text": "Die Memberfunktion benutzt den Baum. `std::lower_bound` müsste sich Schritt für Schritt vorarbeiten."
+          },
+          {
+            "zeile": 4,
+            "text": "Ausgabe: `Review Retro`"
+          }
+        ]
+      },
+      "kosten": "Ein eigener Heap-Knoten pro Element. Der Schlüssel braucht eine strenge schwache Ordnung, z. B. ein `operator<=>`.",
+      "verwandt": [
+        "unordered-map",
+        "flat-map",
+        "einfuegen"
+      ],
+      "lektionen": [
+        "p2-m10-l1",
+        "p2-m10-l4"
+      ]
+    },
+    {
+      "id": "unordered-map",
+      "name": "`std::unordered_map` und `std::unordered_set`",
+      "kategorie": "Nachschlagen",
+      "kurz": "Hash-Tabelle ohne feste Reihenfolge. Suchen, Einfügen und Löschen sind im Schnitt O(1).",
+      "problem": "Sehr viele Schlüssel, die nur einzeln nachgeschlagen werden.",
+      "wann": [
+        "Viele Einträge, Zugriff nur über den genauen Schlüssel",
+        "Schon gesehene Elemente merken, statt jedes Mal zu suchen"
+      ],
+      "nichtWann": [
+        "Die Reihenfolge beim Durchlaufen ist sichtbar, z. B. in Berichten oder Tests",
+        "Nur eine Handvoll Einträge: Ein Vektor ist oft schneller"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "std::unordered_set<int> gesehen;",
+          "gesehen.reserve(eingabe.size());",
+          "for (int x : eingabe)",
+          "    if (!gesehen.insert(x).second) std::cout << x << \" doppelt\\n\";"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 2,
+            "text": "Legt genug Buckets an, das spart die Rehashes beim Füllen."
+          },
+          {
+            "zeile": 4,
+            "text": "`insert` sagt mit `second`, ob das Element neu war. Eine Suche genügt."
+          }
+        ]
+      },
+      "kosten": "Im schlimmsten Fall O(n), wenn der Hash schlecht verteilt. Ein Rehash macht Iteratoren ungültig, Referenzen nicht.",
+      "verwandt": [
+        "map",
+        "eigener-schluessel",
+        "flat-map"
+      ],
+      "lektionen": [
+        "p2-m10-l1",
+        "p2-m10-l2",
+        "p2-m10-l4"
+      ]
+    },
+    {
+      "id": "flat-map",
+      "name": "Sortierter `std::vector` und `std::flat_map`",
+      "kategorie": "Nachschlagen",
+      "kurz": "Schlüssel und Werte liegen sortiert am Stück. Gesucht wird binär, ohne Knoten. `std::flat_map` gibt es seit C++23.",
+      "problem": "Eine Tabelle wird einmal gefüllt und danach sehr oft gelesen.",
+      "wann": [
+        "Selten ändern, oft suchen",
+        "Kleine bis mittlere Tabellen",
+        "Durchlaufen in sortierter Reihenfolge"
+      ],
+      "nichtWann": [
+        "Laufendes Einfügen und Löschen: jedes Mal O(n)",
+        "Verweise auf Elemente sollen Änderungen überleben"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "std::vector<std::pair<std::string, int>> grenzen = lade();",
+          "std::ranges::sort(grenzen);",
+          "auto it = std::ranges::lower_bound(grenzen, name, {}, &std::pair<std::string, int>::first);",
+          "bool da = it != grenzen.end() && it->first == name;"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 2,
+            "text": "Einmal nach dem Laden. Paare vergleichen zuerst den Schlüssel."
+          },
+          {
+            "zeile": 3,
+            "text": "Die Projektion am Ende sagt: Vergleiche nur den Schlüssel, nicht das ganze Paar."
+          },
+          {
+            "zeile": 4,
+            "text": "`lower_bound` liefert nur die Stelle, ob der Schlüssel dort liegt, musst du prüfen."
+          }
+        ]
+      },
+      "kosten": "Suchen O(log n), Einfügen O(n). `std::flat_map` braucht eine neue Bibliothek, GCC 13 und Clang 18 liefern sie noch nicht.",
+      "verwandt": [
+        "map",
+        "binaer-suchen"
+      ],
+      "lektionen": [
+        "p2-m10-l4",
+        "p5-m4-l3"
+      ]
+    },
+    {
+      "id": "adapter",
+      "name": "`stack`, `queue`, `priority_queue`",
+      "kategorie": "Adapter",
+      "kurz": "Engere Schnittstelle über einem Container. Sichtbar ist nur das Element, das als Nächstes dran ist.",
+      "problem": "Eine Warteschlange als `deque` erlaubt jedem, in der Mitte zu ändern.",
+      "wann": [
+        "`queue`: in der Reihenfolge des Eintreffens",
+        "`stack`: das Neueste zuerst, z. B. Rückgängig machen",
+        "`priority_queue`: immer das Wichtigste zuerst"
+      ],
+      "nichtWann": [
+        "Du musst alle Elemente durchlaufen oder eines aus der Mitte entfernen",
+        "Mehrere Threads greifen zu: Dann brauchst du zusätzlich einen Mutex"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "std::priority_queue<int, std::vector<int>, std::greater<>> fristen;",
+          "fristen.push(30);",
+          "fristen.push(10);",
+          "std::cout << fristen.top();",
+          "fristen.pop();"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Mit `std::greater<>` liegt das kleinste Element oben, ohne Angabe das grösste."
+          },
+          {
+            "zeile": 4,
+            "text": "Ausgabe: `10`"
+          },
+          {
+            "zeile": 5,
+            "text": "`pop()` gibt nichts zurück, vorher mit `top()` lesen."
+          }
+        ]
+      },
+      "kosten": "`queue` und `stack`: O(1). `priority_queue`: `top` O(1), `push` und `pop` O(log n).",
+      "verwandt": [
+        "deque",
+        "teilweise-sortieren"
+      ],
+      "lektionen": [
+        "p2-m10-l1"
+      ]
+    },
+    {
+      "id": "suchen-pruefen",
+      "name": "`find_if`, `any_of`, `all_of`, `count_if`",
+      "kategorie": "Algorithmus",
+      "kurz": "Fragen an eine Folge: Wo ist der erste Treffer, gibt es einen, gilt es für alle, wie viele sind es?",
+      "problem": "Schleifen mit Merkvariablen und `break`, bei denen man die Frage erst herauslesen muss.",
+      "wann": [
+        "Unsortierte Daten mit einer Bedingung durchsuchen",
+        "Eine Bedingung in einem `if` klar benennen"
+      ],
+      "nichtWann": [
+        "In `map` oder `set` nach dem Schlüssel suchen: deren `find` benutzt den Aufbau",
+        "Innerhalb einer weiteren Schleife über viele Elemente: zusammen O(n²)"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "auto it = std::find_if(pakete.begin(), pakete.end(),",
+          "                       [](const Paket& p) { return p.kilo > 30; });",
+          "if (it != pakete.end()) std::cout << it->ort;",
+          "bool alle = std::all_of(pakete.begin(), pakete.end(),",
+          "                        [](const Paket& p) { return p.bezahlt; });"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 3,
+            "text": "Ohne Treffer ist `it` gleich `end()`. Erst prüfen, dann benutzen."
+          },
+          {
+            "zeile": 4,
+            "text": "Bei einer leeren Folge ist `all_of` wahr und `any_of` falsch."
+          }
+        ]
+      },
+      "kosten": "Höchstens ein Durchgang, O(n). `find_if`, `any_of` und `all_of` hören früher auf, `count_if` nie.",
+      "verwandt": [
+        "binaer-suchen",
+        "umwandeln-summieren"
+      ],
+      "lektionen": [
+        "p2-m10-l2",
+        "p2-m10-l3"
+      ]
+    },
+    {
+      "id": "umwandeln-summieren",
+      "name": "`transform` und `accumulate`",
+      "kategorie": "Algorithmus",
+      "kurz": "Aus jedem Element ein neues machen, oder alle Elemente zu einem Wert zusammenfassen.",
+      "problem": "Schleifen, die gleichzeitig umwandeln, sammeln und rechnen.",
+      "wann": [
+        "Eine Folge in eine andere gleicher Länge umwandeln",
+        "Summen, Produkte, Verkettungen"
+      ],
+      "nichtWann": [
+        "Die Umwandlung hat Nebenwirkungen, die von der Reihenfolge abhängen: Dann ist eine Schleife klarer",
+        "Mehrere Stufen hintereinander: Views aus C++20 sind besser lesbar"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "std::vector<std::string> orte;",
+          "std::transform(pakete.begin(), pakete.end(), std::back_inserter(orte),",
+          "               [](const Paket& p) { return p.ort; });",
+          "double kilo = std::accumulate(pakete.begin(), pakete.end(), 0.0,",
+          "                              [](double s, const Paket& p) { return s + p.kilo; });"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 2,
+            "text": "`back_inserter` hängt an. `orte.begin()` wäre UB, der Vektor ist noch leer."
+          },
+          {
+            "zeile": 4,
+            "text": "Der Startwert bestimmt den Typ: `0` rechnet in `int` und schneidet ab, `0.0` in `double`."
+          }
+        ]
+      },
+      "kosten": "Ein Durchgang, O(n). `accumulate` steht im Header `<numeric>`, nicht in `<algorithm>`.",
+      "verwandt": [
+        "suchen-pruefen"
+      ],
+      "lektionen": [
+        "p2-m10-l3",
+        "p3-m2-l2"
+      ]
+    },
+    {
+      "id": "sortieren",
+      "name": "`sort` und `stable_sort`",
+      "kategorie": "Algorithmus",
+      "kurz": "Sortiert den ganzen Bereich. `stable_sort` erhält die Reihenfolge gleicher Elemente.",
+      "problem": "Selbst geschriebene Sortierungen und Vergleiche, die bei Gleichstand falsch antworten.",
+      "wann": [
+        "`sort`: Die Reihenfolge unter Gleichen ist egal",
+        "`stable_sort`: nacheinander nach mehreren Kriterien sortieren"
+      ],
+      "nichtWann": [
+        "`std::list`: hat eine eigene Funktion `sort()`",
+        "Nur die ersten paar oder ein einzelner Rang interessieren",
+        "Der Vergleich benutzt `<=` oder verknüpft Felder mit `||`: UB"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "std::sort(personen.begin(), personen.end(),",
+          "          [](const Person& a, const Person& b) {",
+          "              return std::tie(a.nachname, a.vorname) < std::tie(b.nachname, b.vorname);",
+          "          });"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Braucht random-access-Iteratoren: `vector`, `deque`, `array`."
+          },
+          {
+            "zeile": 3,
+            "text": "`std::tie` vergleicht Feld für Feld und ergibt immer eine gültige Ordnung."
+          }
+        ]
+      },
+      "kosten": "O(n log n) Vergleiche. `stable_sort` braucht zusätzlichen Speicher und ohne diesen mehr Vergleiche.",
+      "verwandt": [
+        "teilweise-sortieren",
+        "binaer-suchen"
+      ],
+      "lektionen": [
+        "p2-m10-l2",
+        "p2-m10-l3"
+      ]
+    },
+    {
+      "id": "teilweise-sortieren",
+      "name": "`partial_sort` und `nth_element`",
+      "kategorie": "Algorithmus",
+      "kurz": "Ordnet nur so viel wie nötig: die ersten k Elemente oder genau eine Position.",
+      "problem": "Eine Million Werte sortieren, um zehn davon oder den Median zu bekommen.",
+      "wann": [
+        "`partial_sort`: die besten k in Rangfolge",
+        "`nth_element`: Median, Perzentile oder die besten k ohne Rangfolge"
+      ],
+      "nichtWann": [
+        "Die Reihenfolge des Originals wird noch gebraucht: erst kopieren oder `partial_sort_copy`",
+        "k ist fast so gross wie n: Dann ist `sort` einfacher und schneller"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "std::partial_sort(zeiten.begin(), zeiten.begin() + 10, zeiten.end(), std::greater<>());",
+          "",
+          "auto mitte = zeiten.begin() + zeiten.size() / 2;",
+          "std::nth_element(zeiten.begin(), mitte, zeiten.end());",
+          "double median = *mitte;"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Die zehn grössten stehen danach vorne, absteigend. Der Vektor muss mindestens zehn Elemente haben."
+          },
+          {
+            "zeile": 4,
+            "text": "Danach steht an `mitte` genau der Wert, der beim Sortieren dort stünde."
+          }
+        ]
+      },
+      "kosten": "`partial_sort` etwa n · log k Vergleiche, `nth_element` im Schnitt O(n). Der Rest ist danach ungeordnet.",
+      "verwandt": [
+        "sortieren",
+        "adapter"
+      ],
+      "lektionen": [
+        "p2-m10-l3"
+      ]
+    },
+    {
+      "id": "binaer-suchen",
+      "name": "`lower_bound` und `binary_search`",
+      "kategorie": "Algorithmus",
+      "kurz": "Sucht in sortierten Daten durch Halbieren. `lower_bound` liefert die erste Stelle, die nicht kleiner ist.",
+      "problem": "Eine sortierte Folge trotzdem Element für Element durchsuchen.",
+      "wann": [
+        "Sortierter Vektor, der oft durchsucht wird",
+        "Die Stelle zum Einfügen finden, damit die Folge sortiert bleibt"
+      ],
+      "nichtWann": [
+        "Die Daten sind nicht oder nach einem anderen Vergleich sortiert: falsche Ergebnisse ohne Warnung",
+        "`std::map` und `std::set`: Nimm die gleichnamige Memberfunktion"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "auto it = std::lower_bound(ids.begin(), ids.end(), id);",
+          "if (it == ids.end() || *it != id)",
+          "    ids.insert(it, id);"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "`ids` muss aufsteigend sortiert sein."
+          },
+          {
+            "zeile": 3,
+            "text": "Fügt die ID an der richtigen Stelle ein, wenn sie noch fehlt."
+          }
+        ]
+      },
+      "kosten": "O(log n) Vergleiche. Ohne random-access-Iteratoren kommen O(n) Schritte dazu.",
+      "verwandt": [
+        "flat-map",
+        "sortieren"
+      ],
+      "lektionen": [
+        "p2-m10-l3"
+      ]
+    },
+    {
+      "id": "loeschen",
+      "name": "`erase_if`, `erase` und `unique`",
+      "kategorie": "Ändern",
+      "kurz": "Elemente entfernen, ohne ungültige Iteratoren zu benutzen. Algorithmen verschieben nur, löschen kann nur der Container.",
+      "problem": "Lösch-Schleifen, die Elemente überspringen oder auf gelöschte zugreifen.",
+      "wann": [
+        "`std::erase_if`: alles löschen, was eine Bedingung erfüllt",
+        "`it = c.erase(it)`: Beim Löschen passiert noch etwas anderes",
+        "`unique` nach `sort`: Doppelte entfernen"
+      ],
+      "nichtWann": [
+        "`std::remove_if` allein: Die Grösse bleibt, am Ende stehen Reste",
+        "`erase(it)`, ohne zu prüfen, ob `it` gleich `end()` ist"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "std::erase_if(sitzungen, [](const auto& eintrag) { return eintrag.second.abgelaufen(); });",
+          "",
+          "std::sort(ids.begin(), ids.end());",
+          "ids.erase(std::unique(ids.begin(), ids.end()), ids.end());"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Seit C++20 für alle Standardcontainer. Bei einer Map ist das Element ein Paar."
+          },
+          {
+            "zeile": 3,
+            "text": "`unique` vergleicht nur Nachbarn, deshalb zuerst sortieren."
+          },
+          {
+            "zeile": 4,
+            "text": "`unique` schiebt nach vorne, `erase` schneidet den Rest ab."
+          }
+        ]
+      },
+      "kosten": "`erase_if` ist beim Vektor ein einziger Durchgang. Einzelne `erase`-Aufrufe in einer Schleife sind dort zusammen O(n²).",
+      "verwandt": [
+        "stabile-verweise",
+        "sortieren"
+      ],
+      "lektionen": [
+        "p2-m10-l2",
+        "p2-m10-l3",
+        "p2-m6-l2"
+      ]
+    },
+    {
+      "id": "einfuegen",
+      "name": "`try_emplace`, `insert_or_assign`, `contains`",
+      "kategorie": "Ändern",
+      "kurz": "Bei Maps genau sagen, was gelten soll, wenn der Schlüssel fehlt oder schon da ist.",
+      "problem": "`m[k]` beim Nachschauen: Es legt fehlende Schlüssel an und lässt die Map wachsen.",
+      "wann": [
+        "`try_emplace`: nur anlegen, wenn der Schlüssel fehlt",
+        "`insert_or_assign`: anlegen oder überschreiben",
+        "`find` oder `contains`: nur nachschauen"
+      ],
+      "nichtWann": [
+        "Zählen und Sammeln: Dort ist `++m[k]` genau richtig",
+        "Erst `contains`, dann `m[k]`: Das sucht zweimal, besser `find`"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "auto [it, neu] = m.try_emplace(\"temp\", 80);",
+          "m.insert_or_assign(\"temp\", 90);",
+          "if (auto f = m.find(\"druck\"); f != m.end()) std::cout << f->second;",
+          "std::cout << m.size();"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "`neu` ist `true`, wenn eingefügt wurde. `it` zeigt in jedem Fall auf den Eintrag."
+          },
+          {
+            "zeile": 3,
+            "text": "Der Schlüssel fehlt, also keine Ausgabe, und nichts wird angelegt."
+          },
+          {
+            "zeile": 4,
+            "text": "Ausgabe: `1`, wenn die Map vorher leer war."
+          }
+        ]
+      },
+      "kosten": "Je eine Suche: O(log n) bei `map`, im Schnitt O(1) bei `unordered_map`.",
+      "verwandt": [
+        "map",
+        "unordered-map"
+      ],
+      "lektionen": [
+        "p2-m10-l4"
+      ]
+    },
+    {
+      "id": "eigener-schluessel",
+      "name": "Eigene Schlüsseltypen",
+      "kategorie": "Nachschlagen",
+      "kurz": "`map` braucht eine Ordnung, `unordered_map` Hash und Gleichheit, die zusammenpassen.",
+      "problem": "Compilerfehler tief in der Bibliothek, oder Einträge, die da sind und trotzdem nicht gefunden werden.",
+      "wann": [
+        "Zusammengesetzte Schlüssel, z. B. Koordinaten oder Kennung mit Version"
+      ],
+      "nichtWann": [
+        "Ein `std::pair` oder `std::tuple` genügt für die Map schon: Beide haben eine Ordnung",
+        "Der Hash benutzt ein Feld, das `==` nicht vergleicht: gleiche Schlüssel in verschiedenen Buckets"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "struct Punkt {",
+          "    int x, y;",
+          "    auto operator<=>(const Punkt&) const = default;",
+          "};",
+          "struct PunktHash {",
+          "    std::size_t operator()(const Punkt& p) const {",
+          "        return std::hash<int>{}(p.x) * 31 + std::hash<int>{}(p.y);",
+          "    }",
+          "};",
+          "std::map<Punkt, int> sortiert;",
+          "std::unordered_map<Punkt, int, PunktHash> verteilt;"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 3,
+            "text": "Liefert `<` für die Map und bringt `==` für die Hash-Tabelle gleich mit."
+          },
+          {
+            "zeile": 7,
+            "text": "Einfache Kombination. `x ^ y` wäre schlecht: Alle Punkte mit `x == y` hätten den Hash 0."
+          }
+        ]
+      },
+      "kosten": "Ein schlechter Hash macht aus O(1) ein O(n), ohne dass ein Test fehlschlägt. `bucket_size()` zeigt es.",
+      "verwandt": [
+        "map",
+        "unordered-map"
+      ],
+      "lektionen": [
+        "p2-m10-l4",
+        "p3-m3-l1"
+      ]
+    },
+    {
+      "id": "stabile-verweise",
+      "name": "Stabile Verweise: `std::list`, `std::map`, `unique_ptr`",
+      "kategorie": "Gültigkeit",
+      "kurz": "Liegt jedes Element in einem eigenen Knoten, behält es seine Adresse, bis es gelöscht wird.",
+      "problem": "Gespeicherte Referenzen, die nach einem `push_back` in freigegebenen Speicher zeigen.",
+      "wann": [
+        "Andere Objekte merken sich Elemente, während sich der Container noch ändert",
+        "`std::list`: Knoten mit `splice` umhängen, z. B. in einem LRU-Cache"
+      ],
+      "nichtWann": [
+        "Ein Index oder eine ID genügt: Beides hängt nicht an einer Adresse",
+        "`std::list`, nur weil du in der Mitte einfügst: Die Stelle zu finden ist O(n)"
+      ],
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "std::map<int, Dokument> offen;",
+          "Dokument& erstes = offen[1];",
+          "offen[2];",
+          "erstes.titel = \"Entwurf\";",
+          "",
+          "std::vector<std::unique_ptr<Dokument>> liste;",
+          "",
+          "std::list<int> wartend{1, 2, 3}, fertig;",
+          "auto it = std::next(wartend.begin());",
+          "fertig.splice(fertig.end(), wartend, it);"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 3,
+            "text": "Fügt einen zweiten Knoten ein. `erstes` bleibt gültig, bis Schlüssel 1 gelöscht wird."
+          },
+          {
+            "zeile": 6,
+            "text": "Beim Umzug wandern nur die Zeiger, die Dokumente behalten ihre Adresse."
+          },
+          {
+            "zeile": 10,
+            "text": "Hängt den Knoten mit der 2 ohne Kopie um. `it` ist weiter gültig und gehört jetzt zu `fertig`."
+          }
+        ]
+      },
+      "kosten": "Eine Allokation pro Element, und das Durchlaufen wird langsamer, weil die Elemente verstreut liegen.",
+      "verwandt": [
+        "vector",
+        "map"
+      ],
+      "lektionen": [
+        "p2-m10-l2",
+        "p2-m10-l1"
+      ]
+    }
+  ]
+}

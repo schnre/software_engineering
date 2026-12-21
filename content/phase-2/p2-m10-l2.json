@@ -1,0 +1,378 @@
+{
+  "$schema": "../../schema/lesson.schema.json",
+  "id": "p2-m10-l2",
+  "phase": 2,
+  "modul": "2.10 Container, Iteratoren und Algorithmen",
+  "titel": "Iteratoren und ihre Gültigkeit",
+  "lernziele": [
+    "Mit halboffenen Bereichen und Iterator-Kategorien arbeiten",
+    "Aus dem Aufbau eines Containers ableiten, welche Verweise eine Änderung überleben",
+    "Elemente in Schleifen sicher löschen"
+  ],
+  "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Algorithmen wie `std::find` kennen keinen Container, nur Iteratoren. So funktioniert einer für alle. Der Preis: Ein Iterator merkt nicht, wenn sich der Container unter ihm ändert. Wer ihn dann weiterbenutzt, bekommt Fehler, die nur manchmal auftreten.",
+    "kern": "Ein **Iterator** ist eine Position. Zwei davon bilden einen **halboffenen Bereich** `[begin, end)`: `begin` zeigt auf das erste Element, `end` **hinter** das letzte. `end` dient nur zum Vergleichen, dort liegt kein Element.\n\nWas ein Iterator kann, legt seine **Kategorie** (iterator category) fest, und die folgt aus dem Aufbau: Im zusammenhängenden Block springt man direkt, bei Knoten nur zum Nachbarn.\n\nÄnderst du den Container, können Iteratoren und Referenzen **ungültig** werden. Auch das folgt aus dem Aufbau:\n\n- Im **Block** rücken Elemente nach, oder alle ziehen in einen neuen Block um. Was sich bewegt hat, liegt nicht mehr an der alten Adresse.\n- Ein **eigener Knoten** bleibt am Platz, bis genau dieses Element gelöscht wird.\n- In einer **Hash-Tabelle** bleiben die Knoten liegen, aber beim Vergrössern (**Rehash**) ändert sich der Weg von einem zum nächsten.",
+    "tabelle": {
+      "kopf": [
+        "Kategorie",
+        "Kann",
+        "Beispiele"
+      ],
+      "zeilen": [
+        [
+          "forward",
+          "`++`",
+          "`unordered_map`, `forward_list`"
+        ],
+        [
+          "bidirectional",
+          "`++`, `--`",
+          "`list`, `map`, `set`"
+        ],
+        [
+          "random access",
+          "dazu `it + 5`, `b - a`, `<`, alles in O(1)",
+          "`vector`, `deque`, `array`"
+        ]
+      ]
+    },
+    "merksatz": "Frag bei jeder Änderung am Container: Wandert das Element, oder ändert sich nur der Weg dorthin?",
+    "spickzettel": [
+      "container-und-algorithmen"
+    ]
+  },
+  "schritte": [
+    {
+      "typ": "code-lesen",
+      "id": "halboffener-bereich",
+      "frage": "Was gibt dieser Code aus?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "std::vector<int> v{10, 20, 30, 40, 50};",
+          "auto von = v.begin() + 1;",
+          "auto bis = v.begin() + 4;",
+          "std::cout << std::accumulate(von, bis, 0) << ' ' << (bis - von);"
+        ]
+      },
+      "optionen": [
+        "`140 4`",
+        "`90 3`",
+        "`60 3`"
+      ],
+      "korrekt": 1,
+      "erklaerung": "`std::accumulate` summiert alle Elemente eines Bereichs, beginnend beim Startwert 0. Der halboffene Bereich hat zwei praktische Folgen: `bis - von` ist ohne Korrektur um eins die Länge, und zwei Bereiche `[a, b)` und `[b, c)` schliessen lückenlos aneinander an.",
+      "begruendungen": [
+        "Dann gehörte das Element bei `bis` noch dazu. Der Bereich ist aber halboffen und hört davor auf.",
+        "`von` steht auf der 20, `bis` auf der 50, und `bis` gehört nicht mehr dazu: 20 + 30 + 40 = 90. Die Differenz der Iteratoren ist deshalb genau die Anzahl der Elemente.",
+        "Das wären die ersten drei Elemente. `begin() + 1` zeigt aber schon auf das zweite, denn `begin()` selbst ist das erste."
+      ],
+      "hinweis": "Auf welche Zahl zeigt `v.begin()`? Und gehört das Element, auf das `bis` zeigt, noch dazu?"
+    },
+    {
+      "typ": "terminal-deuten",
+      "id": "sort-mit-list",
+      "frage": "Der Aufruf `std::sort(werte.begin(), werte.end())` für eine `std::list<int> werte` scheitert mit einer langen Meldung, hier gekürzt. Was ist die Ursache?",
+      "terminal": {
+        "befehl": "g++ -std=c++20 sortieren.cpp",
+        "ausgabe": [
+          "/usr/include/c++/13/bits/stl_algo.h:1948:50: error: no match for 'operator-'",
+          "  (operand types are 'std::_List_iterator<int>' and 'std::_List_iterator<int>')",
+          " 1948 |                                 std::__lg(__last - __first) * 2,",
+          "      |                                           ~~~~~~~^~~~~~~~~"
+        ]
+      },
+      "optionen": [
+        "Es fehlt `#include <list>`, deshalb kennt der Compiler die Liste nicht",
+        "`std::sort` will Elemente voneinander abziehen, das kann `int` nicht",
+        "`std::sort` rechnet mit Abständen, Listen-Iteratoren gehen nur schrittweise"
+      ],
+      "korrekt": 2,
+      "erklaerung": "Der Fehler liegt im eigenen Aufruf, gemeldet wird er tief in der Bibliothek. Listen bringen deshalb eine eigene Funktion mit: `werte.sort()` hängt nur Knoten um. Auch `std::next(it, 5)` funktioniert mit jedem Iterator, braucht bei einer Liste aber fünf einzelne Schritte.",
+      "begruendungen": [
+        "Dann wäre schon die Deklaration von `werte` ein Fehler. Der Compiler kennt den Iterator-Typ sogar beim Namen: `_List_iterator<int>`.",
+        "`int` kann man abziehen. Die Meldung nennt als Operanden aber Iteratoren (`_List_iterator<int>`), nicht die Elemente.",
+        "Der Sortieralgorithmus springt zu beliebigen Positionen und braucht dafür random-access-Iteratoren mit `last - first`. Ein Listen-Iterator kennt nur `++` und `--`."
+      ]
+    },
+    {
+      "typ": "erklaerung",
+      "id": "invalidierung-tabelle",
+      "titel": "Wer überlebt welche Änderung?",
+      "text": "Eine **Referenz** oder ein Zeiger braucht nur das Element selbst. Ein **Iterator** braucht zusätzlich den Weg zum nächsten. Deshalb können Referenzen eine Änderung überleben, die Iteratoren zerstört.\n\n„Ungültig“ heisst: nicht mehr benutzen, auch nicht für `++` oder einen Vergleich. Neu holen ist erlaubt.",
+      "tabelle": {
+        "kopf": [
+          "Container",
+          "Einfügen macht ungültig",
+          "Löschen macht ungültig"
+        ],
+        "zeilen": [
+          [
+            "`vector`",
+            "bei einem Umzug alles, sonst alles ab der Einfügestelle",
+            "alles ab der Löschstelle"
+          ],
+          [
+            "`deque`",
+            "an den Enden: alle Iteratoren, aber keine Referenzen; in der Mitte: alles",
+            "an den Enden: nur das gelöschte Element (hinten auch `end()`); in der Mitte: alles"
+          ],
+          [
+            "`list`, `map`, `set`",
+            "nichts",
+            "nur das gelöschte Element"
+          ],
+          [
+            "`unordered_map`, `unordered_set`",
+            "bei einem Rehash alle Iteratoren, nie Referenzen",
+            "nur das gelöschte Element"
+          ]
+        ]
+      }
+    },
+    {
+      "typ": "code-lesen",
+      "id": "verweise-nach-einfuegen",
+      "frage": "Nach diesem Code werden in jeden Container 1000 weitere Elemente eingefügt: in `v`, `d` und `l` mit `push_back`, in `m` mit neuen Schlüsseln. Welche Verweise sind danach noch gültig?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "std::vector<int> v{1, 2, 3};",
+          "std::deque<int> d{1, 2, 3};",
+          "std::list<int> l{1, 2, 3};",
+          "std::unordered_map<int, int> m{{1, 10}, {2, 20}};",
+          "",
+          "int& rv = v.front();",
+          "int& rd = d.front();",
+          "auto il = l.begin();",
+          "int& rm = m.at(1);",
+          "auto im = m.find(1);"
+        ]
+      },
+      "optionen": [
+        "`rv`, die Referenz in den `vector`",
+        "`rd`, die Referenz in die `deque`",
+        "`il`, der Iterator in die `list`",
+        "`rm`, die Referenz in die `unordered_map`",
+        "`im`, der Iterator in die `unordered_map`"
+      ],
+      "korrekt": [
+        1,
+        2,
+        3
+      ],
+      "fest": true,
+      "erklaerung": "Zwei Fragen genügen: Wandert das Element selbst? Dann ist alles ungültig (`vector`). Ändert sich nur der Weg dorthin? Dann trifft es nur die Iteratoren (`deque` an den Enden, `unordered_map` beim Rehash).",
+      "begruendungen": [
+        "Drei Elemente plus 1000 neue passen nicht in den alten Block. Der Vektor zieht um, und `rv` zeigt in freigegebenen Speicher.",
+        "Beim Anhängen legt die `deque` neue Blöcke an, die alten Elemente bleiben an ihrem Platz. Iteratoren wären dagegen ungültig.",
+        "Jedes Element ist ein eigener Knoten. Neue Knoten werden angehängt, der erste bleibt, wo er ist, samt seinem Weg zum nächsten.",
+        "Ein Rehash hängt die Knoten in neue Buckets um, verschiebt sie aber nicht im Speicher. Die Referenz auf das Element bleibt gültig.",
+        "Bei 1000 neuen Schlüsseln kommt es zum Rehash. Danach ist die Reihenfolge der Buckets eine andere und jeder alte Iterator ungültig."
+      ],
+      "hinweis": "Frag bei jedem Container zuerst, ob das alte Element beim Einfügen seinen Platz im Speicher verlässt."
+    },
+    {
+      "typ": "code-lesen",
+      "id": "insert-trotz-reserve",
+      "frage": "Welche der beiden Referenzen darfst du nach der letzten Zeile noch benutzen?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "std::vector<int> v{1, 2, 3};",
+          "v.reserve(100);",
+          "int& erste = v.front();",
+          "int& letzte = v.back();",
+          "v.insert(v.begin() + 1, 99);"
+        ]
+      },
+      "optionen": [
+        "Beide, denn `reserve` verhindert den Umzug",
+        "Keine, denn `insert` macht alles ungültig",
+        "Nur `erste`, denn sie liegt vor der Einfügestelle"
+      ],
+      "korrekt": 2,
+      "erklaerung": "`reserve` schützt nur vor dem Umzug, nicht vor dem Nachrücken. An der Stelle, auf die `letzte` zeigt, liegt jetzt die 2 statt der 3. Das Programm stürzt nicht ab, es rechnet still mit dem falschen Element. Solche Fehler findet auch der AddressSanitizer nicht, weil der Speicher noch gültig ist.",
+      "begruendungen": [
+        "Der Umzug entfällt tatsächlich. Trotzdem rücken alle Elemente ab der Einfügestelle weiter, und `letzte` steht dahinter.",
+        "Das gilt nur bei einem Umzug. Ohne Umzug bleibt alles vor der Einfügestelle unberührt.",
+        "Die Kapazität reicht, es gibt also keinen Umzug. Was vor der Einfügestelle liegt, bleibt am Platz, alles dahinter rückt weiter."
+      ],
+      "hinweis": "Zwei Dinge können ein Element bewegen: ein neuer Block und das Nachrücken. Welches davon schliesst `reserve` aus?"
+    },
+    {
+      "typ": "code-lesen",
+      "id": "map-erase-schleife",
+      "frage": "Ein Kollege verteidigt diese Schleife: „Bei `std::map` bleiben Iteratoren beim Löschen gültig.“ Was stimmt?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "std::map<int, Sitzung> sitzungen = lade();",
+          "for (auto it = sitzungen.begin(); it != sitzungen.end(); ++it) {",
+          "    if (it->second.abgelaufen())",
+          "        sitzungen.erase(it);",
+          "}"
+        ]
+      },
+      "optionen": [
+        "Er hat recht: Beim Löschen ist nur der `std::vector` heikel",
+        "Kein UB, aber nach jedem Löschen wird ein Element übersprungen",
+        "`it` zeigt auf das gelöschte Element, also ist `++it` UB"
+      ],
+      "korrekt": 2,
+      "erklaerung": "Tückisch ist, dass der Code oft trotzdem durchläuft, weil der freigegebene Knoten noch die alten Werte enthält. Mit GCC 13 schweigt hier sogar der AddressSanitizer: `++it` läuft in der Bibliothek, die er nicht mit Prüfcode versehen hat. Der Debug-Modus von libstdc++, `-D_GLIBCXX_DEBUG`, meldet dagegen sofort `attempt to increment a singular iterator`.",
+      "begruendungen": [
+        "Beim Vektor sind mehr Iteratoren betroffen. Der Iterator auf das gelöschte Element ist aber bei jedem Container ungültig.",
+        "Überspringen passt zu Containern, bei denen Elemente nachrücken. In der Map rückt nichts, `it` zeigt auf einen freigegebenen Knoten.",
+        "Bei `std::map` wird genau ein Iterator ungültig, und das ist ausgerechnet `it`. Für `++it` müsste er den freigegebenen Knoten lesen."
+      ],
+      "hinweis": "Welcher eine Iterator wird beim Löschen aus einer `std::map` ungültig, und womit macht die Schleife weiter?"
+    },
+    {
+      "typ": "lueckentext",
+      "id": "sicher-loeschen",
+      "frage": "Ergänze die sichere Lösch-Schleife. Das Muster funktioniert mit `vector`, `deque`, `list`, `map` und `unordered_map` gleich.",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "for (auto it = sitzungen.begin(); it != sitzungen.end(); ) {",
+          "    if (it->second.abgelaufen())",
+          "        {{?}} = sitzungen.{{?}}(it);",
+          "    else",
+          "        {{?}};",
+          "}"
+        ]
+      },
+      "luecken": [
+        {
+          "loesungen": [
+            "it"
+          ]
+        },
+        {
+          "loesungen": [
+            "erase"
+          ]
+        },
+        {
+          "loesungen": [
+            "++it",
+            "it++",
+            "it = std::next(it)"
+          ]
+        }
+      ],
+      "auswahl": [
+        "it",
+        "erase",
+        "++it",
+        "--it",
+        "extract",
+        "sitzungen"
+      ],
+      "erklaerung": "`erase` gibt einen gültigen Iterator auf das Element **nach** dem gelöschten zurück. Damit ist der Schritt nach vorne schon getan, `++it` gehört nur in den anderen Zweig. Deshalb bleibt der dritte Teil des `for` leer. Kürzer geht es seit C++20 mit `std::erase_if(sitzungen, …)`, bei einer Map bekommt die Bedingung das Paar aus Schlüssel und Wert.",
+      "hinweis": "Nach dem Löschen brauchst du einen neuen, gültigen Iterator. Wer kann ihn dir geben, und wann musst du selbst weitergehen?"
+    },
+    {
+      "typ": "fehler-finden",
+      "id": "map-waechst-in-schleife",
+      "frage": "Jeder Artikel mit mehr als 100 Stück soll einen Reserve-Eintrag bekommen. Mit drei Artikeln klappt das, mit hundert fehlen viele Reserven, ohne Absturz und ohne Meldung. Welche Zeile ist die Ursache?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "void bildeReserve(std::unordered_map<std::string, int>& lager) {",
+          "    for (const auto& [name, menge] : lager) {",
+          "        if (menge > 100)",
+          "            lager[name + \"-reserve\"] = menge / 2;",
+          "    }",
+          "}"
+        ]
+      },
+      "fehlerZeile": 4,
+      "erklaerung": "`lager[...]` fügt einen neuen Schlüssel ein. Ist die Hash-Tabelle voll, folgt ein Rehash, und der versteckte Iterator der Range-`for`-Schleife ist ungültig. Die Referenzen `name` und `menge` bleiben gültig, der Weg zum nächsten Element nicht. Die Schleife läuft auf der neuen Reihenfolge weiter und lässt Artikel aus. In unserem Versuch mit GCC 13 fehlten bei 100 Artikeln 64 Reserven, und weder AddressSanitizer noch Debug-Modus meldeten etwas. Abhilfe: neue Einträge in einem zweiten Container sammeln und nach der Schleife einfügen.",
+      "hinweis": "Hinter Range-`for` steckt ein Iterator. Welche Anweisung kann den Aufbau des Containers ändern, während er unterwegs ist?"
+    },
+    {
+      "typ": "fehler-finden",
+      "id": "erase-end",
+      "frage": "Die Funktion soll eine ID entfernen, falls sie vorhanden ist. Ab und zu verschwindet dabei eine ganz andere ID. Welche Zeile ist schuld?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "void entferne(std::vector<int>& ids, int id) {",
+          "    auto it = std::find(ids.begin(), ids.end(), id);",
+          "    ids.erase(it);",
+          "}"
+        ]
+      },
+      "fehlerZeile": 3,
+      "erklaerung": "Findet `std::find` nichts, gibt es das Ende des Bereichs zurück, also `ids.end()`. Dort liegt kein Element, und `erase(end())` ist Undefined Behavior. Mit GCC 13 und Clang 18 verschwand in unserem Versuch einfach das letzte Element: Aus `{1, 2, 3}` wurde beim Entfernen der 99 `{1, 2}`. Richtig ist `if (it != ids.end()) ids.erase(it);`.",
+      "hinweis": "Was gibt `std::find` zurück, wenn die ID gar nicht vorkommt?"
+    },
+    {
+      "typ": "erklaeren",
+      "id": "plugin-referenzen-erklaeren",
+      "frage": "Ein Editor hält alle offenen Dokumente in einem `std::vector<Dokument>` und gibt jedem Plugin beim Start eine `Dokument&` auf sein Dokument. Öffnet jemand viele weitere Dokumente, lesen die Plugins plötzlich Unsinn. Erkläre den Fehler und nenne zwei verschiedene Lösungen.",
+      "kernpunkte": [
+        "Reicht die Kapazität nicht, zieht der Vektor mit allen Dokumenten um",
+        "Die Referenzen der Plugins zeigen danach in freigegebenen Speicher",
+        "Lösung: Plugins bekommen eine ID oder einen Index statt einer Adresse",
+        "Lösung: ein Container mit eigenen Knoten, z. B. `std::list` oder `std::map`"
+      ],
+      "musterantwort": "Kommen Dokumente dazu, reicht irgendwann die Kapazität nicht mehr. Der Vektor zieht mit allen Dokumenten in einen grösseren Block um und gibt den alten frei. Die Referenzen der Plugins zeigen weiter dorthin, das ist Undefined Behavior. Lösung eins: Die Plugins speichern eine ID und fragen den Editor bei jedem Zugriff nach dem Dokument. Lösung zwei: ein Container mit eigenen Knoten, etwa `std::map` oder `std::list`. Dort behält jedes Dokument seine Adresse, bis es gelöscht wird.",
+      "erklaerung": "Ein `std::vector<std::unique_ptr<Dokument>>` wirkt ebenso: Umziehen müssen nur die Zeiger. Ein Index allein reicht nur, solange vorne nichts gelöscht wird, sonst zeigt er auf das falsche Dokument. Und in jedem Fall bleibt die Frage, was ein Plugin tut, wenn sein Dokument geschlossen wurde.",
+      "hinweis": "Wandern die Dokumente im Speicher? Eine Lösung kann den Verweis ändern, die andere den Container."
+    }
+  ],
+  "praxis": "Im Review ist jede gespeicherte Referenz und jeder gespeicherte Iterator eine Frage wert: Wer ändert den Container, solange der Verweis lebt? Besonders heikel sind Member, Lambdas mit `[&]` und Callbacks, die während einer Schleife in denselben Container einfügen. Hilfreich ist ein Testlauf mit `-D_GLIBCXX_DEBUG` (GCC und libstdc++): Er prüft Iteratoren bei jeder Benutzung. Alle Teile des Programms müssen dabei gleich gebaut sein.",
+  "labor": {
+    "titel": "Adressen beobachten",
+    "anleitung": "Schreibe ein Programm, das für `std::vector`, `std::deque`, `std::list` und `std::unordered_map` je ein Element einfügt und dessen Adresse als `std::uintptr_t` merkt. Füge dann 1000 weitere ein (`push_back` bzw. neue Schlüssel) und vergleiche nach jedem Einfügen die aktuelle Adresse des ersten Elements mit der gemerkten. Zähle die Änderungen, bei der `unordered_map` zusätzlich, wie oft sich `bucket_count()` ändert. Gib eine Tabelle aus.\n\nSchreibe danach eine zweite Datei mit der fehlerhaften Lösch-Schleife über eine `std::map` und baue sie mit dem Debug-Modus.",
+    "befehle": [
+      "g++ -std=c++20 -Wall -Wextra adressen.cpp -o adressen && ./adressen",
+      "g++ -std=c++20 -g -D_GLIBCXX_DEBUG schleife.cpp -o schleife && ./schleife"
+    ],
+    "beobachtung": "Nur beim `vector` ändert sich die Adresse, mit GCC zehnmal, bei jedem Umzug einmal. Bei der `unordered_map` ändert sich `bucket_count()` mehrmals, die Adresse des Elements nie. Das zweite Programm bricht mit `attempt to increment a singular iterator` ab."
+  },
+  "begriffe": [
+    {
+      "begriff": "Iterator",
+      "englisch": "iterator",
+      "erklaerung": "Position in einem Bereich. Mit `*it` liest man das Element, mit `++it` geht es zum nächsten."
+    },
+    {
+      "begriff": "Halboffener Bereich",
+      "englisch": "half-open range",
+      "erklaerung": "Bereich `[begin, end)`, bei dem der Anfang dazugehört und das Ende nicht."
+    },
+    {
+      "begriff": "Iterator-Kategorie",
+      "englisch": "iterator category",
+      "erklaerung": "Legt fest, welche Schritte ein Iterator kann: forward, bidirectional oder random access."
+    },
+    {
+      "begriff": "Rehash",
+      "englisch": "rehash",
+      "erklaerung": "Eine Hash-Tabelle bekommt mehr Buckets und ordnet alle Elemente neu ein. Iteratoren werden ungültig, Referenzen nicht."
+    }
+  ],
+  "weiterlesen": [
+    {
+      "titel": "cppreference: Iterator invalidation",
+      "url": "https://en.cppreference.com/w/cpp/container#Iterator_invalidation"
+    },
+    {
+      "titel": "cppreference: Iterator library",
+      "url": "https://en.cppreference.com/w/cpp/iterator"
+    },
+    {
+      "titel": "C++-Standard: Modifikatoren von std::vector",
+      "url": "https://eel.is/c++draft/vector.modifiers"
+    },
+    {
+      "titel": "GCC: Debug Mode von libstdc++",
+      "url": "https://gcc.gnu.org/onlinedocs/libstdc++/manual/debug_mode.html"
+    }
+  ]
+}

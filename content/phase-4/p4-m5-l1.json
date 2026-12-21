@@ -57,9 +57,9 @@
         "Einen Fehler, weil `i` über das Ende hinaus läuft, sobald `v` leer ist"
       ],
       "korrekt": 0,
-      "erklaerung": "`-Wsign-compare` (in C++ Teil von `-Wall`) warnt: `comparison of integer expressions of different signedness`. Bei grossen Vektoren kann `int` überlaufen, und bei negativen Werten liefert der Vergleich überraschende Ergebnisse. Besser: `for (int x : v)` oder `std::size_t i`.",
+      "erklaerung": "`-Wsign-compare` (bei GCC Teil von `-Wall`, bei Clang von `-Wextra`) warnt: `comparison of integer expressions of different signedness`. Bei grossen Vektoren kann `int` überlaufen, und bei negativen Werten liefert der Vergleich überraschende Ergebnisse. Besser: `for (int x : v)` oder `std::size_t i`.",
       "begruendungen": [
-        "`-Wsign-compare` (in C++ Teil von `-Wall`) meldet den Vergleich verschiedener Vorzeichenarten, weil `int` dabei vorzeichenlos umgewandelt wird.",
+        "`-Wsign-compare` (bei GCC Teil von `-Wall`, bei Clang von `-Wextra`) meldet den Vergleich verschiedener Vorzeichenarten, weil `int` dabei vorzeichenlos umgewandelt wird.",
         "Der Vergleich funktioniert meistens, ist aber eine typische Fehlerquelle: `int` wird dabei vorzeichenlos umgewandelt.",
         "Bei leerem `v` läuft die Schleife gar nicht. Und der Compiler meldet hier höchstens eine Warnung, keinen Fehler."
       ],
