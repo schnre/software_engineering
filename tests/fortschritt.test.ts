@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { erreichteAbzeichen, neueAbzeichen } from '../src/progress/abzeichen';
-import { lektionAbschliessen, wiederholungAbschliessen } from '../src/progress/aktionen';
+import { antwortenEinplanen, lektionAbschliessen, wiederholungAbschliessen } from '../src/progress/aktionen';
 import { plusTage, tageZwischen } from '../src/progress/datum';
 import { importText, exportText } from '../src/progress/export';
 import {
-  BOXEN, einplanen, faelligeKarten, INTERVALLE, kartenProBox, KONTROLL_BOX, KONTROLLE_TAGE, kontrollKarten,
-  lektionVonSchluessel, neueKarte, sitzungsAuswahl, verschraenken, wiederholungVerbuchen,
+  BOXEN, dringlichkeit, einplanen, faelligeKarten, INTERVALLE, kartenProBox, KONTROLL_BOX, KONTROLLE_TAGE, kontrollKarten,
+  lektionVonSchluessel, neueKarte, sitzungsAuswahl, typVorrang, ueberzaehligeKarten, verschraenken, wiederholungVerbuchen,
 } from '../src/progress/leitner';
 import { streakAktualisieren, streakHeute } from '../src/progress/streak';
 import { levelFuer } from '../src/progress/xp';
@@ -65,17 +65,40 @@ describe('Lektion abschliessen', () => {
       .toBe(lektionAbschliessen(b, 'x', [geraten('x#1')], '2026-05-01').xp);
   });
 
-  it('plant jede Übung ein: 1 falsch, 1 geraten, 3 sicher ergibt genau 5 Karten', () => {
+  it('plant Unsicheres immer ein und füllt mit sicheren auf 3 Karten auf', () => {
     const f = leererFortschritt();
     const e = lektionAbschliessen(f, 'x', [falsch('x#1'), geraten('x#2'), r('x#3'), r('x#4'), r('x#5')], '2026-05-01');
     expect(f.leitner).toEqual({
       'x#1': { box: 1, faellig: '2026-05-01' },
       'x#2': { box: 1, faellig: '2026-05-02' },
       'x#3': { box: 2, faellig: '2026-05-04' },
-      'x#4': { box: 2, faellig: '2026-05-04' },
-      'x#5': { box: 2, faellig: '2026-05-04' },
     });
-    expect(e.einplanung).toEqual({ uebungen: 5, morgen: 2 });
+    expect(e.einplanung).toEqual({ uebungen: 3, morgen: 2 });
+  });
+
+  it('gibt unter den sicheren Antworten denen mit freiem Abruf den Vorrang', () => {
+    const f = leererFortschritt();
+    const typen = ['multiple-choice', 'zuordnen', 'code-lesen', 'reihenfolge', 'lueckentext', 'erklaeren'];
+    lektionAbschliessen(f, 'x', typen.map((typ, i) => ({ ...r(`x#${i}`), typ })), '2026-05-01');
+    expect(Object.keys(f.leitner).sort()).toEqual(['x#2', 'x#4', 'x#5']);
+    expect(typVorrang('erklaeren')).toBeLessThan(typVorrang('multiple-choice'));
+    expect(typVorrang(undefined)).toBeGreaterThan(typVorrang('reihenfolge'));
+  });
+
+  it('nimmt mehr als 3 Karten auf, wenn mehr als 3 Antworten unsicher waren', () => {
+    const f = leererFortschritt();
+    lektionAbschliessen(f, 'x', [falsch('x#1'), falsch('x#2'), geraten('x#3'), falsch('x#4'), r('x#5')], '2026-05-01');
+    expect(Object.keys(f.leitner)).toEqual(['x#1', 'x#2', 'x#3', 'x#4']);
+  });
+
+  it('gibt einer Übung ohne Karte eine, sobald sie später falsch ist', () => {
+    const f = leererFortschritt();
+    lektionAbschliessen(f, 'x', [r('x#1'), r('x#2'), r('x#3'), r('x#4')], '2026-05-01');
+    expect(f.leitner['x#4']).toBeUndefined();
+    const e = antwortenEinplanen(f, [r('x#4')], '2026-05-10');
+    expect(e.uebungen).toBe(0);
+    antwortenEinplanen(f, [falsch('x#4')], '2026-05-11');
+    expect(f.leitner['x#4']).toEqual({ box: 1, faellig: '2026-05-11' });
   });
 
   it('gibt bei einem weiteren Durchgang weniger XP und behält die beste Genauigkeit', () => {
@@ -189,13 +212,24 @@ describe('Leitner-Wiederholung', () => {
 });
 
 describe('Auswahl einer Wiederholungssitzung', () => {
-  it('nimmt zuerst niedrige Boxen, höchstens max Übungen', () => {
+  it('nimmt bei gleicher Dringlichkeit zuerst niedrige Boxen, höchstens max Übungen', () => {
     const f = leererFortschritt();
     for (let i = 0; i < 10; i++) f.leitner[`l${i}#0`] = { box: 3, faellig: '2026-05-01' };
     for (let i = 0; i < 5; i++) f.leitner[`m${i}#0`] = { box: 1, faellig: '2026-05-01' };
-    const auswahl = sitzungsAuswahl(f, faelligeKarten(f, '2026-05-01'), 12);
+    const auswahl = sitzungsAuswahl(f, faelligeKarten(f, '2026-05-01'), 12, '2026-05-01');
     expect(auswahl).toHaveLength(12);
     expect(auswahl.slice(0, 5).every((s) => s.startsWith('m'))).toBe(true);
+  });
+
+  it('zieht stark verspätete Karten hoher Boxen den frischen in Box 1 vor', () => {
+    const f = leererFortschritt();
+    f.leitner['alt#0'] = { box: 4, faellig: '2026-04-01' }; // 30 Tage zu spät bei Abstand 16
+    f.leitner['mittel#0'] = { box: 1, faellig: '2026-04-30' }; // 1 Tag zu spät bei Abstand 1
+    f.leitner['neu#0'] = { box: 1, faellig: '2026-05-01' };
+    f.leitner['kontrolle#0'] = { box: KONTROLL_BOX, faellig: '2026-04-22' }; // 9 von 90 Tagen
+    expect(dringlichkeit(f.leitner['mittel#0'], '2026-05-01')).toBe(1);
+    expect(dringlichkeit(f.leitner['neu#0'], '2026-05-01')).toBe(0);
+    expect(sitzungsAuswahl(f, faelligeKarten(f, '2026-05-01'), 12, '2026-05-01')).toEqual(['alt#0', 'mittel#0', 'kontrolle#0', 'neu#0']);
   });
 
   it('stellt Übungen derselben Lektion nicht direkt hintereinander, wenn es sich vermeiden lässt', () => {
@@ -203,8 +237,55 @@ describe('Auswahl einer Wiederholungssitzung', () => {
     expect(verschraenken(['a#1', 'a#2'])).toEqual(['a#1', 'a#2']);
     const f = leererFortschritt();
     for (const l of ['a', 'b', 'c']) for (let i = 0; i < 4; i++) f.leitner[`${l}#${i}`] = { box: 1, faellig: '2026-05-01' };
-    const auswahl = sitzungsAuswahl(f, faelligeKarten(f, '2026-05-01'), 12, () => 0);
+    const auswahl = sitzungsAuswahl(f, faelligeKarten(f, '2026-05-01'), 12, '2026-05-01', () => 0);
     for (let i = 1; i < auswahl.length; i++) expect(lektionVonSchluessel(auswahl[i])).not.toBe(lektionVonSchluessel(auswahl[i - 1]));
+  });
+});
+
+describe('Stapel entlasten', () => {
+  it('behält Box 1, Gemeistertes und mindestens 3 Karten pro Lektion', () => {
+    const f = leererFortschritt();
+    const typen: Record<string, string> = { 'a#0': 'multiple-choice', 'a#1': 'zuordnen', 'a#2': 'code-lesen', 'a#3': 'erklaeren', 'a#4': 'lueckentext' };
+    for (const s of Object.keys(typen)) f.leitner[s] = { box: 2, faellig: '2026-05-01' };
+    for (const i of [0, 1, 2, 3]) f.leitner[`b#${i}`] = { box: 1, faellig: '2026-05-01' };
+    f.leitner['b#4'] = { box: 3, faellig: '2026-05-01' };
+    f.leitner['c#0'] = { box: KONTROLL_BOX, faellig: '2026-05-01', gemeistert: true };
+    f.leitner['c#1'] = { box: 2, faellig: '2026-05-01', gemeistert: true };
+    f.leitner['c#2'] = { box: 5, faellig: '2026-05-01' };
+    expect(ueberzaehligeKarten(f, (s) => typen[s]).sort()).toEqual(['a#0', 'a#1', 'b#4']);
+  });
+});
+
+describe('Wiederholungslast über ein Jahr (ADR 0014)', () => {
+  /** 180 Lektionen mit je 6 Übungen, eine pro Tag; in Lektionen sitzen 75 %, in der Wiederholung `trefferquote`. */
+  function simulieren(runden: number, trefferquote: number, seed: number) {
+    let x = seed;
+    const zufall = () => (x = (x * 48271) % 2147483647) / 2147483647;
+    const typen = ['multiple-choice', 'zuordnen', 'code-lesen', 'lueckentext', 'fehler-finden', 'erklaeren'];
+    const f = leererFortschritt();
+    let tag = '2026-01-01';
+    let rueckstand = 0;
+    let verspaetung = 0;
+    for (let t = 0; t < 365; t++, tag = plusTage(tag, 1)) {
+      if (t < 180) antwortenEinplanen(f, typen.map((typ, i) => ({ ...(zufall() < 0.75 ? r(`l${t}#${i}`) : falsch(`l${t}#${i}`)), typ })), tag);
+      for (let n = 0; n < runden; n++) {
+        for (const s of sitzungsAuswahl(f, faelligeKarten(f, tag), 12, tag, zufall)) {
+          wiederholungVerbuchen(f, s, zufall() < trefferquote ? 'sicher' : 'falsch', tag);
+        }
+      }
+      const offen = faelligeKarten(f, tag);
+      rueckstand = Math.max(rueckstand, offen.length);
+      for (const s of offen) verspaetung = Math.max(verspaetung, tageZwischen(f.leitner[s].faellig, tag));
+    }
+    return { rueckstand, verspaetung, amEnde: faelligeKarten(f, tag).length };
+  }
+
+  it('hält bei einer Lektion und zwei Runden pro Tag den Stapel klein', () => {
+    for (const seed of [1, 7, 42]) {
+      const { rueckstand, verspaetung } = simulieren(2, 0.85, seed);
+      expect(rueckstand).toBeLessThan(80); // vor ADR 0014 über 800
+      expect(verspaetung).toBeLessThanOrEqual(14);
+    }
   });
 });
 
@@ -262,7 +343,7 @@ describe('Export und Import', () => {
     expect(Object.keys(normalisieren({ version: 2, lektionen: { 'p3-m2-l1': l } }).lektionen)).toEqual(['p3-m2-l1']);
   });
 
-  it('migriert Version 2: Übungen abgeschlossener Lektionen ohne Karte kommen in Box 2, verteilt ab morgen', () => {
+  it('migriert Version 2: abgeschlossene Lektionen werden auf 3 Karten aufgefüllt, verteilt ab morgen', () => {
     const l = { abgeschlossenAm: '2026-10-16', besteGenauigkeit: 1, durchgaenge: 1 };
     const kontext: MigrationsKontext = {
       heute: '2026-12-11',
@@ -271,6 +352,7 @@ describe('Export und Import', () => {
         { lektionId: 'nicht-fertig', schluessel: ['nicht-fertig#0'] },
         { lektionId: 'b', schluessel: Array.from({ length: 10 }, (_, i) => `b#${i}`) },
         { lektionId: 'c', schluessel: Array.from({ length: 12 }, (_, i) => `c#${i}`) },
+        ...['d', 'e', 'g', 'h'].map((lektionId) => ({ lektionId, schluessel: [0, 1, 2, 3].map((i) => `${lektionId}#${i}`) })),
       ],
     };
     const export2 = JSON.stringify({
@@ -278,7 +360,7 @@ describe('Export und Import', () => {
       exportiertAm: '2026-11-01T10:00:00.000Z',
       fortschritt: {
         version: 2, xp: 120, gemeistert: 3,
-        lektionen: { a: l, b: l, c: l },
+        lektionen: { a: l, b: l, c: l, d: l, e: l, g: l, h: l },
         leitner: { 'a#3': { box: 4, faellig: '2026-12-20' }, 'b#0': { box: 1, faellig: '2026-11-02' } },
       },
     });
@@ -289,15 +371,16 @@ describe('Export und Import', () => {
     expect(f.leitner['a#3']).toEqual({ box: 4, faellig: '2026-12-20' });
     expect(f.leitner['b#0']).toEqual({ box: 1, faellig: '2026-11-02' });
     expect(f.leitner['nicht-fertig#0']).toBeUndefined();
-    // 30 neue Karten, alle in Box 2, höchstens 15 pro Tag ab morgen, in der Reihenfolge des Lernpfads
+    // 2 + 2 + 5 × 3 neue Karten, alle in Box 2, höchstens 15 pro Tag ab morgen, in der Reihenfolge des Lernpfads
     const neu = Object.entries(f.leitner).filter(([k]) => k !== 'a#3' && k !== 'b#0');
-    expect(neu).toHaveLength(30);
+    expect(neu).toHaveLength(19);
     expect(neu.every(([, k]) => k.box === 2)).toBe(true);
     const proTag = new Map<string, number>();
     for (const [, k] of neu) proTag.set(k.faellig, (proTag.get(k.faellig) ?? 0) + 1);
-    expect([...proTag.entries()].sort()).toEqual([['2026-12-12', 15], ['2026-12-13', 15]]);
+    expect([...proTag.entries()].sort()).toEqual([['2026-12-12', 15], ['2026-12-13', 4]]);
     expect(f.leitner['a#0'].faellig).toBe('2026-12-12');
-    expect(f.leitner['c#11'].faellig).toBe('2026-12-13');
+    expect(f.leitner['a#2']).toBeUndefined();
+    expect(f.leitner['h#2'].faellig).toBe('2026-12-13');
     expect(faelligeKarten(f, '2026-12-11')).toEqual(['b#0']);
   });
 

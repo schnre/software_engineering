@@ -748,6 +748,8 @@ tbody tr:hover { background: color-mix(in srgb, var(--akzent-weich) 40%, transpa
 .box-kontrolle .box-saeule { background: var(--richtig); opacity: 0.75; }
 .box-kontrolle .box-name { white-space: nowrap; font-size: 0.7rem; }
 .wiederholen-weitere { margin: 8px 0 0; text-align: center; }
+.wiederholen-entlasten { margin-top: 16px; text-align: center; }
+.wiederholen-entlasten p { margin: 0 0 8px; }
 .auswahlfeld, .suchfeld {
   width: 100%; min-height: 50px; padding: 10px 14px; border-radius: 14px; border: 2px solid var(--rand);
   background: var(--flaeche); color: var(--text); font: inherit; margin-bottom: 12px;

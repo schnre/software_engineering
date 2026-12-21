@@ -1,6 +1,6 @@
 # 0010 – Verteiltes Wiederholen aller Übungen mit Selbsteinschätzung
 
-- Status: Angenommen
+- Status: Angenommen, „Jede Übung kommt in die Boxen“ und die Reihenfolge „zuerst niedrige Boxen“ ersetzt durch [0014](0014-wiederholung-entlasten.md)
 - Datum: 2026-12-11
 - Ergänzt: [0005](0005-lerndidaktik.md) (Leitner-System)
 

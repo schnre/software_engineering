@@ -128,17 +128,19 @@ describe('App', () => {
     while (!$('.ergebnis')) $<HTMLButtonElement>('.abschluss .knopf-primaer')!.click();
     expect($('.ergebnis h1')!.textContent).toBe('Lektion abgeschlossen!');
     expect($('.ergebnis')!.textContent).toContain('+10');
-    expect($('.ergebnis-einplanung')!.textContent).toBe(`${uebungen.length} Übungen eingeplant, davon 2 bis morgen wieder fällig.`);
+    expect($('.ergebnis-einplanung')!.textContent).toBe('3 Übungen eingeplant, davon 2 bis morgen wieder fällig.');
 
     const gespeichert = JSON.parse(localStorage.getItem('engineering-academy:fortschritt:v1')!);
     expect(gespeichert.xp).toBe(10);
     expect(gespeichert.lektionen[lektion.id].durchgaenge).toBe(1);
-    // Jede Übung ist eingeplant: falsch → Box 1 heute, geraten → Box 1 morgen, sicher → Box 2 in 3 Tagen.
+    // Falsch → Box 1 heute, geraten → Box 1 morgen. Von den sicheren füllt nur die beste Übung
+    // auf 3 Karten auf (ADR 0014), hier „Erklären“ → Box 2 in 3 Tagen.
+    const erklaeren = uebungen.find((i) => lektion.schritte[i].typ === 'erklaeren')!;
     const tag = heute();
-    expect(Object.keys(gespeichert.leitner).sort()).toEqual(uebungen.map(schluessel).sort());
+    expect(Object.keys(gespeichert.leitner).sort()).toEqual([ersteUebung, zweiteUebung, erklaeren].map(schluessel).sort());
     expect(gespeichert.leitner[schluessel(ersteUebung)]).toEqual({ box: 1, faellig: tag });
     expect(gespeichert.leitner[schluessel(zweiteUebung)]).toEqual({ box: 1, faellig: plusTage(tag, 1) });
-    for (const i of uebungen.slice(2)) expect(gespeichert.leitner[schluessel(i)]).toEqual({ box: 2, faellig: plusTage(tag, 3) });
+    expect(gespeichert.leitner[schluessel(erklaeren)]).toEqual({ box: 2, faellig: plusTage(tag, 3) });
     expect(gespeichert.streak.aktuell).toBe(1);
   });
 
@@ -242,8 +244,8 @@ describe('App', () => {
     hauptKnopf().click();
 
     expect(antworten).toEqual([
-      { schluessel: elemente[0].schluessel, korrekt: true, sicher: true },
-      { schluessel: elemente[1].schluessel, korrekt: false, sicher: false },
+      { schluessel: elemente[0].schluessel, korrekt: true, sicher: true, typ: 'erklaeren' },
+      { schluessel: elemente[1].schluessel, korrekt: false, sicher: false, typ: 'erklaeren' },
     ]);
     const f = leererFortschritt();
     antwortenEinplanen(f, antworten, '2026-05-01');
@@ -488,6 +490,40 @@ describe('App', () => {
     expect(zustand().leitner[schluessel].box).toBe(1); // schwache zuerst
     const buch = $<HTMLButtonElement>('.knopf-theorie');
     expect(!!buch && !buch.hidden).toBe(!!eintrag(erste)!.lektion.theorie);
+  });
+
+  it('bietet bei grossem Stapel das Entlasten an und nimmt nur überzählige Karten heraus', async () => {
+    const { aendern, zustand } = await import('../src/ui/app');
+    const { uebungenVon } = await import('../src/engine/content');
+    const vorher = structuredClone(zustand().leitner);
+    const ids = lernpfad.slice(0, 4).map((e) => e.lektion.id);
+    const alle = uebungenVon(ids);
+    aendern((f) => {
+      f.leitner = {};
+      for (const u of alle) f.leitner[u.schluessel] = { box: 3, faellig: heute() };
+      f.leitner[alle[0].schluessel].box = 1;
+    });
+    const zeigen = async (hash: string) => {
+      location.hash = hash;
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+      await warten();
+    };
+    await zeigen('#/wiederholen?stapel');
+    const knopf = $<HTMLButtonElement>('.wiederholen-entlasten button')!;
+    expect(knopf.textContent).toBe('Stapel entlasten');
+
+    const frage = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    knopf.click();
+    expect(Object.keys(zustand().leitner)).toHaveLength(alle.length);
+    frage.mockReturnValue(true);
+    knopf.click();
+    frage.mockRestore();
+
+    const rest = Object.keys(zustand().leitner);
+    for (const id of ids) expect(rest.filter((s) => s.startsWith(`${id}#`))).toHaveLength(3);
+    expect(zustand().leitner[alle[0].schluessel].box).toBe(1);
+    expect($('.wiederholen-entlasten')).toBeNull();
+    aendern((f) => { f.leitner = vorher; });
   });
 
   it('zeigt einen positiven Leer-Zustand ohne Lücken', async () => {

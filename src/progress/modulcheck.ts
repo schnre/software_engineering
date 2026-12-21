@@ -10,8 +10,10 @@ export const MODUL_CHECK_MAX = 10;
 export const GEFESTIGT_AB = 0.8;
 /** Übungen pro „Gezielt üben“-Sitzung. */
 export const GEZIELT_MAX = 10;
-/** Gewicht im Mischtraining je Box (Index = Box); Box 3 und höher sowie Übungen ohne Karte: 1. */
+/** Gewicht im Mischtraining je Box (Index = Box); Box 3 und höher: 1. */
 export const BOX_GEWICHT = [1, 3, 2] as const;
+/** Übungen ohne Karte kommen in der Wiederholung nicht vor, deshalb holt sie das Mischtraining öfter (ADR 0014). */
+export const GEWICHT_OHNE_KARTE = 2;
 /** Zusatzgewicht für Übungen aus Lektionen, die Lücken haben (mindestens eine Karte in Box 1). */
 export const LUECKEN_ZUSCHLAG = 1;
 
@@ -86,9 +88,9 @@ export function lektionenMitLuecken(leitner: Record<string, LeitnerKarte>): Set<
   return ids;
 }
 
-/** Gewicht einer Übung im Mischtraining: Box 1 → 3, Box 2 → 2, sonst 1; plus Zuschlag bei Lektionen mit Lücken. */
+/** Gewicht einer Übung im Mischtraining: Box 1 → 3, Box 2 oder ohne Karte → 2, sonst 1; plus Zuschlag bei Lektionen mit Lücken. */
 export function trainingsGewicht(karte: LeitnerKarte | undefined, lektionHatLuecken: boolean): number {
-  const basis = karte && karte.box < BOX_GEWICHT.length ? BOX_GEWICHT[karte.box] : 1;
+  const basis = !karte ? GEWICHT_OHNE_KARTE : karte.box < BOX_GEWICHT.length ? BOX_GEWICHT[karte.box] : 1;
   return basis + (lektionHatLuecken ? LUECKEN_ZUSCHLAG : 0);
 }
 

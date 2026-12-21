@@ -101,8 +101,8 @@ export interface MigrationsKontext {
 /**
  * Nimmt beliebige Daten entgegen und liefert einen gültigen Fortschritt (oder wirft).
  * Mit `kontext` werden Daten aus Version 1 und 2 migriert: Bis Version 2 kamen nur falsch
- * beantwortete Übungen in die Boxen; jetzt bekommen alle Übungen abgeschlossener Lektionen
- * eine Karte (ADR 0010).
+ * beantwortete Übungen in die Boxen; jetzt wird jede abgeschlossene Lektion auf
+ * KARTEN_PRO_LEKTION Karten aufgefüllt (ADR 0010, ADR 0014).
  */
 export function normalisieren(roh: unknown, kontext?: MigrationsKontext): Fortschritt {
   if (!istObjekt(roh) || (roh.version !== 1 && roh.version !== 2 && roh.version !== 3)) {

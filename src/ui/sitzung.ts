@@ -115,6 +115,7 @@ export function sitzungAnsicht(opt: SitzungsOptionen): HTMLElement {
         schluessel: opt.elemente[i].schluessel,
         korrekt,
         sicher: korrekt && (sicherheit.get(i) ?? true),
+        typ: opt.elemente[i].schritt.typ,
       }));
       opt.abschluss(antworten, buehne);
       buehne.focus();

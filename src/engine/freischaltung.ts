@@ -1,15 +1,14 @@
-// Freischaltung im Lernpfad: eine Lektion ist offen, sobald alle vorherigen abgeschlossen sind.
-// Im Erkundungsmodus ist alles offen.
+// Freischaltung im Lernpfad: Offen sind die erste noch nicht abgeschlossene Lektion und jede Lektion,
+// deren Vorgängerin abgeschlossen ist. So sperren später eingefügte Lektionen den bereits erreichten
+// Stand nicht wieder (ADR 0014). Im Erkundungsmodus ist alles offen.
 
 export type LektionsStatus = 'abgeschlossen' | 'aktuell' | 'offen' | 'gesperrt';
 
 export function statusListe(ids: string[], abgeschlossen: Set<string>, erkunden: boolean): LektionsStatus[] {
   let aktuellVergeben = false;
-  let allesDavorFertig = true;
-  return ids.map((id) => {
+  return ids.map((id, i) => {
     if (abgeschlossen.has(id)) return 'abgeschlossen';
-    const zugaenglich = erkunden || allesDavorFertig;
-    allesDavorFertig = false;
+    const zugaenglich = erkunden || !aktuellVergeben || abgeschlossen.has(ids[i - 1]);
     if (!zugaenglich) return 'gesperrt';
     if (!aktuellVergeben) {
       aktuellVergeben = true;

@@ -4,6 +4,7 @@ import { erreichteAbzeichen, type AbzeichenKontext } from '../progress/abzeichen
 import { statusListe, type LektionsStatus } from '../engine/freischaltung';
 import { laden, speichern } from '../progress/speicher';
 import { heute } from '../progress/datum';
+import { typVorrang } from '../progress/leitner';
 import type { Fortschritt, MigrationsKontext } from '../progress/zustand';
 import { istInteraktiv } from '../types';
 
@@ -13,7 +14,11 @@ export function migrationsKontext(): MigrationsKontext {
     heute: heute(),
     lernpfad: lernpfad.map(({ lektion }) => ({
       lektionId: lektion.id,
-      schluessel: lektion.schritte.flatMap((s, i) => (istInteraktiv(s) ? [schrittSchluessel(lektion.id, s, i)] : [])),
+      schluessel: lektion.schritte
+        .map((s, i) => ({ s, schluessel: schrittSchluessel(lektion.id, s, i) }))
+        .filter(({ s }) => istInteraktiv(s))
+        .sort((a, b) => typVorrang(a.s.typ) - typVorrang(b.s.typ))
+        .map((x) => x.schluessel),
     })),
   };
 }
