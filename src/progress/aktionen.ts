@@ -1,6 +1,8 @@
 // Fachliche Aktionen, die den Fortschritt verändern. Rein und testbar: der Aufrufer speichert.
 import { plusTage } from './datum';
-import { bewertung, einplanen, INTERVALLE, wiederholungVerbuchen } from './leitner';
+import {
+  bewertung, einplanen, INTERVALLE, KARTEN_PRO_LEKTION, kartenProLektion, lektionVonSchluessel, typVorrang, wiederholungVerbuchen,
+} from './leitner';
 import { streakAktualisieren } from './streak';
 import { anteilProLektion, GEFESTIGT_AB, type LektionsAnteil } from './modulcheck';
 import { levelFuer, xpFuerLektion, XP_MODUL_GEFESTIGT, XP_PRO_RICHTIGER_WIEDERHOLUNG, XP_WIEDERHOLUNG_ABGESCHLOSSEN } from './xp';
@@ -11,9 +13,11 @@ export interface Antwort {
   korrekt: boolean;
   /** Selbsteinschätzung nach einer richtigen Antwort: sicher gewusst (true) oder eher geraten (false). Bei falschen Antworten false. */
   sicher: boolean;
+  /** Übungstyp. Entscheidet mit, welche sicher gewussten Übungen eine Karte bekommen (ADR 0014). */
+  typ?: string;
 }
 
-/** Wie viele Übungen nach einer Sitzung in den Boxen eingeplant sind und wie viele davon bis morgen fällig werden. */
+/** Wie viele der beantworteten Übungen nach einer Sitzung in den Boxen liegen und wie viele davon bis morgen fällig werden. */
 export interface Einplanung {
   uebungen: number;
   morgen: number;
@@ -38,15 +42,26 @@ function xpGutschreiben(f: Fortschritt, xp: number, tag: string): string | undef
   return nachher.index > vorher ? nachher.level.name : undefined;
 }
 
-/** Alle Antworten einer Lektion, eines Trainings oder eines Modul-Checks in die Boxen einplanen. */
+/**
+ * Antworten einer Lektion, eines Trainings oder eines Modul-Checks in die Boxen einplanen (ADR 0014).
+ * Falsch oder geraten: immer. Sicher gewusst: nur, bis die Lektion KARTEN_PRO_LEKTION Karten hat,
+ * Übungen mit freiem Abruf zuerst. Übungen ohne Karte kommen weiter im Mischtraining und im Modul-Check vor.
+ */
 export function antwortenEinplanen(f: Fortschritt, antworten: Antwort[], tag: string): Einplanung {
-  const morgen = plusTage(tag, INTERVALLE[1]);
-  let bisMorgen = 0;
-  for (const a of antworten) {
-    einplanen(f, a.schluessel, bewertung(a.korrekt, a.sicher), tag);
-    if (f.leitner[a.schluessel].faellig <= morgen) bisMorgen++;
+  const unsicher = antworten.filter((a) => !a.korrekt || !a.sicher);
+  const sicher = antworten.filter((a) => a.korrekt && a.sicher && !f.leitner[a.schluessel]);
+  for (const a of unsicher) einplanen(f, a.schluessel, bewertung(a.korrekt, a.sicher), tag);
+  const karten = kartenProLektion(f);
+  for (const a of sicher.sort((x, y) => typVorrang(x.typ) - typVorrang(y.typ))) {
+    const id = lektionVonSchluessel(a.schluessel);
+    const n = karten.get(id) ?? 0;
+    if (n >= KARTEN_PRO_LEKTION) continue;
+    einplanen(f, a.schluessel, 'sicher', tag);
+    karten.set(id, n + 1);
   }
-  return { uebungen: antworten.length, morgen: bisMorgen };
+  const morgen = plusTage(tag, INTERVALLE[1]);
+  const eingeplant = antworten.flatMap((a) => f.leitner[a.schluessel] ?? []);
+  return { uebungen: eingeplant.length, morgen: eingeplant.filter((k) => k.faellig <= morgen).length };
 }
 
 function anteilRichtig(antworten: Antwort[]): number {

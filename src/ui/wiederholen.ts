@@ -3,7 +3,10 @@ import { curriculum, eintrag, uebung, uebungenVon } from '../engine/content';
 import { neueAbzeichen } from '../progress/abzeichen';
 import { wiederholungAbschliessen } from '../progress/aktionen';
 import { heute } from '../progress/datum';
-import { BOXEN, INTERVALLE, KONTROLLE_TAGE, faelligeKarten, kartenProBox, kontrollKarten, naechsteFaelligkeit, sitzungsAuswahl } from '../progress/leitner';
+import {
+  BOXEN, INTERVALLE, KARTEN_PRO_LEKTION, KONTROLLE_TAGE, faelligeKarten, kartenProBox, kontrollKarten, naechsteFaelligkeit, sitzungsAuswahl,
+  ueberzaehligeKarten,
+} from '../progress/leitner';
 import { lueckenListe, trainingsAuswahl, type Luecke } from '../progress/modulcheck';
 import { aendern, aktuelleAbzeichen, zustand } from './app';
 import { h, leeren } from './dom';
@@ -76,7 +79,7 @@ export function wiederholenAnsicht(ziel: HTMLElement): void {
   ziel.append(h('div', { class: 'ansicht' },
     h('p', { class: 'ueberzeile' }, 'Langzeitgedächtnis'),
     h('h1', {}, 'Wiederholen'),
-    h('p', { class: 'einleitung' }, 'Abrufen festigt Wissen stärker als erneutes Lesen. Jede Übung kommt in die Boxen: Falsche und geratene Antworten in Box 1, sicher gewusste in Box 2. Mit jeder sicheren Antwort steigt eine Übung eine Box auf, mit immer längeren Abständen. Ab Box 3 kommen Lückentexte ohne Bausteine.'),
+    h('p', { class: 'einleitung' }, 'Abrufen festigt Wissen stärker als erneutes Lesen. Falsche und geratene Übungen kommen in Box 1, dazu pro Lektion einige sicher gewusste in Box 2. Mit jeder sicheren Antwort steigt eine Übung eine Box auf, mit immer längeren Abständen. Ab Box 3 kommen Lückentexte ohne Bausteine.'),
     h('section', { class: 'karte' },
       h('div', { class: 'karten-kopf' }, h('span', { class: 'karten-symbol' }, icon('wiederholen')), h('h2', {}, 'Wiederholungs-Boxen')),
       h('ol', { class: 'boxen', 'aria-label': 'Übungen pro Box' }, boxen.map((n, i) =>
@@ -94,10 +97,11 @@ export function wiederholenAnsicht(ziel: HTMLElement): void {
       faellig.length
         ? [h('button', { type: 'button', class: 'knopf knopf-primaer knopf-gross', onClick: () => starten('leitner') },
             icon('wiederholen'), `${Math.min(faellig.length, MAX_PRO_SITZUNG)} fällige ${faellig.length === 1 ? 'Übung' : 'Übungen'} wiederholen`),
-           weitere ? h('p', { class: 'hinweis-klein wiederholen-weitere' }, `Danach noch ${weitere} fällig. Sie kommen in der nächsten Runde.`) : null]
+           weitere ? h('p', { class: 'hinweis-klein wiederholen-weitere' }, `Danach noch ${weitere} fällig. Die dringendsten kommen zuerst.`) : null,
+           weitere ? entlastenAngebot() : null]
         : h('p', { class: 'leer-hinweis' }, naechste
             ? `Alles erledigt. Die nächste Wiederholung ist am ${new Date(naechste).toLocaleDateString('de-CH')} fällig.`
-            : 'Keine Übungen fällig. Jede Übung, die du in einer Lektion beantwortest, erscheint hier automatisch wieder.'),
+            : 'Keine Übungen fällig. Was du in einer Lektion übst, erscheint hier automatisch wieder.'),
     ),
     lueckenAbschnitt(),
     h('section', { class: 'karte' },
@@ -110,10 +114,27 @@ export function wiederholenAnsicht(ziel: HTMLElement): void {
     ),
   ));
 
+  /**
+   * Ist mehr als eine Runde fällig, kann man überzählige, sicher gewusste Karten herausnehmen (ADR 0014).
+   * Das betrifft vor allem Stapel aus der Zeit, als jede Übung eine Karte bekam.
+   */
+  function entlastenAngebot(): HTMLElement | null {
+    const n = ueberzaehligeKarten(f, (s) => uebung(s)?.schritt.typ).length;
+    if (!n) return null;
+    return h('div', { class: 'wiederholen-entlasten' },
+      h('p', { class: 'hinweis-klein' }, `Zu viel auf einmal? ${uebungen(n)} kannst du herausnehmen: Pro Lektion bleiben mindestens ${KARTEN_PRO_LEKTION} Übungen, alles aus Box 1 und alles Gemeisterte bleibt. Die übrigen kommen weiter im Mischtraining und im Modul-Check vor.`),
+      h('button', { type: 'button', class: 'knopf knopf-sekundaer knopf-klein', onClick: () => {
+        if (!confirm(`${uebungen(n)} aus der Wiederholung nehmen? Box und Fälligkeit dieser Übungen gehen verloren.`)) return;
+        aendern((fs) => { for (const s of ueberzaehligeKarten(fs, (x) => uebung(x)?.schritt.typ)) delete fs.leitner[s]; });
+        leeren(ziel);
+        wiederholenAnsicht(ziel);
+      } }, 'Stapel entlasten'));
+  }
+
   function starten(modus: 'leitner' | 'training') {
     let elemente: SitzungsElement[];
     if (modus === 'leitner') {
-      elemente = sitzungsAuswahl(f, faellig, MAX_PRO_SITZUNG).map((s) => {
+      elemente = sitzungsAuswahl(f, faellig, MAX_PRO_SITZUNG, tag).map((s) => {
         const u = uebung(s)!;
         return {
           schritt: u.schritt, schluessel: s, herkunft: u.lektion.titel,

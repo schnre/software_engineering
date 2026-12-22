@@ -1,0 +1,339 @@
+{
+  "$schema": "../../schema/lesson.schema.json",
+  "id": "p2-m10-l3",
+  "phase": 2,
+  "modul": "2.10 Container, Iteratoren und Algorithmen",
+  "titel": "Algorithmen statt Schleifen",
+  "lernziele": [
+    "Für häufige Schleifen den passenden Algorithmus nennen",
+    "Vorbedingungen wie Sortierung und gültige Vergleiche einhalten",
+    "Den Aufwand von Sortier- und Suchalgorithmen vergleichen"
+  ],
+  "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Eine Schleife zeigt, wie etwas abläuft. Was dabei herauskommen soll, muss man herauslesen, samt Randfällen. `std::any_of` oder `std::sort` sagen es mit dem Namen. Dafür stellen Algorithmen Bedingungen, die niemand für dich prüft.",
+    "kern": "Ein Algorithmus bekommt einen Bereich aus zwei Iteratoren und oft eine Funktion, meist ein Lambda. Daraus folgt viel:\n\n- Er sieht nur Elemente, **nicht den Container**. Er kann sie umstellen, aber die Grösse nicht ändern.\n- Seine **Typen** leitet er aus den Argumenten ab, auch den, in dem er rechnet.\n- Er verlässt sich auf **Vorbedingungen**. Die binäre Suche halbiert und setzt deshalb voraus, dass die Daten nach demselben Vergleich sortiert sind.\n\nEin Vergleich zum Sortieren muss „steht echt davor“ bedeuten, eine **strenge schwache Ordnung** (strict weak ordering): Nichts steht vor sich selbst, und nie stehen zwei Elemente gegenseitig voreinander. Sonst ist das Ergebnis Undefined Behavior.\n\nJeder Algorithmus nennt seine **Komplexität**. Wer weniger verlangt, bezahlt weniger: ein Durchgang O(n), alles sortieren O(n log n), in Sortiertem suchen O(log n).",
+    "merksatz": "Nenne die Absicht beim Namen und erfülle die Vorbedingung selbst, denn der Algorithmus prüft sie nicht.",
+    "spickzettel": [
+      "container-und-algorithmen"
+    ]
+  },
+  "schritte": [
+    {
+      "typ": "code-lesen",
+      "id": "accumulate-startwert",
+      "frage": "Was gibt dieser Code aus?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "std::vector<double> preise{1.5, 2.5, 3.5};",
+          "auto summe = std::accumulate(preise.begin(), preise.end(), 0);",
+          "std::cout << summe;"
+        ]
+      },
+      "optionen": [
+        "`7.5`",
+        "`7`",
+        "`6`"
+      ],
+      "korrekt": 2,
+      "erklaerung": "`std::accumulate` rechnet in dem Typ, den der **Startwert** hat, nicht im Typ der Elemente. Richtig ist `0.0`. Das gilt auch bei grossen Summen von `int`: Mit dem Startwert `0` kann die Summe überlaufen, mit `0LL` rechnet sie in `long long`. GCC 13 und Clang 18 warnen hier selbst mit `-Wall -Wextra -Wconversion` nicht.",
+      "begruendungen": [
+        "Das wäre die Summe in `double`. Dafür müsste der Startwert ein `double` sein, also `0.0`.",
+        "So sähe es aus, wenn erst die fertige Summe 7.5 gekürzt würde. Gekürzt wird aber nach jeder einzelnen Addition.",
+        "Der Startwert `0` ist ein `int`, also ist auch die Zwischensumme ein `int`. Nach jeder Addition fällt der Nachkommateil weg: 0 → 1 → 3 → 6."
+      ],
+      "hinweis": "Welchen Typ hat der dritte Parameter, und welchen Typ hat dann die Zwischensumme nach jedem Schritt?"
+    },
+    {
+      "typ": "zuordnen",
+      "id": "absicht-zu-algorithmus",
+      "frage": "Welcher Algorithmus drückt die Absicht aus?",
+      "paare": [
+        {
+          "links": "Das erste Paket über 30 kg heraussuchen",
+          "rechts": "`std::find_if`"
+        },
+        {
+          "links": "Ist mindestens ein Paket beschädigt?",
+          "rechts": "`std::any_of`"
+        },
+        {
+          "links": "Sind wirklich alle Pakete bezahlt?",
+          "rechts": "`std::all_of`"
+        },
+        {
+          "links": "Wie viele Pakete gehen nach Bern?",
+          "rechts": "`std::count_if`"
+        },
+        {
+          "links": "Zu jedem Paket einen Etikettentext erzeugen",
+          "rechts": "`std::transform`"
+        },
+        {
+          "links": "Das Gesamtgewicht aller Pakete",
+          "rechts": "`std::accumulate`"
+        }
+      ],
+      "erklaerung": "Der Name sagt schon, was herauskommt: ein Iterator, ein `bool`, eine Anzahl, eine neue Folge oder ein einzelner Wert. `find_if`, `any_of` und `all_of` hören auf, sobald das Ergebnis feststeht. Bei einer leeren Folge ist `all_of` wahr und `any_of` falsch, denn es gibt kein Gegenbeispiel und keinen Treffer."
+    },
+    {
+      "typ": "code-lesen",
+      "id": "unique-ohne-sort",
+      "frage": "Was gibt dieser Code aus?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "std::vector<int> v{1, 1, 2, 1, 3, 3};",
+          "auto ende = std::unique(v.begin(), v.end());",
+          "v.erase(ende, v.end());",
+          "for (int x : v) std::cout << x << ' ';"
+        ]
+      },
+      "optionen": [
+        "`1 2 1 3`",
+        "`1 2 3`",
+        "`2`",
+        "`1 1 2 1 3 3`"
+      ],
+      "korrekt": 0,
+      "erklaerung": "Verschieben und Löschen sind zwei Schritte, weil `unique` den Container nicht kennt: Es schiebt die behaltenen Elemente nach vorne und gibt das neue Ende zurück, `erase` schneidet den Rest ab. Dasselbe Muster heisst mit `std::remove_if` *erase-remove idiom*. Für Bedingungen ersetzt es seit C++20 `std::erase_if(v, …)`: Diese Funktion bekommt den Container selbst und kann deshalb beides. Für `unique` gibt es keine solche Kurzform.",
+      "begruendungen": [
+        "`unique` geht einmal durch und vergleicht nur **benachbarte** Elemente. Die dritte 1 steht hinter einer 2, sie hat keinen gleichen Nachbarn und bleibt.",
+        "Dafür müssten gleiche Werte nebeneinander stehen. Das erreicht man mit `std::sort` davor.",
+        "Das wären nur die Werte, die genau einmal vorkommen. `unique` behält aber aus jeder Gruppe ein Element.",
+        "Das ist der ursprüngliche Inhalt. `unique` stellt die Elemente aber um, und `erase` kürzt den Vektor danach auf den behaltenen Teil."
+      ],
+      "hinweis": "`unique` geht genau einmal durch die Daten. Mit welchem Element kann es das aktuelle dabei vergleichen?"
+    },
+    {
+      "typ": "fehler-finden",
+      "id": "vergleich-kleiner-gleich",
+      "frage": "In den Tests mit lauter verschiedenen Prioritäten stimmt das Ergebnis. Im Betrieb, mit vielen gleichen, liest die Funktion plötzlich ausserhalb des Vektors. Welche Zeile ist die Ursache?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "void sortiere(std::vector<Auftrag>& liste) {",
+          "    std::sort(liste.begin(), liste.end(),",
+          "              [](const Auftrag& a, const Auftrag& b) {",
+          "                  return a.prioritaet <= b.prioritaet;",
+          "              });",
+          "}"
+        ]
+      },
+      "fehlerZeile": 4,
+      "erklaerung": "`<=` sagt bei gleichen Prioritäten in beide Richtungen „steht davor“, sogar für ein Element mit sich selbst. Der Algorithmus verlässt sich aber darauf, dass die Suche spätestens bei einem gleichen Element stehen bleibt, und läuft sonst über den Rand. Bei 100 gleichen Aufträgen meldete der AddressSanitizer in unserem Versuch `heap-buffer-overflow`. Mit `-D_GLIBCXX_DEBUG` kommt die genauere Meldung `comparison doesn't meet irreflexive requirements, assert(!(a < a))`. Richtig ist `<`.",
+      "hinweis": "Was antwortet der Vergleich für zwei Aufträge mit gleicher Priorität, einmal für (a, b) und einmal für (b, a)?"
+    },
+    {
+      "typ": "code-lesen",
+      "id": "vergleich-mit-oder",
+      "frage": "Personen sollen nach Nachname sortiert werden, bei gleichem Nachnamen nach Vorname. Was gilt für diesen Vergleich?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "bool davor(const Person& a, const Person& b) {",
+          "    return a.nachname < b.nachname || a.vorname < b.vorname;",
+          "}"
+        ]
+      },
+      "optionen": [
+        "Er sortiert richtig: zuerst Nachname, bei Gleichstand Vorname",
+        "Er sortiert nur nach Nachname, der Vorname zählt nirgends mit",
+        "Anna Meier und Beat Huber stehen laut ihm jeweils vor dem anderen"
+      ],
+      "korrekt": 2,
+      "erklaerung": "Damit ist die strenge schwache Ordnung verletzt, `std::sort` hat Undefined Behavior. Ohne Fehler geht es mit Tupeln, die Feld für Feld vergleichen: `return std::tie(a.nachname, a.vorname) < std::tie(b.nachname, b.vorname);`. Von Hand: Sind die Nachnamen verschieden, entscheiden sie allein, sonst der Vorname.",
+      "begruendungen": [
+        "Der zweite Teil wird nicht nur bei Gleichstand geprüft, sondern immer, wenn der erste falsch ist, also auch bei „Meier“ gegen „Huber“.",
+        "Der Vorname zählt sogar zu oft mit: `||` prüft ihn immer, wenn der Nachname nicht kleiner ist.",
+        "Meier < Huber ist falsch, aber Anna < Beat ist wahr. Umgekehrt ist Huber < Meier wahr. Beide Richtungen ergeben `true`, das ist keine gültige Ordnung."
+      ],
+      "hinweis": "Setz zwei Personen ein, deren Vor- und Nachnamen gegenläufig geordnet sind, und prüfe beide Richtungen."
+    },
+    {
+      "typ": "erklaerung",
+      "id": "vier-sortierer",
+      "titel": "Nicht mehr ordnen als nötig",
+      "text": "Eine ganze Folge zu sortieren, ist oft mehr, als man braucht. Je weniger Ordnung du verlangst, desto weniger Vergleiche fallen an. Alle vier Algorithmen brauchen random-access-Iteratoren, also `vector`, `deque` oder `array`.\n\nGezählt mit GCC 13 bei einer Million Zufallszahlen, im Schnitt über 50 Läufe: `sort` 24 Millionen Vergleiche, `nth_element` für die Mitte knapp 3 Millionen, `partial_sort` für die ersten zehn 1 Million.",
+      "tabelle": {
+        "kopf": [
+          "Algorithmus",
+          "Danach gilt",
+          "Vergleiche"
+        ],
+        "zeilen": [
+          [
+            "`std::sort`",
+            "alles sortiert, Reihenfolge unter Gleichen offen",
+            "O(n log n)"
+          ],
+          [
+            "`std::stable_sort`",
+            "alles sortiert, Gleiche behalten ihre Reihenfolge",
+            "O(n log n), wenn genug Zusatzspeicher da ist"
+          ],
+          [
+            "`std::partial_sort`",
+            "die ersten k sind sortiert, der Rest ist ungeordnet",
+            "etwa n · log k"
+          ],
+          [
+            "`std::nth_element`",
+            "Position k stimmt, davor nichts Grösseres, dahinter nichts Kleineres",
+            "im Schnitt O(n)"
+          ]
+        ]
+      }
+    },
+    {
+      "typ": "zuordnen",
+      "id": "sortierer-waehlen",
+      "frage": "Welcher Algorithmus leistet genau das Verlangte, aber nicht mehr?",
+      "paare": [
+        {
+          "links": "Den Median einer Million Messwerte bestimmen",
+          "rechts": "`std::nth_element`"
+        },
+        {
+          "links": "Aus 50'000 Läufern die zehn schnellsten in Rangfolge anzeigen",
+          "rechts": "`std::partial_sort`"
+        },
+        {
+          "links": "Eine nach Namen sortierte Liste nach Abteilung ordnen, Namen bleiben je Abteilung sortiert",
+          "rechts": "`std::stable_sort`"
+        },
+        {
+          "links": "Alle Rechnungen nach Betrag ausgeben, die Folge gleicher Beträge ist egal",
+          "rechts": "`std::sort`"
+        }
+      ],
+      "erklaerung": "Für den Median interessiert nur eine Position. Bei den zehn Schnellsten ist die Rangfolge unter den zehn wichtig, der Rest nicht. Die Abteilungsliste braucht Stabilität, sonst geht die alte Ordnung innerhalb einer Abteilung verloren."
+    },
+    {
+      "typ": "lueckentext",
+      "id": "binaer-suchen",
+      "frage": "`ids` ist aufsteigend sortiert. Ergänze die Suche, die mit O(log n) Vergleichen auskommt.",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "bool enthaelt(const std::vector<int>& ids, int id) {",
+          "    auto it = std::{{?}}(ids.begin(), ids.end(), id);",
+          "    return it != ids.{{?}}() && *it {{?}} id;",
+          "}"
+        ]
+      },
+      "luecken": [
+        {
+          "loesungen": [
+            "lower_bound",
+            "ranges::lower_bound"
+          ]
+        },
+        {
+          "loesungen": [
+            "end",
+            "cend"
+          ]
+        },
+        {
+          "loesungen": [
+            "=="
+          ]
+        }
+      ],
+      "auswahl": [
+        "lower_bound",
+        "end",
+        "==",
+        "find",
+        "begin",
+        ">="
+      ],
+      "erklaerung": "`std::lower_bound` liefert die erste Stelle, an der das Element **nicht kleiner** als `id` ist. Dort steht `id` selbst, das nächstgrössere Element oder gar nichts mehr. Deshalb braucht es beide Prüfungen. `>=` wäre an dieser Stelle immer wahr. `std::find` fände die ID auch, sieht sich aber im schlimmsten Fall jedes Element an. Wenn nur Ja oder Nein interessiert, genügt `std::binary_search`.",
+      "hinweis": "Die gesuchte Funktion liefert die Stelle, an die `id` gehört. Was kann dort liegen, wenn `id` fehlt?"
+    },
+    {
+      "typ": "fehler-finden",
+      "id": "rangliste-lower-bound",
+      "frage": "Die Rangliste ist absteigend sortiert, und das soll so bleiben. Bei den Punkten 90, 70 und 50 liefert `rang(punkte, 60)` aber 1 statt 3. Welche Zeile ist falsch?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "// Rang, den `neu` in der Rangliste hätte (1 = bester Platz)",
+          "std::ptrdiff_t rang(std::vector<int> punkte, int neu) {",
+          "    std::sort(punkte.begin(), punkte.end(), std::greater<>());",
+          "    auto it = std::lower_bound(punkte.begin(), punkte.end(), neu);",
+          "    return it - punkte.begin() + 1;",
+          "}"
+        ]
+      },
+      "fehlerZeile": 4,
+      "erklaerung": "`lower_bound` sucht ohne weitere Angabe mit `<`, also in einer aufsteigenden Folge. Die Daten sind aber mit `>` sortiert. Die Halbierung läuft in die falsche Richtung, ohne Warnung. Sortieren und Suchen müssen denselben Vergleich benutzen: `std::lower_bound(punkte.begin(), punkte.end(), neu, std::greater<>())`.",
+      "hinweis": "Welche Vorbedingung hat die binäre Suche, und welchen Vergleich nimmt jeder der beiden Aufrufe?"
+    },
+    {
+      "typ": "erklaeren",
+      "id": "langsamste-anfragen-erklaeren",
+      "frage": "Ein Dienst sammelt pro Minute zwei Millionen Antwortzeiten in der Reihenfolge ihres Eintreffens. Ein Bericht soll die zehn langsamsten zeigen, absteigend. Danach werden die Zeiten unverändert archiviert. Der Entwurf ruft `std::sort` auf dem Vektor auf. Was stört dich daran, und was schlägst du vor?",
+      "kernpunkte": [
+        "`std::sort` ordnet alle zwei Millionen Werte, gebraucht werden nur zehn",
+        "`std::partial_sort` ordnet nur die ersten zehn und braucht viel weniger Vergleiche",
+        "Der Vergleich muss umgedreht sein, z. B. mit `std::greater`",
+        "Sortieren verändert das Original, deshalb auf einer Kopie arbeiten"
+      ],
+      "musterantwort": "`std::sort` bringt alle zwei Millionen Werte in Ordnung, obwohl nur zehn gefragt sind. `std::partial_sort` ordnet nur die ersten zehn, das sind etwa n · log 10 statt n · log n Vergleiche. Weil die langsamsten zuerst kommen sollen, übergebe ich `std::greater<>()`. Beide Algorithmen stellen den Vektor aber um, und dann stimmt die Reihenfolge im Archiv nicht mehr. Ich sortiere also eine Kopie.",
+      "erklaerung": "Noch sparsamer ist `std::partial_sort_copy`: Es schreibt die zehn grössten Werte direkt in einen kleinen Vektor mit zehn Plätzen und lässt das Original in Ruhe. Mit `std::ranges::partial_sort` (C++20) entfällt das Iteratorpaar, dazu mehr in Phase 3.",
+      "hinweis": "Wie viele Werte müssen am Ende wirklich in der richtigen Reihenfolge stehen? Und wer braucht den Vektor danach noch?"
+    }
+  ],
+  "praxis": "Nicht jede Schleife muss weg. Gut ersetzbar sind Schleifen mit genau einer Aufgabe: suchen, zählen, prüfen, umwandeln, löschen. Macht eine Schleife drei Dinge gleichzeitig, ist sie ehrlicher als drei verschachtelte Lambdas. Im Review achtest du bei jedem eigenen Vergleich auf `<=`, auf `||` zwischen Feldern und auf Fliesskommazahlen: Ein NaN in den Daten zerstört die Ordnung ebenfalls.",
+  "labor": {
+    "titel": "Vergleiche zählen",
+    "anleitung": "Schreibe zwei Funktionen: `double median(std::vector<double> werte)` mit `std::nth_element` und `std::vector<double> groesste(const std::vector<double>& werte, std::size_t k)` mit `std::partial_sort_copy`. Der Vergleich ist jeweils ein Lambda, das einen Zähler erhöht. Prüfe beide Ergebnisse mit `assert` gegen eine vollständig sortierte Kopie. Miss dann mit einer Million Zufallszahlen, wie viele Vergleiche `std::sort`, `median` und `groesste` mit k = 10 brauchen, und gib die drei Zahlen aus.",
+    "befehle": [
+      "g++ -std=c++20 -O2 -Wall -Wextra auswahl.cpp -o auswahl && ./auswahl"
+    ],
+    "beobachtung": "Keine Prüfung schlägt an. `std::sort` braucht über 20 Millionen Vergleiche, `groesste` rund eine Million, `median` wenige Millionen, je nach Daten. Setze k auf 500'000 und zähle erneut: Der Vorteil von `groesste` schrumpft stark."
+  },
+  "begriffe": [
+    {
+      "begriff": "Strenge schwache Ordnung",
+      "englisch": "strict weak ordering",
+      "erklaerung": "Anforderung an Vergleiche beim Sortieren: Kein Element steht vor sich selbst, und die Reihenfolge ist widerspruchsfrei."
+    },
+    {
+      "begriff": "Stabiles Sortieren",
+      "englisch": "stable sorting",
+      "erklaerung": "Elemente, die laut Vergleich gleich sind, behalten ihre bisherige Reihenfolge. In C++ `std::stable_sort`."
+    },
+    {
+      "begriff": "Binäre Suche",
+      "englisch": "binary search",
+      "erklaerung": "Suche in sortierten Daten, die den Bereich mit jedem Vergleich halbiert, z. B. `std::lower_bound`."
+    },
+    {
+      "begriff": "Prädikat",
+      "englisch": "predicate",
+      "erklaerung": "Funktion, die für ein Element `true` oder `false` liefert, z. B. die Bedingung für `std::find_if`."
+    }
+  ],
+  "weiterlesen": [
+    {
+      "titel": "cppreference: Algorithms library",
+      "url": "https://en.cppreference.com/w/cpp/algorithm"
+    },
+    {
+      "titel": "cppreference: Anforderungen an Vergleiche (Compare)",
+      "url": "https://en.cppreference.com/w/cpp/named_req/Compare"
+    },
+    {
+      "titel": "C++-Standard: Sorting and related operations",
+      "url": "https://eel.is/c++draft/alg.sorting"
+    },
+    {
+      "titel": "cppreference: std::nth_element",
+      "url": "https://en.cppreference.com/w/cpp/algorithm/nth_element"
+    }
+  ]
+}

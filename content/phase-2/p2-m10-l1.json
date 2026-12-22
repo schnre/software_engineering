@@ -1,0 +1,389 @@
+{
+  "$schema": "../../schema/lesson.schema.json",
+  "id": "p2-m10-l1",
+  "phase": 2,
+  "modul": "2.10 Container, Iteratoren und Algorithmen",
+  "titel": "Den richtigen Container wählen",
+  "lernziele": [
+    "Komplexitätsangaben wie O(log n) und amortisiert O(1) deuten",
+    "Container und Adapter nach dem Zugriffsmuster wählen",
+    "Erkennen, wann die Komplexität allein in die Irre führt"
+  ],
+  "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Derselbe Code läuft mit hundert Elementen unauffällig und mit hunderttausend quälend langsam. Oft liegt das nicht an der Rechnung, sondern am Container: Er legt fest, was billig ist und was teuer.",
+    "kern": "**Komplexität** (complexity) beschreibt, wie der Aufwand mit der Anzahl `n` wächst. Was passiert bei zehnmal so vielen Elementen?\n\n- **O(1)**: gleich viel Arbeit.\n- **O(log n)**: nur ein paar Schritte mehr, weil jeder Schritt etwa die Hälfte ausschliesst.\n- **O(n)**: zehnmal so viel.\n- **Amortisiert O(1)**: Einzelne Aufrufe sind teuer, aber so selten, dass der Durchschnitt über viele Aufrufe konstant bleibt.\n\nWas gilt, folgt aus dem **Aufbau**. In einem zusammenhängenden Block lässt sich jede Position direkt ausrechnen, dafür rückt beim Einfügen alles dahinter weiter. Bei verketteten Knoten rückt nichts, dafür hangelt man sich zu jeder Stelle durch.\n\nDie O-Notation verschweigt, was **ein** Schritt kostet. In einem Block sind Schritte besonders billig. Darum ist `std::vector` die erste Wahl; sogar eine Anmerkung im C++-Standard rät dazu.",
+    "tabelle": {
+      "kopf": [
+        "Container",
+        "Aufbau",
+        "Finden",
+        "Einfügen"
+      ],
+      "zeilen": [
+        [
+          "`vector`",
+          "ein wachsender Block",
+          "Index O(1), Wert O(n)",
+          "hinten amortisiert O(1), sonst O(n)"
+        ],
+        [
+          "`array`",
+          "ein Block, Grösse fest im Typ",
+          "Index O(1), Wert O(n)",
+          "nicht möglich"
+        ],
+        [
+          "`deque`",
+          "mehrere Blöcke",
+          "Index O(1), Wert O(n)",
+          "an beiden Enden O(1), sonst O(n)"
+        ],
+        [
+          "`list`",
+          "verkettete Knoten",
+          "O(n)",
+          "an bekannter Stelle O(1)"
+        ],
+        [
+          "`map`, `set`",
+          "Knoten, nach Schlüssel sortiert",
+          "O(log n)",
+          "O(log n)"
+        ],
+        [
+          "`unordered_map`, `unordered_set`",
+          "Hash-Tabelle, ohne Reihenfolge",
+          "im Schnitt O(1)",
+          "im Schnitt O(1)"
+        ]
+      ]
+    },
+    "merksatz": "Nimm `std::vector`, bis das Zugriffsmuster oder eine Messung dagegen spricht.",
+    "spickzettel": [
+      "container-und-algorithmen"
+    ]
+  },
+  "schritte": [
+    {
+      "typ": "code-lesen",
+      "id": "suche-in-der-schleife",
+      "frage": "`eingabe` enthält lauter verschiedene Zahlen. Du verdoppelst ihre Anzahl. Wie ändert sich die Arbeit dieses Codes ungefähr?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "std::vector<int> gesehen;",
+          "for (int x : eingabe) {",
+          "    if (std::find(gesehen.begin(), gesehen.end(), x) == gesehen.end())",
+          "        gesehen.push_back(x);",
+          "}"
+        ]
+      },
+      "optionen": [
+        "Sie bleibt fast gleich, es kommen nur ein paar Schritte dazu",
+        "Sie verdoppelt sich, weil die Schleife doppelt so oft läuft",
+        "Sie vervierfacht sich, weil auch jede Suche länger dauert"
+      ],
+      "korrekt": 2,
+      "fest": true,
+      "erklaerung": "`std::find` geht den Vektor Element für Element durch und ist selbst eine Schleife, O(n). Steht sie in einer Schleife mit n Durchläufen, wird daraus O(n²). Solche versteckten Schleifen übersieht man leicht, weil nur ein Funktionsname dasteht. Ein `std::unordered_set` für die schon gesehenen Zahlen findet im Schnitt in O(1), dann wächst die Arbeit nur noch linear.",
+      "begruendungen": [
+        "Das wäre logarithmisches Wachstum. Hier läuft die äussere Schleife aber für jede Zahl einmal, das allein ist schon doppelt so viel.",
+        "Das gilt nur, wenn ein Durchlauf gleich teuer bleibt. `std::find` muss aber einen doppelt so langen Vektor durchsuchen.",
+        "Doppelt so viele Durchläufe, und in jedem sucht `std::find` im Schnitt durch doppelt so viele Elemente: 2 · 2 = 4. Das Wachstum ist quadratisch, O(n²)."
+      ],
+      "hinweis": "Wie oft läuft die Schleife, und wie viele Elemente sieht sich `std::find` in jedem Durchlauf an?"
+    },
+    {
+      "typ": "terminal-deuten",
+      "id": "amortisiert-deuten",
+      "frage": "Ein Programm hängt eine Million `int` an einen leeren `std::vector` an und zählt mit, wie oft der Vektor in einen grösseren Speicherblock umzieht. Was zeigt die Ausgabe über `push_back`?",
+      "terminal": {
+        "befehl": "./umzug",
+        "ausgabe": [
+          "push_back-Aufrufe:   1000000",
+          "Umzüge:              20",
+          "umgezogene Elemente: 1048575"
+        ]
+      },
+      "optionen": [
+        "Pro Aufruf zieht im Schnitt etwa ein Element um, also konstant viel",
+        "Jeder Aufruf zieht rund 20 Elemente um, die Arbeit wächst langsam",
+        "Beim Umzug wandern alle Elemente, also kostet jeder Aufruf O(n)"
+      ],
+      "korrekt": 0,
+      "erklaerung": "Der Vektor wächst jedes Mal um einen **Faktor**, bei GCC um 2. Dadurch werden Umzüge immer teurer, aber auch immer seltener, und beides hebt sich auf. Würde er stattdessen jedes Mal um 100 Plätze wachsen, gäbe es 10'000 Umzüge, und der Durchschnitt pro Aufruf stiege mit n.",
+      "begruendungen": [
+        "1'048'575 umgezogene Elemente auf 1'000'000 Aufrufe sind rund eines pro Aufruf. Dieser Durchschnitt bleibt gleich, egal wie lang der Vektor wird: amortisiert O(1).",
+        "20 ist die Anzahl der Umzüge über alle Aufrufe, nicht die Arbeit pro Aufruf. Die meisten Aufrufe ziehen gar nichts um.",
+        "Ein Umzug kostet O(n), aber nur 20 von einer Million Aufrufen lösen einen aus. Der Rest schreibt einfach in freien Platz."
+      ]
+    },
+    {
+      "typ": "zuordnen",
+      "id": "container-zuordnen",
+      "frage": "Welcher Container passt zu welchem Zugriffsmuster?",
+      "paare": [
+        {
+          "links": "Messwerte anhängen und am Ende alle der Reihe nach auswerten",
+          "rechts": "`std::vector`"
+        },
+        {
+          "links": "Genau drei Farbwerte pro Pixel, die Anzahl ändert sich nie",
+          "rechts": "`std::array`"
+        },
+        {
+          "links": "Hinten anhängen, vorne entnehmen und zwischendurch per Index nachsehen",
+          "rechts": "`std::deque`"
+        },
+        {
+          "links": "Telefonbuch mit laufend neuen Einträgen, nach Namen sortiert ausgeben",
+          "rechts": "`std::map`"
+        },
+        {
+          "links": "Millionen Sitzungen nur über ihre ID finden, Reihenfolge egal",
+          "rechts": "`std::unordered_map`"
+        },
+        {
+          "links": "Elemente aus einer Folge aushängen und ohne Kopie in eine andere einhängen",
+          "rechts": "`std::list`"
+        }
+      ],
+      "erklaerung": "Frag zuerst nach der häufigsten Operation: nach Position zugreifen, nach Schlüssel suchen, an einem Ende arbeiten? `std::list` ist selten die Antwort. Ihre Stärke ist das Umhängen ganzer Knoten mit `splice`, bei dem sich keine Adresse ändert. Wie `map` und `unordered_map` innen arbeiten, zeigt Lektion 4 dieses Moduls."
+    },
+    {
+      "typ": "erklaerung",
+      "id": "adapter-ueberblick",
+      "titel": "Adapter: absichtlich weniger können",
+      "text": "`std::stack`, `std::queue` und `std::priority_queue` sind **Container-Adapter** (container adaptors). Sie legen eine engere Schnittstelle über einen vorhandenen Container. Das ist der Zweck: Wer `std::queue` liest, weiss sofort, dass niemand in die Mitte greift.\n\nSichtbar ist immer nur das Element, das als Nächstes dran ist. Bei `std::priority_queue` kosten `push` und `pop` O(log n), der Blick auf `top()` O(1).",
+      "tabelle": {
+        "kopf": [
+          "Adapter",
+          "Als Nächstes dran",
+          "Zugriff",
+          "Darunter liegt (Vorgabe)"
+        ],
+        "zeilen": [
+          [
+            "`std::stack`",
+            "das zuletzt eingefügte Element",
+            "`top()`, `pop()`",
+            "`std::deque`"
+          ],
+          [
+            "`std::queue`",
+            "das am längsten wartende Element",
+            "`front()`, `pop()`",
+            "`std::deque`"
+          ],
+          [
+            "`std::priority_queue`",
+            "das grösste Element laut Vergleich",
+            "`top()`, `pop()`",
+            "`std::vector`, als Heap geordnet"
+          ]
+        ]
+      }
+    },
+    {
+      "typ": "code-lesen",
+      "id": "priority-queue-greater",
+      "frage": "Was gibt dieser Code aus?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "std::priority_queue<int, std::vector<int>, std::greater<>> termine;",
+          "for (int t : {30, 10, 50, 20}) termine.push(t);",
+          "while (!termine.empty()) {",
+          "    std::cout << termine.top() << ' ';",
+          "    termine.pop();",
+          "}"
+        ]
+      },
+      "optionen": [
+        "`10 20 30 50`",
+        "`50 30 20 10`",
+        "`30 10 50 20`",
+        "`20 50 10 30`"
+      ],
+      "korrekt": 0,
+      "erklaerung": "So baut man einen einfachen Zeitplaner: Der nächste fällige Termin liegt immer oben, und Einfügen kostet nur O(log n). Der zweite Parameter nennt den Container darunter. Man muss ihn hinschreiben, sobald man den dritten, den Vergleich, angeben will.",
+      "begruendungen": [
+        "Mit `std::greater` gilt `10` als „grösser“ als `50`, weil der Vergleich umgedreht ist. Oben liegt deshalb immer der kleinste Wert, hier der früheste Termin.",
+        "Das wäre die Ausgabe ohne eigenen Vergleich, also mit `std::less`. Dann liegt der grösste Wert oben.",
+        "Das ist die Reihenfolge des Einfügens, so arbeitet `std::queue`. Eine `priority_queue` ordnet nach dem Vergleich.",
+        "Zuletzt eingefügt, zuerst entnommen: Das ist `std::stack`."
+      ],
+      "hinweis": "Oben liegt „das grösste Element laut Vergleich“. Welches ist das, wenn `>` die Rolle von `<` übernimmt?"
+    },
+    {
+      "typ": "fehler-finden",
+      "id": "erase-vorne",
+      "frage": "Diese Klasse merkt sich die letzten 100'000 Messwerte und rechnet richtig. Sobald sie voll ist, wird aber jeder neue Wert teuer. In welcher Zeile entsteht die Arbeit?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "class Verlauf {",
+          "public:",
+          "    void neu(double wert) {",
+          "        werte_.push_back(wert);",
+          "        if (werte_.size() > 100'000)",
+          "            werte_.erase(werte_.begin());",
+          "    }",
+          "private:",
+          "    std::vector<double> werte_;",
+          "};"
+        ]
+      },
+      "fehlerZeile": 6,
+      "erklaerung": "Wird das erste Element eines Vektors gelöscht, rücken alle übrigen um eine Stelle nach vorne: 100'000 Verschiebungen für jeden einzelnen neuen Wert. Ein `std::deque` mit `pop_front()` erledigt dasselbe in O(1). Ist die Obergrenze fest, geht es noch einfacher mit einem Ringpuffer, der den ältesten Wert überschreibt.",
+      "hinweis": "Was passiert in einem zusammenhängenden Block mit den übrigen Elementen, wenn vorne eine Lücke entsteht?"
+    },
+    {
+      "typ": "lueckentext",
+      "id": "auftraege-queue",
+      "frage": "Aufträge sollen in der Reihenfolge bearbeitet werden, in der sie gemeldet wurden. Ergänze.",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "std::{{?}}<Auftrag> offen;",
+          "",
+          "void melden(Auftrag a) { offen.{{?}}(std::move(a)); }",
+          "",
+          "Auftrag naechster() {",
+          "    Auftrag a = std::move(offen.front());",
+          "    offen.pop();",
+          "    return a;",
+          "}"
+        ]
+      },
+      "luecken": [
+        {
+          "loesungen": [
+            "queue"
+          ]
+        },
+        {
+          "loesungen": [
+            "push",
+            "emplace"
+          ]
+        }
+      ],
+      "auswahl": [
+        "queue",
+        "push",
+        "stack",
+        "push_back",
+        "priority_queue"
+      ],
+      "erklaerung": "`front()` zusammen mit `pop()` gibt es nur bei `std::queue`. `stack` und `priority_queue` bieten `top()`, `std::deque` hat statt `pop()` die genaueren Namen `pop_front()` und `pop_back()`. `pop()` gibt nichts zurück, deshalb holt man das Element vorher mit `front()` ab.",
+      "hinweis": "Welcher Adapter bietet `front()` an? Und braucht das Einfügen dort eine Angabe, an welchem Ende?"
+    },
+    {
+      "typ": "terminal-deuten",
+      "id": "liste-gegen-vektor",
+      "frage": "Zufallszahlen werden einzeln in eine sortierte Folge eingefügt: Stelle mit einer Schleife von vorne suchen, dann `insert`. Das Einfügen selbst ist in einer `std::list` O(1), in der Mitte eines Vektors O(n). Trotzdem sieht eine Messung mit `-O2` so aus. Was erklärt sie?",
+      "terminal": {
+        "befehl": "./einfuegen",
+        "ausgabe": [
+          "n = 10000   vector:     7 ms   list:   134 ms",
+          "n = 20000   vector:    27 ms   list:   655 ms",
+          "n = 40000   vector:   116 ms   list:  3405 ms"
+        ]
+      },
+      "optionen": [
+        "Der Vektor findet die Stelle in O(log n), weil er sortiert ist",
+        "Auch die Liste sucht die Stelle in O(n), mit teureren Schritten",
+        "Die Liste muss alle Elemente hinter der Stelle weiterschieben"
+      ],
+      "korrekt": 1,
+      "erklaerung": "Insgesamt arbeiten beide in O(n²). Die gleiche Komplexität heisst nur, dass beide ähnlich wachsen, nicht, dass sie gleich schnell sind. Den Unterschied macht der Preis eines Schrittes; warum er so gross ist, zeigt die Lektion „Caches und Datenlayout“ in Phase 5. Die genauen Zeiten hängen vom Rechner ab.",
+      "begruendungen": [
+        "Möglich wäre das mit einer binären Suche. Hier suchen aber beide mit derselben Schleife von vorne, also in O(n).",
+        "O(1) gilt nur für das Einhängen an einer schon bekannten Stelle. Bis dorthin hangelt sich die Schleife von Knoten zu Knoten, und das ist pro Schritt teurer als in einem Block.",
+        "In einer Liste rückt nichts nach. Das Einhängen ändert nur ein paar Zeiger. Weiterschieben muss der Vektor."
+      ]
+    },
+    {
+      "typ": "terminal-deuten",
+      "id": "kleine-anzahl-deuten",
+      "frage": "Gemessen ist die mittlere Dauer einer Suche nach einem `int`-Schlüssel, mit `-O2` auf einem Rechner: im Vektor Element für Element, in der `unordered_map` mit `find`. Welche Folgerung stimmt?",
+      "terminal": {
+        "befehl": "./suche",
+        "ausgabe": [
+          "n =     8   vector:    3.4 ns   unordered_map:  4.4 ns",
+          "n =    64   vector:   12.1 ns   unordered_map:  4.6 ns",
+          "n =  1000   vector:  123.4 ns   unordered_map:  5.4 ns",
+          "n = 10000   vector: 1171.5 ns   unordered_map:  5.8 ns"
+        ]
+      },
+      "optionen": [
+        "Die Messung ist falsch, denn O(1) muss immer schneller sein als O(n)",
+        "Die `unordered_map` ist erst ab 10'000 Elementen wirklich O(1)",
+        "Bei wenigen Elementen kann O(n) schneller sein als O(1)"
+      ],
+      "korrekt": 2,
+      "erklaerung": "Wo die Grenze liegt, hängt von Schlüsseltyp, Compiler und CPU ab. Für kleine, feste Tabellen lohnt sich die Frage deshalb selten: Nimm, was am klarsten zu lesen ist. Für grosse oder unbekannte Mengen zählt das Wachstum, denn dort wird ein falscher Container schnell zum Problem.",
+      "begruendungen": [
+        "O(1) heisst „wächst nicht mit n“, nicht „ist schnell“. Den Schlüssel in ein Fach umzurechnen und dorthin zu springen, kostet auch bei acht Elementen etwas.",
+        "Ihre Zeit bleibt über die ganze Tabelle fast gleich. Genau das ist O(1), auch schon bei acht Elementen.",
+        "Die O-Notation lässt den festen Preis pro Suche weg. Bei acht Elementen ist die kurze Schleife billiger als der Weg über die Hash-Tabelle, erst mit wachsendem n kippt es."
+      ]
+    },
+    {
+      "typ": "erklaeren",
+      "id": "regler-takt-erklaeren",
+      "frage": "Ein Regler läuft jede Millisekunde und hängt dabei einen Messwert an einen `std::vector` an. Eine Kollegin sagt: „`push_back` ist O(1), das passt immer in den Takt.“ Im Dauertest verpasst der Regler trotzdem ab und zu einen Takt. Warum, und was würdest du ändern?",
+      "kernpunkte": [
+        "O(1) gilt bei `push_back` nur amortisiert, also im Durchschnitt",
+        "Ist die Kapazität erschöpft, zieht ein einzelner Aufruf alle Elemente um",
+        "Dieser eine Aufruf ist O(n) und kann den Takt sprengen",
+        "Abhilfe: Platz vor dem Start festlegen, etwa mit einem Ringpuffer fester Grösse"
+      ],
+      "musterantwort": "`push_back` ist nur amortisiert O(1). Der Durchschnitt über viele Aufrufe ist konstant, ein einzelner Aufruf nicht: Ist die Kapazität erschöpft, zieht der Vektor mit allen Elementen in einen grösseren Block um. Das ist O(n) und kann länger dauern als eine Millisekunde. Für den Regler zählt aber der schlimmste Fall. Ich würde den Platz vor dem Start festlegen, am besten mit einem Ringpuffer fester Grösse, der alte Werte überschreibt.",
+      "erklaerung": "`reserve` vor dem Start hilft auch, aber nur, solange die reservierte Anzahl nie überschritten wird. Läuft der Regler wochenlang, braucht es ohnehin eine Obergrenze.",
+      "hinweis": "Was sagt ein Durchschnitt über den einen Aufruf aus, der gerade in diesem Takt läuft?"
+    }
+  ],
+  "praxis": "Im Review lohnt sich der Blick auf versteckte Schleifen: `std::find` oder `erase` innerhalb einer Schleife ist bei kleinen Testdaten unsichtbar und bei echten Datenmengen ein Problem. Frag bei jedem Container: Was ist die häufigste Operation, wie gross wird n höchstens? Ist das offen, bleib bei `std::vector` und verstecke ihn in einer Klasse. Dann lässt er sich später austauschen, ohne die Aufrufer zu ändern.",
+  "labor": {
+    "titel": "Wo kippt es auf deinem Rechner?",
+    "anleitung": "Schreibe ein Programm, das für n = 4, 8, 16 … 4096 die mittlere Dauer einer Suche nach einem `std::string`-Schlüssel misst: einmal mit `std::find_if` in einem `std::vector<std::pair<std::string, int>>`, einmal mit `find` in einer `std::unordered_map<std::string, int>`. Suche pro n mindestens 100'000-mal nach wechselnden vorhandenen Schlüsseln und miss mit `std::chrono::steady_clock`. Addiere die gefundenen Werte und gib die Summe am Ende aus, sonst darf der Compiler die Suche entfernen. Gib pro n eine Zeile mit beiden Zeiten aus.",
+    "befehle": [
+      "g++ -std=c++20 -O2 -Wall -Wextra suche.cpp -o suche && ./suche"
+    ],
+    "beobachtung": "Die Zeiten des Vektors verdoppeln sich bei grossem n ungefähr mit jeder Zeile, die der `unordered_map` ändern sich kaum. Notiere das erste n, bei dem die Hash-Tabelle gewinnt. Ersetze danach `std::string` durch `int` und vergleiche: Die Grenze kann sich verschieben, weil ein Vergleich jetzt etwas anderes kostet."
+  },
+  "begriffe": [
+    {
+      "begriff": "Komplexität",
+      "englisch": "complexity",
+      "erklaerung": "Wie der Aufwand mit der Anzahl der Elemente wächst, z. B. O(1), O(log n) oder O(n). Sagt nichts über die absolute Dauer."
+    },
+    {
+      "begriff": "Amortisierte Komplexität",
+      "englisch": "amortized complexity",
+      "erklaerung": "Durchschnittlicher Aufwand über viele Aufrufe, bei dem einzelne teure Aufrufe durch viele billige ausgeglichen werden."
+    },
+    {
+      "begriff": "Container-Adapter",
+      "englisch": "container adaptor",
+      "erklaerung": "Engere Schnittstelle über einem vorhandenen Container, z. B. `std::stack`, `std::queue` und `std::priority_queue`."
+    }
+  ],
+  "weiterlesen": [
+    {
+      "titel": "cppreference: Containers library",
+      "url": "https://en.cppreference.com/w/cpp/container"
+    },
+    {
+      "titel": "C++-Standard: Sequence containers",
+      "url": "https://eel.is/c++draft/sequence.reqmts"
+    },
+    {
+      "titel": "cppreference: std::priority_queue",
+      "url": "https://en.cppreference.com/w/cpp/container/priority_queue"
+    }
+  ]
+}

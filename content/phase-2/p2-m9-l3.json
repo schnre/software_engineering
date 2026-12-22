@@ -1,0 +1,387 @@
+{
+  "$schema": "../../schema/lesson.schema.json",
+  "id": "p2-m9-l3",
+  "phase": 2,
+  "modul": "2.9 Initialisierung, Umwandlungen und Typableitung",
+  "titel": "auto und decltype",
+  "lernziele": [
+    "Vorhersagen, welchen Typ `auto`, `auto&`, `const auto&` und `auto&&` ergeben",
+    "Versehentliche Kopien und Proxy-Objekte erkennen",
+    "`decltype(x)` von `decltype((x))` unterscheiden und hängende Referenzen vermeiden",
+    "Entscheiden, wann `auto` den Code lesbarer macht und wann nicht"
+  ],
+  "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Manche Typen sind lang, andere kann man nicht hinschreiben, etwa den eines Lambdas. `auto` überlässt sie dem Compiler. Wer die Regeln nicht kennt, kopiert dabei unbemerkt grosse Objekte oder behält einen Verweis auf etwas, das es nicht mehr gibt.",
+    "kern": "`auto` leitet den Typ aus dem Startwert ab:\n\n- `auto x = e;` legt ein **neues Objekt** an. Referenz und oberstes `const` von `e` fallen weg. Das `const` in `const int*` gehört zum Ziel des Zeigers und bleibt.\n- `auto& x = e;` ist ein **Verweis**, `const` bleibt erhalten. An Temporäre bindet er in der Regel nicht.\n- `const auto& x = e;` bindet an alles, nur lesend.\n- `auto&& x = e;` bindet an alles und merkt sich, ob `e` ein lvalue oder ein rvalue ist (mehr in Modul 3.7).\n- `auto x{e};` ergibt dasselbe wie `auto x = e;`, `auto x = {e};` dagegen eine `std::initializer_list`.\n\nAbgeleitet wird der **tatsächliche** Typ. Manche Operatoren liefern einen **Proxy**, einen Stellvertreter, der auf die echten Daten verweist.\n\n`decltype` wirft nichts weg: `decltype(name)` ist der deklarierte Typ. Bei jedem anderen Ausdruck ergibt ein lvalue `T&`, ein xvalue `T&&`, ein prvalue `T`.",
+    "code": {
+      "sprache": "cpp",
+      "zeilen": [
+        "const std::string& name();   // liefert einen Verweis",
+        "",
+        "auto        a = name();",
+        "auto&       b = name();",
+        "decltype(auto) c = name();"
+      ],
+      "anmerkungen": [
+        {
+          "zeile": 3,
+          "text": "`std::string`: Der Verweis ist weg, der Text wird kopiert."
+        },
+        {
+          "zeile": 4,
+          "text": "`const std::string&`: keine Kopie, `const` bleibt."
+        },
+        {
+          "zeile": 5,
+          "text": "`const std::string&`: `decltype(auto)` leitet nach den Regeln von `decltype` ab."
+        }
+      ]
+    },
+    "merksatz": "`auto` ohne `&` heisst: ein neues Objekt. Wer einen Verweis will, muss ihn hinschreiben."
+  },
+  "schritte": [
+    {
+      "typ": "code-lesen",
+      "id": "preise-verdoppeln",
+      "frage": "Was wird ausgegeben?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "std::vector<int> preise = {10, 20, 30};",
+          "for (auto p : preise) p *= 2;",
+          "std::cout << preise[0] << ' ' << preise[2];"
+        ]
+      },
+      "optionen": [
+        "`20 60`, die Schleife verdoppelt jeden Preis im Vektor",
+        "`10 30`, die Schleife verdoppelt nur Kopien der Preise",
+        "Compilerfehler, denn `p` ist in einer Range-Schleife nur lesbar"
+      ],
+      "korrekt": 1,
+      "erklaerung": "Mit `auto& p` würde der Vektor geändert. Für reines Lesen gilt: `const auto&`, bei kleinen Typen wie `int` auch `auto`. Clang bemerkt mit `-Wall`, dass `p` geschrieben, aber nie gelesen wird. GCC 13 schweigt.",
+      "begruendungen": [
+        "Dafür müsste `p` ein Verweis sein. `auto` ohne `&` legt für jedes Element eine eigene Variable an.",
+        "`auto p` ist bei jedem Durchlauf ein neues `int`. Der Vektor sieht von der Änderung nichts.",
+        "Nur `const auto` oder `const auto&` machten `p` unveränderlich. Eine Kopie darf man ändern, es nützt nur nichts."
+      ],
+      "hinweis": "Denk dir die Schleife ausgeschrieben: `auto p = *it;`. Was ist `p` dann?"
+    },
+    {
+      "typ": "zuordnen",
+      "id": "abgeleitete-typen",
+      "frage": "Gegeben sind `const int c = 5;` und `const int* p = &c;`. Welchen Typ bekommt `x`?",
+      "paare": [
+        {
+          "links": "`auto x = c;`",
+          "rechts": "`int`"
+        },
+        {
+          "links": "`auto& x = c;`",
+          "rechts": "`const int&`"
+        },
+        {
+          "links": "`auto x = p;`",
+          "rechts": "`const int*`"
+        },
+        {
+          "links": "`auto&& x = 42;`",
+          "rechts": "`int&&`"
+        },
+        {
+          "links": "`auto x = {42};`",
+          "rechts": "`std::initializer_list<int>`"
+        }
+      ],
+      "erklaerung": "Eine Kopie von `c` darf man ändern, also verliert sie das `const`. Ein Verweis auf `c` darf das nicht, also bleibt es. Bei `p` wird der Zeiger kopiert, sein Ziel bleibt unantastbar. In älteren Büchern steht, auch `auto x{42};` ergebe eine `std::initializer_list`. Das ist überholt: Seit C++17 ist es ein `int`, und aktuelle Compiler halten sich in jedem Sprachstandard daran.",
+      "hinweis": "Frag jeweils: Könnte man über `x` das konstante Original ändern, wenn das `const` wegfiele?"
+    },
+    {
+      "typ": "fehler-finden",
+      "id": "teure-kopie-des-bilds",
+      "frage": "Der Profiler zeigt, dass jeder Aufruf von `zeige` mehrere Megabyte kopiert. Welche Zeile ist schuld?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "const Bild& Album::titelbild() const { return titelbild_; }",
+          "void zeichne(const Bild& bild, int breite, int hoehe);",
+          "",
+          "void zeige(const Album& album) {",
+          "    auto bild = album.titelbild();",
+          "    auto breite = bild.breite();",
+          "    auto hoehe = bild.hoehe();",
+          "    zeichne(bild, breite, hoehe);",
+          "}"
+        ]
+      },
+      "fehlerZeile": 5,
+      "erklaerung": "`titelbild()` liefert einen Verweis, `auto` macht daraus ein neues `Bild`. Richtig ist `const auto& bild`. In den Zeilen 6 und 7 ist `auto` in Ordnung, dort sind es kleine Zahlen. Kein Compiler warnt, denn eine Kopie kann Absicht sein. clang-tidy findet sie mit `performance-unnecessary-copy-initialization`.",
+      "hinweis": "Welche der Funktionen liefert einen Verweis auf etwas Grosses, und was macht `auto` daraus?"
+    },
+    {
+      "typ": "code-lesen",
+      "id": "vorher-bei-vector-bool",
+      "frage": "`std::vector<bool>` packt in den üblichen Standardbibliotheken jedes `bool` in ein einzelnes Bit. Ein Bit hat keine eigene Adresse, deshalb liefert `fertig[0]` kein `bool&`. Was wird ausgegeben?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "std::vector<bool> fertig = {false, false};",
+          "auto vorher = fertig[0];",
+          "fertig[0] = true;",
+          "std::cout << vorher;"
+        ]
+      },
+      "optionen": [
+        "`0`, denn `vorher` ist eine Kopie des alten Werts",
+        "Nicht festgelegt, denn die Zuweisung macht `vorher` ungültig",
+        "`1`, denn `vorher` verweist weiter auf das Bit im Vektor"
+      ],
+      "korrekt": 2,
+      "erklaerung": "Mit `bool vorher = fertig[0];` wird der Wert sofort gelesen, und die Ausgabe ist `0`. Hier ist der ausgeschriebene Typ also nicht Geschmackssache. Dieselbe Falle gibt es bei Bibliotheken für Matrizen, deren Operatoren erst beim Zuweisen rechnen. `auto& b = fertig[0];` lässt sich gar nicht übersetzen, weil der Proxy ein temporäres Objekt ist.",
+      "begruendungen": [
+        "Bei `std::vector<int>` wäre das so. Hier wird zwar auch kopiert, aber nicht das Bit, sondern der Stellvertreter dafür.",
+        "Eine Zuweisung an ein Element legt den Speicher nicht neu an. Der Stellvertreter bleibt gültig und liest den neuen Wert.",
+        "`fertig[0]` liefert einen Proxy vom Typ `std::vector<bool>::reference`. `auto` übernimmt diesen Typ, und beim Lesen schaut der Proxy im Vektor nach."
+      ],
+      "hinweis": "Welchen Typ leitet `auto` ab, wenn `fertig[0]` weder `bool` noch `bool&` ist?"
+    },
+    {
+      "typ": "terminal-deuten",
+      "id": "flags-aus-temporaerem-vektor",
+      "frage": "Alle acht Flags sind `true`, und weder GCC noch Clang warnt mit `-Wall -Wextra`. Was ist `b`?",
+      "terminal": {
+        "befehl": "g++ -std=c++20 -Wall -Wextra flags.cpp -o flags && ./flags && ./flags && ./flags",
+        "ausgabe": [
+          "1",
+          "0",
+          "1"
+        ]
+      },
+      "code": {
+        "sprache": "cpp",
+        "datei": "flags.cpp",
+        "zeilen": [
+          "#include <iostream>",
+          "#include <vector>",
+          "",
+          "std::vector<bool> ladeFlags() { return std::vector<bool>(8, true); }",
+          "",
+          "int main() {",
+          "    auto b = ladeFlags()[2];",
+          "    std::cout << b << '\\n';",
+          "}"
+        ]
+      },
+      "optionen": [
+        "Ein Proxy, der auf ein Bit im schon zerstörten Vektor zeigt",
+        "Ein `bool`, das wegen `auto` keinen Startwert bekommen hat",
+        "Ein Verweis auf eine lokale Variable der Funktion `ladeFlags`"
+      ],
+      "korrekt": 0,
+      "erklaerung": "Dasselbe Programm gibt mal `0`, mal `1` aus: Undefined Behavior. AddressSanitizer meldet beim Lesen von `b` in Zeile 8 `heap-use-after-free`. Ausgeschrieben, `bool b = ladeFlags()[2];`, wird das Bit gelesen, solange der Vektor noch lebt.",
+      "begruendungen": [
+        "`ladeFlags()` liefert einen temporären Vektor, der am Ende von Zeile 7 zerstört wird. Der Proxy zeigt danach auf freigegebenen Speicher.",
+        "`auto` verlangt immer einen Startwert. Und mit `bool b = ladeFlags()[2];` wäre das Ergebnis jedes Mal `1`.",
+        "`ladeFlags` gibt den Vektor als Wert zurück, das ist in Ordnung. Das Problem entsteht erst beim Aufrufer."
+      ]
+    },
+    {
+      "typ": "lueckentext",
+      "id": "decltype-mit-klammern",
+      "frage": "Gegeben ist `int x = 1;`. Ergänze die Typen.",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "decltype(x)            a = x;             // {{?}}",
+          "decltype((x))          b = x;             // {{?}}",
+          "decltype(std::move(x)) c = std::move(x);  // {{?}}"
+        ]
+      },
+      "luecken": [
+        {
+          "loesungen": [
+            "int"
+          ]
+        },
+        {
+          "loesungen": [
+            "int&",
+            "int &"
+          ]
+        },
+        {
+          "loesungen": [
+            "int&&",
+            "int &&"
+          ]
+        }
+      ],
+      "auswahl": [
+        "int",
+        "int&",
+        "int&&",
+        "const int&"
+      ],
+      "erklaerung": "`decltype(x)` fragt nach dem deklarierten Typ eines Namens: `int`. `(x)` ist kein blosser Name mehr, sondern ein Ausdruck. Er ist ein lvalue, also `int&`. `std::move(x)` ist ein xvalue, also `int&&`. Ein Paar Klammern macht hier aus einer Kopie einen Verweis.",
+      "hinweis": "Ist es ein blosser Name oder ein Ausdruck? Bei Ausdrücken entscheidet die Wertkategorie (Modul 2.3)."
+    },
+    {
+      "typ": "code-lesen",
+      "id": "return-mit-klammern",
+      "frage": "`decltype(auto)` als Rückgabetyp wendet die Regeln von `decltype` auf den Ausdruck hinter `return` an. Was gibt `summe` zurück?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "decltype(auto) summe(const std::vector<int>& v) {",
+          "    int s = 0;",
+          "    for (int x : v)",
+          "        s += x;",
+          "    return (s);",
+          "}",
+          "",
+          "int main() { std::cout << summe({1, 2, 3}); }"
+        ]
+      },
+      "optionen": [
+        "Eine Kopie von `s`, denn Klammern ändern am Wert nichts",
+        "Einen Verweis auf `s`, obwohl `s` beim Rücksprung zerstört wird",
+        "Einen Verweis auf `s`, der das Leben von `s` beim Aufrufer verlängert"
+      ],
+      "korrekt": 1,
+      "erklaerung": "Bis C++20 ist der Rückgabetyp `int&`, seit C++23 `int&&`. Hängend ist beides. Mit GCC 13 stürzte das Programm im Test ab, mit Clang 18 kam zufällig `6` heraus. Beide warnen ohne weitere Optionen: GCC mit `-Wreturn-local-addr`, Clang mit `-Wreturn-stack-address`. Für normale Funktionen genügt `auto`, das liefert immer ein neues Objekt. `decltype(auto)` braucht man nur, um einen Verweis unverändert durchzureichen.",
+      "begruendungen": [
+        "Beim Wert stimmt das. `decltype` unterscheidet aber zwischen dem Namen `s` und dem Ausdruck `(s)`. Mit `return s;` käme eine Kopie zurück.",
+        "`(s)` ist ein Ausdruck und kein blosser Name, also leitet `decltype(auto)` einen Verweis ab. Die lokale Variable lebt nur bis zum Ende der Funktion.",
+        "Verlängert wird nur das Leben temporärer Objekte, die direkt an einen Verweis gebunden werden. Bei lokalen Variablen gibt es das nicht."
+      ],
+      "hinweis": "Vergleiche `decltype(s)` mit `decltype((s))` und überlege, wie lange `s` lebt."
+    },
+    {
+      "typ": "erklaerung",
+      "id": "ctad-kurz",
+      "titel": "Ableitung bei Klassen-Templates",
+      "text": "Seit C++17 leitet der Compiler auch die Argumente eines Klassen-Templates aus dem Startwert ab. Das heisst **Class Template Argument Deduction** (CTAD). Du schreibst den Namen ohne spitze Klammern, der Rest ergibt sich aus den Konstruktor-Argumenten.\n\nAbgeleitet wird der Typ, der dasteht, nicht der, den du meinst. Bei geschweiften Klammern gilt ausserdem weiter: Ein passender `initializer_list`-Konstruktor hat Vorrang (Lektion 1).",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "std::pair p{1, 2.5};",
+          "std::lock_guard sperre{mutex_};",
+          "std::vector v{1, 2, 3};",
+          "std::vector w{v};"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "`std::pair<int, double>`"
+          },
+          {
+            "zeile": 2,
+            "text": "`std::lock_guard<std::mutex>`, wenn `mutex_` ein `std::mutex` ist."
+          },
+          {
+            "zeile": 3,
+            "text": "`std::vector<int>`"
+          },
+          {
+            "zeile": 4,
+            "text": "`std::vector<int>`: Ein einzelner Vektor wird kopiert, nicht in einen neuen eingepackt."
+          }
+        ]
+      }
+    },
+    {
+      "typ": "code-lesen",
+      "id": "vektor-aus-iteratoren",
+      "frage": "Was wird ausgegeben?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "std::vector<int> a = {1, 2, 3, 4};",
+          "std::vector b{a.begin(), a.end()};",
+          "std::cout << b.size();"
+        ]
+      },
+      "optionen": [
+        "`2`",
+        "`4`",
+        "Compilerfehler"
+      ],
+      "korrekt": 0,
+      "fest": true,
+      "erklaerung": "`b` hat den Typ `std::vector<std::vector<int>::iterator>`. Mit runden Klammern, `std::vector b(a.begin(), a.end())`, entsteht ein `std::vector<int>` mit vier Elementen. Schreibt man `std::vector<int> b{…}`, sind es ebenfalls vier: Ein Iterator lässt sich nicht in `int` umwandeln, der `initializer_list`-Konstruktor passt also nicht. Im Zweifel den Elementtyp hinschreiben.",
+      "begruendungen": [
+        "Beide Werte in den Klammern haben denselben Typ, einen Iterator. Also passt der `initializer_list`-Konstruktor, und `b` wird ein Vektor aus zwei Iteratoren.",
+        "So wäre es mit runden Klammern oder mit `std::vector<int> b{…}`. Hier darf der Compiler aber den Elementtyp selbst wählen.",
+        "Es gibt eine gültige Ableitung, und beide Compiler übersetzen ohne Warnung. Der Fehler zeigt sich erst, wenn man die Elemente benutzt."
+      ],
+      "hinweis": "Was steht in den geschweiften Klammern, wenn du es als Liste von Elementen liest?"
+    },
+    {
+      "typ": "erklaeren",
+      "id": "auto-im-review-beurteilen",
+      "frage": "Drei Zeilen aus einem Review:\n\n- `auto it = kunden.find(name);` (`kunden` ist eine `std::map`)\n- `auto r = verarbeite(daten);`\n- `auto aktiv = flags[0];` (`flags` ist ein `std::vector<bool>`)\n\nWo lässt du `auto` stehen, wo verlangst du den ausgeschriebenen Typ, und warum?",
+      "kernpunkte": [
+        "`find` liefert bekanntlich einen Iterator, dessen langer Typ nur ablenkt: `auto` bleibt",
+        "Bei `verarbeite` verrät nichts den Typ, also ausschreiben oder besser benennen",
+        "`flags[0]` liefert einen Proxy, also `bool` ausschreiben"
+      ],
+      "musterantwort": "Bei `find` bleibt `auto`: Jeder weiss, dass ein Iterator herauskommt, und der lange Typ lenkt nur ab. Bei `verarbeite(daten)` verrät weder der Funktionsname noch `r` den Typ. Der Leser müsste nachschlagen, also ausschreiben oder besser benennen. Bei `flags[0]` geht es nicht um Lesbarkeit, sondern um Richtigkeit: `auto` übernimmt den Proxy, der weiter auf das Bit im Vektor verweist. `bool aktiv` liest den Wert sofort.",
+      "erklaerung": "Entscheidend ist, was der Leser an dieser Stelle wissen muss. Typen aus Fabrikfunktionen (`std::make_unique<Motor>()`), Iteratoren und Lambdas sprechen für `auto`. Zahlen, bei denen Breite und Vorzeichen zählen, sprechen dagegen.",
+      "hinweis": "Frag bei jeder Zeile: Weiss der Leser ohne Nachschlagen, was herauskommt? Und ist es wirklich der Typ, den man erwartet?"
+    }
+  ],
+  "praxis": "Im Review lohnt sich bei jedem `auto` ohne `&` die Frage: Ist diese Kopie gewollt? Umgekehrt verhindert `auto` auch Kopien. In `for (const std::pair<std::string, int>& p : karte)` passt der Typ nicht genau, denn der Schlüssel einer `std::map` ist `const`. Deshalb entsteht für jedes Element ein temporäres Paar. Mit `const auto& p` passiert das nicht. GCC und Clang melden den Fall mit `-Wall` als `-Wrange-loop-construct`.",
+  "labor": {
+    "titel": "Typen vorhersagen und beweisen",
+    "anleitung": "Schreibe `typen.cpp` mit mindestens acht Deklarationen und sage jeden Typ **vor** dem Kompilieren mit `static_assert(std::is_same_v<decltype(x), …>);` voraus. Dabei sein sollen: `auto` von einer Funktion, die `const std::string&` liefert, `auto&` in einer Schleife über eine `std::map`, ein Element eines `std::vector<bool>`, `auto x{1}` gegen `auto x = {1}`, `decltype((x))` und zwei CTAD-Fälle.\n\nLiegst du falsch, lass dir den Typ vom Compiler nennen: Deklariere `template <class> struct Zeige;` ohne Definition und lege `Zeige<decltype(x)> z;` an.",
+    "befehle": [
+      "g++ -std=c++20 -Wall typen.cpp -o typen",
+      "clang++ -std=c++20 -Wall typen.cpp -o typen"
+    ],
+    "beobachtung": "Kompiliert die Datei mit beiden Compilern, sind alle Vorhersagen bewiesen. Bei der Karte ist es `std::pair<const std::string, int>&`, mit `const` am Schlüssel. Der `Zeige`-Trick bricht absichtlich ab und nennt den Typ in der Meldung, etwa `Zeige<int&>`."
+  },
+  "begriffe": [
+    {
+      "begriff": "Typableitung",
+      "englisch": "type deduction",
+      "erklaerung": "Der Compiler bestimmt einen Typ aus dem Startwert oder den Argumenten, etwa bei `auto` und Templates."
+    },
+    {
+      "begriff": "Proxy-Objekt",
+      "englisch": "proxy object",
+      "erklaerung": "Stellvertreter, der sich wie ein Wert benutzen lässt, aber auf andere Daten verweist, etwa `std::vector<bool>::reference`."
+    },
+    {
+      "begriff": "decltype",
+      "englisch": "decltype specifier",
+      "erklaerung": "Liefert den Typ eines Namens oder Ausdrucks, ohne Referenz und `const` zu entfernen."
+    },
+    {
+      "begriff": "CTAD",
+      "englisch": "class template argument deduction",
+      "erklaerung": "Seit C++17 leitet der Compiler die Argumente eines Klassen-Templates aus dem Startwert ab, etwa bei `std::pair p{1, 2.5};`."
+    }
+  ],
+  "weiterlesen": [
+    {
+      "titel": "cppreference: Placeholder type specifiers (auto)",
+      "url": "https://en.cppreference.com/w/cpp/language/auto"
+    },
+    {
+      "titel": "cppreference: decltype specifier",
+      "url": "https://en.cppreference.com/w/cpp/language/decltype"
+    },
+    {
+      "titel": "cppreference: std::vector<bool>",
+      "url": "https://en.cppreference.com/w/cpp/container/vector_bool"
+    },
+    {
+      "titel": "cppreference: Class template argument deduction",
+      "url": "https://en.cppreference.com/w/cpp/language/class_template_argument_deduction"
+    },
+    {
+      "titel": "P2266R3: Simpler implicit move (C++23)",
+      "url": "https://open-std.org/JTC1/SC22/WG21/docs/papers/2022/p2266r3.html"
+    }
+  ]
+}

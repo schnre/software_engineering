@@ -62,12 +62,12 @@ describe('Modul-Check: Auswahl', () => {
 });
 
 describe('Mischtraining: Gewichtung', () => {
-  it('gewichtet 3 : 2 : 1 nach Box, plus 1 für Lektionen mit Lücken', () => {
+  it('gewichtet 3 : 2 : 1 nach Box, ohne Karte wie Box 2, plus 1 für Lektionen mit Lücken', () => {
     expect(trainingsGewicht(karte(1), false)).toBe(3);
     expect(trainingsGewicht(karte(2), false)).toBe(2);
     expect(trainingsGewicht(karte(3), false)).toBe(1);
     expect(trainingsGewicht(karte(6), false)).toBe(1);
-    expect(trainingsGewicht(undefined, false)).toBe(1);
+    expect(trainingsGewicht(undefined, false)).toBe(2); // kommt in der Wiederholung nicht vor (ADR 0014)
     expect(trainingsGewicht(karte(3), true)).toBe(2);
   });
 

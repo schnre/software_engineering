@@ -139,7 +139,7 @@
         "Damit `T` nur Referenzen auf die Argumente bekommt und nie etwas kopiert wird"
       ],
       "korrekt": 0,
-      "erklaerung": "`A&&` ist hier eine **Forwarding-Referenz** (Modul 2.3). Das `...` nach dem Ausdruck entfaltet ihn für jedes Element: `std::forward<A1>(a1), std::forward<A2>(a2), ...`. So funktionieren `std::make_unique`, `emplace_back` und `std::thread`.",
+      "erklaerung": "`A&&` ist hier eine **Weiterleitungsreferenz** (forwarding reference, Modul 3.7). Das `...` nach dem Ausdruck entfaltet ihn für jedes Element: `std::forward<A1>(a1), std::forward<A2>(a2), ...`. So funktionieren `std::make_unique`, `emplace_back` und `std::thread`.",
       "begruendungen": [
         "`std::forward<A>` castet nur dann zu einem rvalue, wenn das Argument als rvalue übergeben wurde. Das `...` wiederholt das für jedes Element.",
         "Das wäre `std::move`. Dann würden auch benannte Argumente des Aufrufers geplündert.",

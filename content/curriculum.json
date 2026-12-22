@@ -134,6 +134,25 @@
             "p2-m8-l1",
             "p2-m8-l2"
           ]
+        },
+        {
+          "id": "2.9",
+          "titel": "Initialisierung, Umwandlungen und Typableitung",
+          "lektionen": [
+            "p2-m9-l1",
+            "p2-m9-l2",
+            "p2-m9-l3"
+          ]
+        },
+        {
+          "id": "2.10",
+          "titel": "Container, Iteratoren und Algorithmen",
+          "lektionen": [
+            "p2-m10-l1",
+            "p2-m10-l2",
+            "p2-m10-l3",
+            "p2-m10-l4"
+          ]
         }
       ],
       "icon": "🧱",
@@ -192,6 +211,14 @@
             "p3-m6-l1",
             "p3-m6-l2",
             "p3-m6-l3"
+          ]
+        },
+        {
+          "id": "3.7",
+          "titel": "Überladung und Perfect Forwarding",
+          "lektionen": [
+            "p3-m7-l1",
+            "p3-m7-l2"
           ]
         }
       ],
@@ -468,6 +495,14 @@
           "lektionen": [
             "p8-m6-l1",
             "p8-m6-l2"
+          ]
+        },
+        {
+          "id": "8.7",
+          "titel": "Betrieb und Überwachung",
+          "lektionen": [
+            "p8-m7-l1",
+            "p8-m7-l2"
           ]
         }
       ],

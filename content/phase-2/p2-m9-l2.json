@@ -1,0 +1,326 @@
+{
+  "$schema": "../../schema/lesson.schema.json",
+  "id": "p2-m9-l2",
+  "phase": 2,
+  "modul": "2.9 Initialisierung, Umwandlungen und Typableitung",
+  "titel": "Ganzzahl-Umwandlungen",
+  "lernziele": [
+    "Bestimmen, in welchem Typ ein gemischter Ganzzahl-Ausdruck gerechnet wird",
+    "Fallen bei Vergleichen, Differenzen und `size() - 1` erkennen und beheben",
+    "`std::cmp_less`, `std::ssize` und `std::in_range` gezielt einsetzen",
+    "Wissen, was `-Wsign-compare` und `-Wconversion` melden und was nicht"
+  ],
+  "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Vor jeder Rechnung mit ganzen Zahlen bringt der Compiler beide Seiten still auf einen gemeinsamen Typ. So wird aus `-1` plötzlich eine Zahl über vier Milliarden, und eine Schleife über einen leeren Vektor läuft weit über das Ende hinaus.",
+    "kern": "Der Rechentyp hängt nur von den **Operanden** ab, nie vom Ziel der Zuweisung:\n\n1. **Integer Promotion**: Alles, was schmaler als `int` ist (`char`, `bool`, `std::uint8_t`, `std::uint16_t`), wird zuerst zu `int`.\n2. **Übliche arithmetische Umwandlungen**: Sind die Typen dann noch verschieden, gewinnt der breitere. Bei gleicher Breite gewinnt der **vorzeichenlose**.\n\nErst danach wird gerechnet oder verglichen. Vorzeichenlose Typen rechnen modulo 2ⁿ: Unter null geht es beim grössten Wert weiter. Vorzeichenbehafteter Überlauf ist Undefined Behavior (Modul 2.6).\n\nZum Schluss wird das Ergebnis in den Zieltyp umgewandelt. Ist er schmaler, fallen die oberen Bits weg (**Verengung**).\n\nSeit C++20 helfen: `std::cmp_less(a, b)` vergleicht mathematisch richtig, `std::ssize(v)` liefert die Grösse mit Vorzeichen, `std::in_range<T>(x)` prüft, ob `x` in `T` passt.",
+    "tabelle": {
+      "kopf": [
+        "Warnung",
+        "meldet",
+        "aktiv bei"
+      ],
+      "zeilen": [
+        [
+          "`-Wsign-compare`",
+          "Vergleich mit und ohne Vorzeichen",
+          "GCC `-Wall`, Clang `-Wextra`"
+        ],
+        [
+          "`-Wconversion`",
+          "Zuweisung an einen Typ, der den Wert verändern kann",
+          "weder `-Wall` noch `-Wextra`"
+        ]
+      ]
+    },
+    "merksatz": "Erst der Typ, dann der Wert: Frag bei jeder Rechnung zuerst, in welchem Typ sie stattfindet."
+  },
+  "schritte": [
+    {
+      "typ": "code-lesen",
+      "id": "summe-zweier-bytes",
+      "frage": "Was wird ausgegeben?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "std::uint8_t a = 200;",
+          "std::uint8_t b = 100;",
+          "std::uint8_t s = a + b;",
+          "std::cout << a + b << ' ' << int{s};"
+        ]
+      },
+      "optionen": [
+        "`44 44`",
+        "`300 44`",
+        "`300 300`",
+        "Nicht festgelegt, Zeile 3 ist Undefined Behavior"
+      ],
+      "korrekt": 1,
+      "fest": true,
+      "erklaerung": "Dieselbe Rechnung hat zwei Ergebnisse, je nachdem, ob man sie direkt benutzt oder zwischenspeichert. Ein Vergleich wie `a + b > 255` funktioniert deshalb, `s > 255` ist nie wahr. Vorsicht: Hier schweigt sogar `-Wconversion`, bei GCC 13 und bei Clang 18.",
+      "begruendungen": [
+        "Das wäre richtig, wenn in acht Bit gerechnet würde. Nach der Promotion rechnet C++ aber in `int`.",
+        "`a + b` hat den Typ `int` und den Wert 300. Erst beim Speichern in `s` fallen die oberen Bits weg: 300 − 256 = 44.",
+        "`s` hat nur acht Bit, dort ist bei 255 Schluss. Der Wert wird beim Speichern verengt.",
+        "Die Rechnung passt gut in `int`, es läuft nichts über. Die Verengung auf einen vorzeichenlosen Typ ist genau festgelegt."
+      ],
+      "hinweis": "Welchen Typ hat der Ausdruck `a + b`, bevor er irgendwo gespeichert wird?"
+    },
+    {
+      "typ": "zuordnen",
+      "id": "rechentyp-bestimmen",
+      "frage": "In welchem Typ wird gerechnet? Annahme: Linux mit 64 Bit, also `int` mit 32 und `long` mit 64 Bit. `std::size_t` ist dort `unsigned long`.",
+      "paare": [
+        {
+          "links": "`std::uint8_t + std::uint8_t`",
+          "rechts": "`int`"
+        },
+        {
+          "links": "`int + unsigned int`",
+          "rechts": "`unsigned int`"
+        },
+        {
+          "links": "`long + unsigned int`",
+          "rechts": "`long`"
+        },
+        {
+          "links": "`int - std::size_t`",
+          "rechts": "`unsigned long`"
+        }
+      ],
+      "erklaerung": "Bei `long + unsigned int` ist `long` breiter und kann jeden Wert von `unsigned int` darstellen, deshalb bleibt das Vorzeichen erhalten. Auf Windows und vielen Mikrocontrollern hat `long` aber nur 32 Bit. Dann sind beide gleich breit, und das Ergebnis ist `unsigned long`. Derselbe Ausdruck kann also je nach Plattform anders rechnen.",
+      "hinweis": "Wende die zwei Schritte der Reihe nach an: zuerst die Promotion, dann der Vergleich der Breiten."
+    },
+    {
+      "typ": "code-lesen",
+      "id": "frost-loest-alarm-aus",
+      "frage": "Ein Kühlraum meldet Alarm, wenn die Temperatur die Grenze erreicht. Was gibt `pruefe(-5, 40u)` aus?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "void pruefe(int temperatur, unsigned grenze) {",
+          "    if (temperatur < grenze) std::cout << \"ok\";",
+          "    else                     std::cout << \"Alarm\";",
+          "}"
+        ]
+      },
+      "optionen": [
+        "`Alarm`, denn −5 wird vor dem Vergleich zu einer riesigen Zahl",
+        "`ok`, denn −5 ist kleiner als 40, egal in welchem Typ",
+        "Nicht festgelegt, denn der gemischte Vergleich ist Undefined Behavior"
+      ],
+      "korrekt": 0,
+      "erklaerung": "Kurzform dieser Falle: `-1 < 1u` ist falsch. Richtig vergleicht `std::cmp_less(temperatur, grenze)`. Oft ist die bessere Lösung, `grenze` als `int` zu führen, denn eine Temperaturgrenze kann auch negativ sein. „Nie negativ“ ist kein guter Grund für `unsigned`: Der Typ verhindert negative Werte nicht, er deutet sie um.",
+      "begruendungen": [
+        "`int` und `unsigned` sind gleich breit, also gewinnt `unsigned`. Aus −5 wird 4294967291, und das ist nicht kleiner als 40.",
+        "Mathematisch stimmt das. In `unsigned` gibt es aber keine −5, der Wert wird vorher umgewandelt.",
+        "Die Umwandlung nach `unsigned` ist genau festgelegt (modulo 2³²). Das Ergebnis ist verlässlich, nur eben unerwartet."
+      ],
+      "hinweis": "Welcher der beiden gleich breiten Typen gewinnt, und wie sieht −5 darin aus?"
+    },
+    {
+      "typ": "fehler-finden",
+      "id": "leerer-vektor-stuerzt-ab",
+      "frage": "Für alle Testdaten stimmt das Ergebnis. Beim ersten Kunden ohne Daten ist `v` leer, und das Programm stürzt ab. Welche Zeile enthält den Denkfehler?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "bool istSortiert(const std::vector<int>& v) {",
+          "    for (std::size_t i = 0; i < v.size() - 1; ++i) {",
+          "        if (v[i] > v[i + 1])",
+          "            return false;",
+          "    }",
+          "    return true;",
+          "}"
+        ]
+      },
+      "fehlerZeile": 2,
+      "erklaerung": "`v.size()` ist vorzeichenlos. Bei einem leeren Vektor ergibt `v.size() - 1` deshalb nicht −1, sondern 18446744073709551615. Die Schleife läuft los und liest hinter dem Ende. Weder GCC noch Clang warnt hier, auch nicht mit `-Wall -Wextra -Wconversion`. Abhilfe ohne Subtraktion: `i + 1 < v.size()`. Mit vorzeichenbehaftetem Index geht `i < std::ssize(v) - 1`. Noch besser: `std::is_sorted(v.begin(), v.end())`.",
+      "hinweis": "Setze für `v.size()` den Wert 0 ein und rechne jeden Teilausdruck im richtigen Typ aus."
+    },
+    {
+      "typ": "terminal-deuten",
+      "id": "produkt-zweier-uint16",
+      "frage": "Beide Faktoren und das Ziel sind vorzeichenlos. Warum meldet der Sanitizer trotzdem einen Überlauf mit Vorzeichen?",
+      "terminal": {
+        "befehl": "g++ -std=c++20 -fsanitize=undefined flaeche.cpp -o flaeche && ./flaeche",
+        "ausgabe": [
+          "flaeche.cpp:6:36: runtime error: signed integer overflow: 65535 * 65535 cannot be represented in type 'int'",
+          "4294836225"
+        ]
+      },
+      "code": {
+        "sprache": "cpp",
+        "datei": "flaeche.cpp",
+        "zeilen": [
+          "#include <cstdint>",
+          "#include <iostream>",
+          "",
+          "int main() {",
+          "    std::uint16_t breite = 65535, hoehe = 65535;",
+          "    std::uint32_t flaeche = breite * hoehe;",
+          "    std::cout << flaeche << '\\n';",
+          "}"
+        ]
+      },
+      "optionen": [
+        "Das Produkt passt nicht in `std::uint32_t`, also weicht der Compiler auf `int` aus",
+        "Auch vorzeichenloser Überlauf ist Undefined Behavior, die Meldung nennt beides gleich",
+        "Die Promotion macht aus beiden Faktoren `int`, und darin hat das Produkt keinen Platz"
+      ],
+      "korrekt": 2,
+      "erklaerung": "Aus zwei vorzeichenlosen Zahlen entsteht so Undefined Behavior. Die Ausgabe `4294836225` ist zufällig richtig, der Optimierer darf aber annehmen, dass der Überlauf nie vorkommt. Abhilfe: einen Faktor vorher umwandeln, `std::uint32_t{breite} * hoehe`. Mit `std::uint8_t` passiert das bei einer einzelnen Multiplikation nicht, 255 · 255 passt in `int`.",
+      "begruendungen": [
+        "Das Produkt 4294836225 passt in `std::uint32_t`, dessen Maximum 4294967295 ist. Der Zieltyp hat ausserdem keinen Einfluss auf den Rechentyp.",
+        "Vorzeichenlose Typen rechnen modulo 2ⁿ, das ist festgelegt. UBSan meldet hier wirklich eine Rechnung in `int`.",
+        "`std::uint16_t` ist schmaler als `int`, also wird in `int` gerechnet. Dort endet der Bereich bei 2147483647, das Produkt ist grösser."
+      ]
+    },
+    {
+      "typ": "fehler-finden",
+      "id": "abweichung-in-breiterem-typ",
+      "frage": "`abweichung(400, 1000)` liefert 4294966696 statt 600, obwohl `d` ein breiter Typ mit Vorzeichen ist. Welche Zeile ist schuld?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "std::int64_t abweichung(std::uint32_t ist, std::uint32_t soll) {",
+          "    std::int64_t d = ist - soll;",
+          "    if (d < 0)",
+          "        d = -d;",
+          "    return d;",
+          "}"
+        ]
+      },
+      "fehlerZeile": 2,
+      "erklaerung": "`ist - soll` wird in 32 Bit ohne Vorzeichen gerechnet und läuft dort unter null. Erst das fertige, falsche Ergebnis wird auf 64 Bit erweitert. Dass `d` breiter ist, hilft nicht mehr, und die Prüfung in Zeile 3 ist nie wahr. Richtig: einen Operanden vorher umwandeln, `std::int64_t{ist} - soll`. Beide Compiler schweigen auch hier.",
+      "hinweis": "Welchen Typ hat die rechte Seite, bevor sie zugewiesen wird?"
+    },
+    {
+      "typ": "code-lesen",
+      "id": "was-die-warnungen-sehen",
+      "frage": "In jeder Zeile steckt eine Falle aus dieser Lektion. Welche Zeilen meldet `g++ -Wall -Wextra -Wconversion`? (Mehrere möglich)",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "bool gueltig(int i, const std::vector<int>& v) { return i < v.size(); }",
+          "std::uint8_t zuByte(int i) { return i; }",
+          "std::size_t letzter(const std::vector<int>& v) { return v.size() - 1; }"
+        ]
+      },
+      "optionen": [
+        "Zeile 1",
+        "Zeile 2",
+        "Zeile 3"
+      ],
+      "korrekt": [
+        0,
+        1
+      ],
+      "fest": true,
+      "erklaerung": "Clang 18 meldet mit denselben Optionen dieselben zwei Zeilen. Zwei Unterschiede lohnt es zu kennen: Clang aktiviert `-Wsign-compare` erst mit `-Wextra`. Und `-Wconversion` umfasst bei Clang auch reine Vorzeichenwechsel, bei GCC braucht C++-Code dafür zusätzlich `-Wsign-conversion`. Warnungen finden also Umwandlungen, aber keine falschen Rechnungen.",
+      "begruendungen": [
+        "`int` gegen `std::size_t` ist ein Vergleich mit und ohne Vorzeichen, also `-Wsign-compare`.",
+        "Ein `int` passt nicht immer in ein `std::uint8_t`. Das meldet `-Wconversion`, das man eigens einschalten muss.",
+        "Links und rechts stehen vorzeichenlose Werte, verglichen oder verengt wird nichts. Dass die Subtraktion unter null laufen kann, sieht keine der Warnungen."
+      ],
+      "hinweis": "Such in jeder Zeile nach einem gemischten Vergleich oder nach einer Umwandlung in einen anderen Typ."
+    },
+    {
+      "typ": "lueckentext",
+      "id": "pruefen-und-vergleichen",
+      "frage": "Ergänze die C++20-Funktionen: `zuByte` soll nie still abschneiden, `gueltig` soll für jeden `int` richtig antworten.",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "std::optional<std::uint8_t> zuByte(int wert) {",
+          "    if (!std::{{?}}<std::uint8_t>(wert)) return std::nullopt;",
+          "    return static_cast<std::uint8_t>(wert);",
+          "}",
+          "",
+          "bool gueltig(int index, const std::vector<int>& v) {",
+          "    return index >= 0 && std::{{?}}(index, v.size());",
+          "}"
+        ]
+      },
+      "luecken": [
+        {
+          "loesungen": [
+            "in_range"
+          ]
+        },
+        {
+          "loesungen": [
+            "cmp_less"
+          ]
+        }
+      ],
+      "auswahl": [
+        "in_range",
+        "cmp_less",
+        "ssize",
+        "clamp"
+      ],
+      "erklaerung": "Beide Funktionen stehen in `<utility>` und nehmen nur echte Ganzzahltypen an, `char` und `bool` geben einen Compilerfehler. `std::ssize` liefert eine Grösse und vergleicht nichts, `std::clamp` begrenzt einen Wert still auf einen Bereich, statt den Fehler zu melden. Der `static_cast` in Zeile 3 ist hier richtig: Er sagt dem Leser und dem Compiler, dass die Verengung Absicht ist, und die Prüfung davor macht sie sicher.",
+      "hinweis": "Die erste Funktion bekommt den Zieltyp in spitzen Klammern, die zweite nimmt zwei Werte mit verschiedenem Vorzeichen."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "cast-gegen-die-warnung",
+      "frage": "GCC meldet `-Wsign-compare` bei `if (pegel < grenze) pumpeStarten();`. `pegel` ist ein `int` und darf negativ sein, `grenze` ist ein `std::uint32_t`. Ein Kollege schreibt `static_cast<std::uint32_t>(pegel) < grenze`, und die Warnung verschwindet. Warum lehnst du das ab, und was schlägst du vor?",
+      "kernpunkte": [
+        "Der Cast schreibt nur aus, was der Compiler vorher still tat",
+        "Ein negativer Pegel wird weiterhin zu einer riesigen Zahl",
+        "Mit der Warnung verschwindet der einzige Hinweis auf den Fehler",
+        "Richtig vergleicht `std::cmp_less` oder ein `grenze` mit Vorzeichen"
+      ],
+      "musterantwort": "Der Cast schreibt nur aus, was der Compiler vorher still tat. Ein negativer Pegel wird weiterhin zu einer riesigen Zahl, und die Pumpe startet nicht. Verschwunden ist nur die Warnung, also der einzige Hinweis auf den Fehler. Ich schlage `std::cmp_less(pegel, grenze)` vor, das mathematisch richtig vergleicht. Noch einfacher ist es, `grenze` als vorzeichenbehafteten Typ zu führen, dann gibt es nichts umzuwandeln.",
+      "erklaerung": "Ein Cast ist in Ordnung, wenn vorher feststeht, dass der Wert passt, etwa nach `if (pegel >= 0)`. Dann dokumentiert er eine geprüfte Annahme, statt eine Warnung zu unterdrücken.",
+      "hinweis": "Rechne beide Fassungen mit `pegel = -5` durch. Was hat sich geändert?"
+    }
+  ],
+  "praxis": "Gemischte Vorzeichen entstehen meist an Schnittstellen: Die Standardbibliothek liefert `std::size_t`, Protokolle liefern `std::uint16_t`, gerechnet wird mit `int`. Bewährt hat sich: Zahlen, mit denen man rechnet, haben ein Vorzeichen; vorzeichenlose Typen bleiben für Bitmuster und feste Formate. Umgewandelt wird einmal am Rand, geprüft mit `std::in_range`. Ein `static_cast` ohne Prüfung daneben ist im Review eine Nachfrage wert.",
+  "labor": {
+    "titel": "Eine Umwandlung, die nicht lügt",
+    "anleitung": "Schreibe in `wandle.cpp` ein Funktions-Template `template <class Ziel, class Quelle> Ziel wandle(Quelle wert)`. Es wirft `std::range_error`, wenn der Wert nicht in `Ziel` passt. Schreibe dazu eine Funktion `int groessterAbstand(const std::vector<int>& v)`, die den grössten Unterschied zwischen Nachbarn liefert und bei einem leeren Vektor 0.\n\nTeste mit `assert` mindestens: 255 und 256 nach `std::uint8_t`, −1 nach `unsigned`, `3'000'000'000u` nach `int`, dazu den leeren Vektor.",
+    "befehle": [
+      "g++ -std=c++20 -Wall -Wextra -Wconversion -Wsign-conversion -Werror wandle.cpp -o wandle && ./wandle",
+      "clang++ -std=c++20 -Wall -Wextra -Wconversion -Wsign-conversion -Werror wandle.cpp -o wandle && ./wandle"
+    ],
+    "beobachtung": "Beide Compiler bauen ohne Warnung, alle Prüfungen laufen durch. 256, −1 und 3 Milliarden werfen, 255 nicht. Musstest du unterwegs einen `static_cast` einfügen, kannst du für jeden begründen, warum der Wert dort passt."
+  },
+  "begriffe": [
+    {
+      "begriff": "Integer Promotion",
+      "englisch": "integral promotion",
+      "erklaerung": "Ganzzahltypen, die schmaler als `int` sind, werden vor jeder Rechnung zu `int` (oder `unsigned int`, falls `int` nicht alle Werte fasst)."
+    },
+    {
+      "begriff": "Übliche arithmetische Umwandlungen",
+      "englisch": "usual arithmetic conversions",
+      "erklaerung": "Regeln, nach denen beide Operanden einer Rechnung einen gemeinsamen Typ bekommen."
+    },
+    {
+      "begriff": "Verengung",
+      "englisch": "narrowing, truncation",
+      "erklaerung": "Umwandlung in einen schmaleren Ganzzahltyp. Passt der Wert nicht, bleiben nur die unteren Bits. Seit C++20 ist das auch für Zieltypen mit Vorzeichen festgelegt."
+    }
+  ],
+  "weiterlesen": [
+    {
+      "titel": "cppreference: Usual arithmetic conversions",
+      "url": "https://en.cppreference.com/w/cpp/language/usual_arithmetic_conversions"
+    },
+    {
+      "titel": "cppreference: std::cmp_less und verwandte Funktionen",
+      "url": "https://en.cppreference.com/w/cpp/utility/intcmp"
+    },
+    {
+      "titel": "cppreference: std::in_range",
+      "url": "https://en.cppreference.com/w/cpp/utility/in_range"
+    },
+    {
+      "titel": "GCC: Warning Options",
+      "url": "https://gcc.gnu.org/onlinedocs/gcc/Warning-Options.html"
+    }
+  ]
+}

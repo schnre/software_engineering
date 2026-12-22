@@ -1,0 +1,411 @@
+{
+  "$schema": "../../schema/lesson.schema.json",
+  "id": "p8-m7-l1",
+  "phase": 8,
+  "modul": "8.7 Betrieb und Überwachung",
+  "titel": "Logs, Metriken und Traces",
+  "lernziele": [
+    "Für eine Frage an ein laufendes System das passende Signal wählen",
+    "Metriken im Prometheus-Textformat lesen und ihre Kardinalität abschätzen",
+    "Einen C++-Dienst instrumentieren, ohne den heissen Pfad zu bremsen"
+  ],
+  "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Nach dem Ausliefern hängt kein Debugger mehr an deinem Programm. Es läuft auf Servern oder in Tausenden Geräten, die du nie siehst. Ob es gesund ist und wo eine Anfrage hängen bleibt, weisst du nur, wenn das Programm es selbst meldet.",
+    "kern": "**Beobachtbarkeit** (*observability*) heisst: Aus den Signalen eines Systems lässt sich auf seinen inneren Zustand schliessen. Drei Signale ergänzen sich:\n\n- Ein **Log** hält ein einzelnes Ereignis mit Details fest.\n- Eine **Metrik** fasst viele Ereignisse zu Zahlen zusammen. Ein *Counter* wächst nur, ein *Gauge* steigt und fällt, ein *Histogramm* zählt Werte nach Grössenklassen (*Buckets*). Daraus schätzt man **Perzentile**: Unter p99 bleiben 99 % der Messungen.\n- Ein **Trace** zeigt den Weg einer Anfrage durch mehrere Dienste. Er besteht aus **Spans**, den Arbeitsschritten. Damit sie zusammenfinden, reicht jeder Dienst die Trace-Id weiter, zusammen mit der Id seines eigenen Spans.\n\n**Labels** teilen eine Metrik auf, etwa nach Status. Jede Kombination von Label-Werten ist eine eigene Zeitreihe. Die Anzahl Zeitreihen heisst **Kardinalität**.\n\nBeobachten kostet: Eine Textzeile zu formatieren und zu schreiben dauert weit länger, als einen atomaren Zähler zu erhöhen.",
+    "tabelle": {
+      "kopf": [
+        "Signal",
+        "Datenmenge wächst mit"
+      ],
+      "zeilen": [
+        [
+          "Log",
+          "der Zahl der Ereignisse"
+        ],
+        [
+          "Metrik",
+          "der Zahl der Zeitreihen, nicht der Ereignisse"
+        ],
+        [
+          "Trace",
+          "der Zahl der aufgezeichneten Anfragen, oft nur eine Stichprobe (*sampling*)"
+        ]
+      ]
+    },
+    "merksatz": "Metriken zeigen, dass etwas nicht stimmt, Traces zeigen, wo, und Logs zeigen, warum."
+  },
+  "schritte": [
+    {
+      "typ": "code-lesen",
+      "id": "mittelwert-gegen-p99",
+      "frage": "100 Anfragen: 95 dauern 10 ms, 5 dauern 2000 ms. Das Programm gibt Mittelwert, p50 und p99 aus. Was erscheint?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "std::vector<int> ms(95, 10);",
+          "ms.insert(ms.end(), 5, 2000);",
+          "std::sort(ms.begin(), ms.end());",
+          "",
+          "const int summe = std::accumulate(ms.begin(), ms.end(), 0);",
+          "std::cout << summe / 100.0 << \" / \"",
+          "          << ms[49] << \" / \"",
+          "          << ms[98] << '\\n';"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 7,
+            "text": "Der 50. von 100 sortierten Werten: die Hälfte liegt nicht darüber (p50, Median)."
+          },
+          {
+            "zeile": 8,
+            "text": "Der 99. von 100 sortierten Werten: p99."
+          }
+        ]
+      },
+      "optionen": [
+        "`109.5 / 10 / 2000`",
+        "`109.5 / 109.5 / 2000`",
+        "`109.5 / 10 / 10`"
+      ],
+      "korrekt": 0,
+      "erklaerung": "Der Mittelwert von 109.5 ms beschreibt **keine einzige** Anfrage: Die meisten dauern 10 ms, einige 2 Sekunden. Der Median zeigt den typischen Fall, p99 zeigt, was die Langsamsten erleben. Deshalb beobachtet man Antwortzeiten mit Perzentilen statt mit dem Durchschnitt.",
+      "begruendungen": [
+        "Die Summe ist 950 + 10 000 = 10 950, geteilt durch 100 also 109.5. Sortiert steht an Stelle 50 eine schnelle Anfrage, an Stelle 99 eine langsame.",
+        "Der Median ist nicht der Mittelwert. Er ist der Wert in der Mitte der sortierten Liste, und dort steht 10.",
+        "Nur 95 Werte sind schnell. Der 99. Wert liegt schon bei den fünf langsamen Anfragen."
+      ],
+      "hinweis": "Welche Werte stehen nach dem Sortieren an den Indizes 0 bis 94, und welche ab 95?"
+    },
+    {
+      "typ": "zuordnen",
+      "id": "frage-zu-signal",
+      "frage": "Welches Signal beantwortet welche Frage am direktesten?",
+      "paare": [
+        {
+          "links": "Wie viele Nachrichten warten gerade in der Sendewarteschlange?",
+          "rechts": "Gauge"
+        },
+        {
+          "links": "Wie viele Anfragen hat der Dienst seit dem Start abgewiesen?",
+          "rechts": "Counter"
+        },
+        {
+          "links": "Welche Antwortzeit halten 99 % der Anfragen ein?",
+          "rechts": "Histogramm"
+        },
+        {
+          "links": "In welchem von fünf beteiligten Diensten verging bei dieser Anfrage die Zeit?",
+          "rechts": "Trace"
+        },
+        {
+          "links": "Welche Datei liess sich um 03:12 nicht öffnen, und mit welchem Fehlercode?",
+          "rechts": "Log"
+        }
+      ],
+      "erklaerung": "Ein Counter beginnt nach einem Neustart wieder bei null. Man liest ihn deshalb selten direkt, sondern als Rate, also als Zuwachs pro Sekunde. Prometheus erkennt den Rücksprung und rechnet ihn heraus. Einen Gauge liest man direkt."
+    },
+    {
+      "typ": "erklaerung",
+      "id": "strukturierte-logs",
+      "titel": "Logs, die eine Maschine lesen kann",
+      "text": "Freie Sätze wie „Abruf war langsam“ lassen sich bei Tausenden Zeilen pro Sekunde nicht auswerten. **Strukturierte Logs** bestehen aus benannten Feldern, meist JSON. Jede Zeile hat eine **Stufe** (*level*): Debug, Info, Warnung oder Fehler. Zeilen unter der eingestellten Schwelle werden verworfen.\n\nEine **Korrelations-Id** (*correlation id*) steht in jeder Zeile, die zur selben Anfrage gehört, auch über mehrere Dienste hinweg. Nimmt man dafür die Trace-Id, findet man vom Trace direkt zu den passenden Logs.\n\nLogs verlassen den Dienst: Sie werden eingesammelt, kopiert, lange aufbewahrt und von vielen gelesen.",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "logge(Stufe::Info, \"abruf_start\",",
+          "      {{\"trace_id\", k.traceId}, {\"pfad\", \"/v1/konfig\"}});",
+          "// ...",
+          "logge(Stufe::Warnung, \"abruf_langsam\",",
+          "      {{\"trace_id\", k.traceId}, {\"pfad\", \"/v1/konfig\"}, {\"dauer_ms\", ms}});"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 1,
+            "text": "Ein fester Ereignisname statt eines Satzes: Danach kann man suchen und zählen."
+          },
+          {
+            "zeile": 5,
+            "text": "`dauer_ms` bleibt eine Zahl. So kann man nach „grösser als 500“ filtern."
+          }
+        ]
+      },
+      "terminal": {
+        "befehl": "./dienst | grep 4bf92f35",
+        "ausgabe": [
+          "{\"zeit\":\"2026-12-21T21:16:24.431Z\",\"stufe\":\"info\",\"ereignis\":\"abruf_start\",\"trace_id\":\"4bf92f3577b34da6a3ce929d0e0e4736\",\"pfad\":\"/v1/konfig\"}",
+          "{\"zeit\":\"2026-12-21T21:16:24.431Z\",\"stufe\":\"warnung\",\"ereignis\":\"abruf_langsam\",\"trace_id\":\"4bf92f3577b34da6a3ce929d0e0e4736\",\"pfad\":\"/v1/konfig\",\"dauer_ms\":812}"
+        ]
+      }
+    },
+    {
+      "typ": "fehler-finden",
+      "id": "token-im-log",
+      "frage": "Die Logs landen auf einem zentralen Server, den die ganze Firma durchsuchen darf. Welche Zeile darf so nicht in Produktion?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "struct Anfrage {",
+          "    std::string traceId, geraet, token;",
+          "    std::string alsJson() const;     // alle Felder",
+          "};",
+          "",
+          "bool anmelden(const Anfrage& a) {",
+          "    logInfo(\"anmeldung_start\", {{\"trace_id\", a.traceId}, {\"geraet\", a.geraet}});",
+          "    if (!auth.pruefe(a.geraet, a.token)) {",
+          "        logWarnung(\"anmeldung_abgelehnt\", {{\"anfrage\", a.alsJson()}});",
+          "        return false;",
+          "    }",
+          "    logInfo(\"anmeldung_ok\", {{\"trace_id\", a.traceId}});",
+          "    return true;",
+          "}"
+        ]
+      },
+      "fehlerZeile": 9,
+      "erklaerung": "`alsJson()` schreibt **alle** Felder, also auch das Token. Gerade bei Ablehnungen ist das heikel: Ein Token kann gültig sein und nur zum falschen Gerät gehören. Wer das Log lesen darf, könnte sich damit anmelden. Ganze Objekte zu loggen ist eine häufige Falle, denn ein neues geheimes Feld landet später automatisch im Log. Besser nennt man die erlaubten Felder einzeln: `trace_id`, `geraet` und einen Ablehnungsgrund.",
+      "hinweis": "Verfolge das Feld `token`: In welche Funktionen gelangt es, direkt oder versteckt?"
+    },
+    {
+      "typ": "code-lesen",
+      "id": "kosten-abgeschalteter-logs",
+      "frage": "Die Schwelle steht auf Info, Debug-Zeilen erscheinen also nicht. `hexdump` erhöht bei jedem Aufruf `aufrufe`. Was gibt das Programm aus?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "void logge(Stufe s, const std::string& text) {",
+          "    if (s < schwelle) return;        // Debug < Info",
+          "    std::cerr << text << '\\n';",
+          "}",
+          "",
+          "template <std::invocable F>",
+          "void loggeSpaet(Stufe s, F text) {",
+          "    if (s < schwelle) return;",
+          "    std::cerr << text() << '\\n';",
+          "}",
+          "",
+          "int main() {",
+          "    const Frame frame{};",
+          "    for (int i = 0; i < 1000; ++i)",
+          "        logge(Stufe::Debug, hexdump(frame));",
+          "    std::cout << aufrufe << ' ';",
+          "",
+          "    aufrufe = 0;",
+          "    for (int i = 0; i < 1000; ++i)",
+          "        loggeSpaet(Stufe::Debug, [&] { return hexdump(frame); });",
+          "    std::cout << aufrufe << '\\n';",
+          "}"
+        ]
+      },
+      "optionen": [
+        "`0 0`",
+        "`1000 0`",
+        "`1000 1000`"
+      ],
+      "korrekt": 1,
+      "fest": true,
+      "erklaerung": "Argumente werden ausgewertet, **bevor** die Funktion beginnt. Bei `logge` ist der teure Text also schon gebaut, wenn die Stufe geprüft wird. `loggeSpaet` bekommt nur ein Lambda und ruft es nach der Prüfung auf. Logging-Bibliotheken formatieren zwar meist erst nach der Prüfung, ein Argument wie `hexdump(frame)` wertet C++ aber trotzdem vorher aus. Im heissen Pfad hilft daher ein Lambda, eine vorgezogene Abfrage der Stufe oder ein Makro, das Debug-Zeilen beim Übersetzen entfernt.",
+      "begruendungen": [
+        "Die Prüfung in `logge` verhindert nur die Ausgabe. Das Argument hat der Aufrufer da schon berechnet.",
+        "Im ersten Fall berechnet der Aufrufer das Argument vor jedem Aufruf. Im zweiten steckt die Arbeit im Lambda, und das wird wegen der Schwelle nie aufgerufen.",
+        "Ein Lambda zu übergeben ruft es nicht auf. `text()` steht erst nach der Prüfung und wird nie erreicht."
+      ],
+      "hinweis": "Wann wertet C++ ein Funktionsargument aus, und was genau wird in der zweiten Schleife übergeben?"
+    },
+    {
+      "typ": "lueckentext",
+      "id": "metrik-als-atomic",
+      "frage": "Viele Threads melden Ereignisse, ein eigener Thread liest die Werte alle 15 Sekunden aus. Ergänze die Klasse mit der schwächsten Speicherordnung, die genügt.",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "class Metriken {",
+          "    static constexpr auto ordnung = std::memory_order_{{?}};",
+          "    std::atomic<std::uint64_t> abgewiesenGesamt_{0};  // Counter",
+          "    std::atomic<std::int64_t>  warteschlange_{0};     // Gauge",
+          "public:",
+          "    void abgewiesen() {",
+          "        abgewiesenGesamt_.{{?}}(1, ordnung);",
+          "    }",
+          "    void setzeTiefe(std::int64_t n) {",
+          "        warteschlange_.{{?}}(n, ordnung);",
+          "    }",
+          "};"
+        ]
+      },
+      "luecken": [
+        {
+          "loesungen": [
+            "relaxed"
+          ]
+        },
+        {
+          "loesungen": [
+            "fetch_add"
+          ]
+        },
+        {
+          "loesungen": [
+            "store"
+          ]
+        }
+      ],
+      "auswahl": [
+        "relaxed",
+        "fetch_add",
+        "store",
+        "release",
+        "load"
+      ],
+      "erklaerung": "Der Counter braucht nur eine Garantie: Keine Erhöhung geht verloren. Das leistet `fetch_add` als unteilbare Operation. Beim Gauge zählt allein der letzte Stand, also `store`. `relaxed` genügt, weil beide Werte für sich allein stehen und keine anderen Daten veröffentlichen (Modul 5.3). Erhöhen sehr viele Threads ständig denselben Zähler, bremst sie die gemeinsame Cache-Zeile. Dann bekommt jeder Thread einen eigenen Zähler, und erst das Auslesen bildet die Summe.",
+      "hinweis": "Veröffentlichen diese Werte andere Daten, auf die sich der Leser verlässt? Und welcher der beiden Werte wird erhöht, welcher überschrieben?"
+    },
+    {
+      "typ": "terminal-deuten",
+      "id": "prometheus-histogramm-lesen",
+      "frage": "Prometheus holt die Metriken eines Dienstes regelmässig als Text ab. `le` steht für *less or equal*. Wie viele Anfragen dauerten länger als 0.1 s, aber höchstens 0.5 s?",
+      "terminal": {
+        "befehl": "curl -s localhost:9464/metrics",
+        "ausgabe": [
+          "# HELP anfragen_abgewiesen_total Abgewiesene Anfragen seit dem Start.",
+          "# TYPE anfragen_abgewiesen_total counter",
+          "anfragen_abgewiesen_total 3",
+          "# HELP warteschlange_laenge Wartende Anfragen.",
+          "# TYPE warteschlange_laenge gauge",
+          "warteschlange_laenge 17",
+          "# HELP anfrage_dauer_seconds Dauer einer Anfrage in Sekunden.",
+          "# TYPE anfrage_dauer_seconds histogram",
+          "anfrage_dauer_seconds_bucket{le=\"0.01\"} 610",
+          "anfrage_dauer_seconds_bucket{le=\"0.05\"} 880",
+          "anfrage_dauer_seconds_bucket{le=\"0.1\"} 940",
+          "anfrage_dauer_seconds_bucket{le=\"0.5\"} 985",
+          "anfrage_dauer_seconds_bucket{le=\"1\"} 990",
+          "anfrage_dauer_seconds_bucket{le=\"+Inf\"} 1000",
+          "anfrage_dauer_seconds_sum 52.290",
+          "anfrage_dauer_seconds_count 1000"
+        ]
+      },
+      "optionen": [
+        "`15`",
+        "`45`",
+        "`985`"
+      ],
+      "korrekt": 1,
+      "fest": true,
+      "erklaerung": "Die Buckets sind **kumulativ**: Jeder enthält auch alle kleineren. p99 liegt hier bei höchstens 1 s, denn 990 von 1000 Anfragen blieben darunter. Innerhalb eines Buckets lässt sich nur schätzen. Lege eine Grenze deshalb genau auf deinen Zielwert.\n\nBucket-Zähler mehrerer Instanzen darf man addieren und erst danach das Perzentil bilden. Fertige p99-Werte zu mitteln ergibt eine Zahl ohne Bedeutung.",
+      "begruendungen": [
+        "Das sind die Anfragen über 0.5 s: 1000 − 985. Gesucht ist die Klasse darunter.",
+        "985 Anfragen dauerten höchstens 0.5 s, 940 davon höchstens 0.1 s. Dazwischen liegt die Differenz, also 45.",
+        "985 zählt alle Anfragen bis 0.5 s, auch die 940 schnellen bis 0.1 s."
+      ],
+      "hinweis": "Enthält der Bucket `le=\"0.5\"` auch eine Anfrage, die nur 0.003 s dauerte?"
+    },
+    {
+      "typ": "multiple-choice",
+      "id": "kardinalitaet-rechnen",
+      "frage": "Das Histogramm `anfrage_dauer_seconds` aus der letzten Übung bekommt zwei Labels: `route` mit 4 Werten und `status` mit 3 Werten. Wie viele Zeitreihen entstehen pro Instanz, wenn alle Kombinationen vorkommen?",
+      "optionen": [
+        "`12`",
+        "`72`",
+        "`96`"
+      ],
+      "korrekt": 2,
+      "fest": true,
+      "erklaerung": "Labels **multiplizieren** sich. Ein drittes Label `version` mit 5 Werten ergäbe schon 480 Zeitreihen, pro Instanz. Darum taugen als Label nur Grössen mit wenigen, festen Werten. Benutzername, Seriennummer oder Trace-Id sprengen den Speicher des Metrik-Systems. Sie gehören ins Log oder in den Trace.",
+      "begruendungen": [
+        "Das sind nur die Label-Kombinationen. Jede davon bringt aber alle Zeilen des Histogramms mit.",
+        "Hier fehlen `_sum` und `_count`. Auch sie sind eigene Zeitreihen pro Kombination.",
+        "Pro Kombination gibt es 6 Buckets samt `+Inf`, dazu `_sum` und `_count`, also 8 Zeitreihen. Bei 4 · 3 = 12 Kombinationen sind das 96."
+      ],
+      "hinweis": "Zähle zuerst, wie viele Zeilen mit einer Zahl das Histogramm ohne Labels ausgibt."
+    },
+    {
+      "typ": "fehler-finden",
+      "id": "trace-kontext-verloren",
+      "frage": "Im Trace-Viewer endet jede Anfrage bei `konfig_laden`. Was der Speicherdienst danach tut, erscheint als eigener Trace ohne Bezug. Welche Zeile ist schuld?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "void ladeKonfig(const Http& ein) {",
+          "    const Kontext eltern = Kontext::lies(ein.kopf(\"traceparent\"));",
+          "    Span span{\"konfig_laden\", eltern};",
+          "    Http aus{\"GET\", \"http://speicher/v1/konfig\"};",
+          "    aus.setze(\"traceparent\", Kontext::neu().alsText());",
+          "    sende(aus);",
+          "}"
+        ]
+      },
+      "fehlerZeile": 5,
+      "erklaerung": "`Kontext::neu()` würfelt eine neue Trace-Id, und die Kette reisst. Richtig ist `span.kontext().alsText()`: dieselbe Trace-Id, dazu die Id des eigenen Spans als Elternteil für den nächsten Dienst. Der Header `traceparent` ist vom W3C genormt und sieht so aus: `00-<Trace-Id>-<Span-Id>-<Flags>`. OpenTelemetry liest und schreibt ihn für dich, solange jeder Aufruf durch eine instrumentierte Schnittstelle geht. Eigene Protokolle, etwa über CAN oder MQTT, brauchen dafür ein eigenes Feld.",
+      "hinweis": "Welche der beiden Ids muss in allen Diensten gleich bleiben? Verfolge sie vom eingehenden zum ausgehenden Header."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "flotte-instrumentieren-erklaeren",
+      "frage": "50 000 vernetzte Stromzähler laden Messwerte zu deinem C++-Dienst hoch. Einzelne Uploads sind sehr langsam. Ein Kollege will jeden Upload als Textzeile loggen, der Metrik `upload_dauer_seconds` das Label `seriennummer` geben und den Durchschnitt aufs Dashboard bringen. Was änderst du, und warum?",
+      "kernpunkte": [
+        "Das Label `seriennummer` erzeugt eigene Zeitreihen für jedes der 50 000 Geräte",
+        "Der Durchschnitt versteckt wenige langsame Uploads, p99 aus einem Histogramm zeigt sie",
+        "Die Seriennummer gehört ins Log statt in ein Label",
+        "Nur langsame oder gescheiterte Uploads loggen, weil Logs mit jedem Ereignis wachsen"
+      ],
+      "musterantwort": "Ich streiche das Label `seriennummer`, denn es erzeugt für jedes der 50 000 Geräte eigene Zeitreihen. Die Dauer erfasse ich als Histogramm und zeige p99, weil der Durchschnitt wenige langsame Uploads versteckt. Weil Logs mit jedem Ereignis wachsen, logge ich nur langsame und gescheiterte Uploads. Dort steht auch die Seriennummer, denn sie gehört ins Log statt in ein Label.",
+      "erklaerung": "Labels mit wenigen Werten sind weiterhin nützlich, hier zum Beispiel die Firmware-Version oder die Region. Damit siehst du sofort, ob nur eine Version langsam ist.",
+      "hinweis": "Prüfe jeden der drei Vorschläge einzeln: Womit wächst die Datenmenge, und was bleibt von fünf langsamen Uploads unter tausend schnellen sichtbar?"
+    }
+  ],
+  "praxis": "Frag bei jedem neuen Dienst: Woran sehe ich in einer Minute, ob er gesund ist? Ein guter Start sind drei Metriken pro Schnittstelle: Anzahl Anfragen, Anzahl Fehler und die Dauer als Histogramm. Bei Geräteflotten kommt dazu, dass Funk Geld und Strom kostet und Geräte oft offline sind. Dort zählt das Gerät lokal und schickt nur Summen. Ausführliche Logs bleiben in einem Ringpuffer und gehen erst nach einem Fehler oder auf Anfrage hinaus. Im Review achtest du auf teure Argumente in Debug-Logs, Ids als Label und ganze Objekte im Log.",
+  "labor": {
+    "titel": "Ein eigenes Histogramm schreiben",
+    "anleitung": "Schreibe eine Klasse `Histogramm` mit den Grenzen 0.01, 0.05, 0.1, 0.5 und 1.0. `beobachte(double)` darf aus vielen Threads aufgerufen werden, `drucke()` schreibt das Prometheus-Textformat samt `# HELP` und `# TYPE`. Lass vier Threads zusammen 100 000 Werte eintragen. Berechne `_count` beim Drucken aus den Buckets, damit beide nie auseinanderlaufen.\n\nZweiter Teil: Lege zwei Histogramme für zwei Instanzen an, A mit 99 000 Werten zu 0.005 und B mit 1000 Werten zu 0.8. Schreibe eine Funktion, die für p99 die kleinste passende Bucket-Grenze liefert. Vergleiche den Mittelwert beider p99 mit dem p99 der addierten Buckets und gib das Ergebnis auf `std::cerr` aus, damit `std::cout` reines Prometheus-Format bleibt.",
+    "befehle": [
+      "g++ -std=c++20 -Wall -Wextra -g -fsanitize=thread histogramm.cpp -o histogramm && ./histogramm",
+      "./histogramm | promtool check metrics   # optional, liegt der Prometheus-Installation bei"
+    ],
+    "beobachtung": "ThreadSanitizer meldet nichts, der Bucket `+Inf` und `_count` zeigen beide genau 100000, und kein Bucket ist kleiner als der vorige. Im zweiten Teil liefert der Mittelwert der p99 rund 0.5 s, die addierten Buckets ergeben 0.01 s. Nur die zweite Zahl stimmt: 99 % aller Anfragen waren schnell."
+  },
+  "begriffe": [
+    {
+      "begriff": "Beobachtbarkeit",
+      "englisch": "observability",
+      "erklaerung": "Eigenschaft eines Systems, dass man aus seinen Signalen (Logs, Metriken, Traces) auf den inneren Zustand schliessen kann."
+    },
+    {
+      "begriff": "Perzentil",
+      "englisch": "percentile",
+      "erklaerung": "Wert, den ein bestimmter Anteil der Messungen nicht überschreitet. Unter p99 bleiben 99 % der Messungen."
+    },
+    {
+      "begriff": "Kardinalität",
+      "englisch": "cardinality",
+      "erklaerung": "Anzahl der Zeitreihen einer Metrik. Jede Kombination von Label-Werten zählt als eigene Zeitreihe."
+    },
+    {
+      "begriff": "Span",
+      "englisch": "span",
+      "erklaerung": "Ein benannter Arbeitsschritt mit Beginn und Dauer innerhalb eines Traces. Verweist auf den Span, der ihn ausgelöst hat."
+    },
+    {
+      "begriff": "Korrelations-Id",
+      "englisch": "correlation ID",
+      "erklaerung": "Kennung, die alle Logzeilen einer Anfrage verbindet, auch über mehrere Dienste hinweg. Oft die Trace-Id."
+    }
+  ],
+  "weiterlesen": [
+    {
+      "titel": "Prometheus: Histograms and summaries",
+      "url": "https://prometheus.io/docs/practices/histograms/"
+    },
+    {
+      "titel": "Prometheus: Metric and label naming",
+      "url": "https://prometheus.io/docs/practices/naming/"
+    },
+    {
+      "titel": "OpenTelemetry: Context propagation",
+      "url": "https://opentelemetry.io/docs/concepts/context-propagation/"
+    },
+    {
+      "titel": "W3C: Trace Context",
+      "url": "https://www.w3.org/TR/trace-context/"
+    }
+  ]
+}

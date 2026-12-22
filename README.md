@@ -7,7 +7,7 @@ Software Engineering für C++- und Embedded-Entwickler in kurzen, spielerischen 
 - Lektionen von 3 bis 7 Minuten, mindestens die Hälfte jeder Lektion sind Übungen
 - 9 Übungstypen, darunter „Erklären“ in eigenen Worten mit Selbstbewertung, alle per Antippen, Maus oder Tastatur bedienbar
 - XP, Tages-Streak, einstellbares Tagesziel, Level (Junior → Mid → Senior → Principal), 17 Abzeichen
-- Verteiltes Wiederholen **aller** beantworteten Übungen nach dem Leitner-System (5 Boxen plus Kontrolle gemeisterter Übungen), mit Selbsteinschätzung „Sicher gewusst / eher geraten“, und Mischtraining über Module hinweg
+- Verteiltes Wiederholen nach dem Leitner-System (5 Boxen plus Kontrolle gemeisterter Übungen): alles Falsche und Geratene, dazu pro Lektion die besten sicher gewussten Übungen, mit Selbsteinschätzung „Sicher gewusst / eher geraten“, und Mischtraining über Module hinweg
 - Kurzer Theorieteil vor den Übungen (Warum? Kernidee, Merksatz), während der Lektion jederzeit nachlesbar
 - Spickzettel zum Nachschlagen, z. B. welches C++-Architekturmuster man wann einsetzt
 - Labor-Aufgaben für den eigenen Rechner, Glossar, Links auf Primärquellen
@@ -20,45 +20,50 @@ Software Engineering für C++- und Embedded-Entwickler in kurzen, spielerischen 
 | Phase | Inhalt | Lektionen |
 |---|---|---|
 | 1 Unter der Haube | Präprozessor, Compiler, Linker, ODR, Linkage, Mangling, Bibliotheken, ELF, Linker-Skripte, Toolchains, Cross-Kompilierung, Make, CMake, Ninja, Bazel, reproduzierbare Builds | 18 |
-| 2 C++-Fundamente | Speicherlayout, Lebenszeit, RAII, Smart Pointers, Wertkategorien, Move-Semantik, Rule of Zero, vtable, Slicing, Templates, `constexpr`, Undefined Behavior, Fehlerbehandlung, fremde Codebases lesen | 18 |
-| 3 Fortgeschrittenes C++ | Variadische Templates, Fold Expressions, Type Traits, SFINAE, `if constexpr`, Concepts, Lambdas, Ranges, Wertsemantik, `<=>`, Operatoren, `span`, `variant`, PMR, Alignment, `bit_cast`, Koroutinen, Module, C++11 bis C++26 | 14 |
+| 2 C++-Fundamente | Speicherlayout, Lebenszeit, RAII, Smart Pointers, Wertkategorien, Move-Semantik, Rule of Zero, vtable, Slicing, Templates, `constexpr`, Undefined Behavior, Fehlerbehandlung, fremde Codebases lesen, Initialisierung, Ganzzahl-Umwandlungen, `auto` und `decltype`, Container, Iteratoren, Algorithmen | 25 |
+| 3 Fortgeschrittenes C++ | Variadische Templates, Fold Expressions, Type Traits, SFINAE, `if constexpr`, Concepts, Lambdas, Ranges, Wertsemantik, `<=>`, Operatoren, `span`, `variant`, PMR, Alignment, `bit_cast`, Koroutinen, Module, C++11 bis C++26, Überladungsauflösung, ADL, Perfect Forwarding | 16 |
 | 4 Testen, Debuggen, Analysieren | GoogleTest, Fixtures, GoogleMock, Testpyramide, TDD, gdb, Core Dumps, `git bisect`, Sanitizer, Valgrind, Warnungen, clang-tidy, clang-format | 12 |
 | 5 Nebenläufigkeit und Performance | Threads, Data Races, Mutexe, Deadlocks, Condition Variables, Futures, Atomics, Speichermodell, Caches, Profiling, Allokationen | 10 |
 | 6 Embedded: Hardware verstehen | Mikrocontroller, Memory-mapped I/O, `volatile`, Bitmanipulation, Register in C++, Takt, GPIO, Timer, PWM, Interrupts, ISR-Daten, UART, SPI, I²C, CAN, ADC, DMA, Startcode, Bootloader, Updates, Watchdog, Low Power | 15 |
 | 7 Embedded-Software und RTOS | Superloop, Echtzeit, WCET, RMS, Tasks, Scheduler, Queues, Mutexe, Prioritätsinversion, Speicher ohne Heap, ETL, Kosten von Sprachmitteln, Zero-Cost-Abstraktionen, Embedded Linux, Device Tree, Yocto, PREEMPT_RT, SWD, GDB, HardFaults, Tracing | 13 |
-| 8 CI/CD | CI, Continuous Delivery, Pipeline-Stufen, Quality Gates, Jenkins, Jenkinsfile, Shared Libraries, GitHub Actions, die Pipeline dieser App, Branching, Rebase | 13 |
+| 8 CI/CD | CI, Continuous Delivery, Pipeline-Stufen, Quality Gates, Jenkins, Jenkinsfile, Shared Libraries, GitHub Actions, die Pipeline dieser App, Branching, Rebase, Logs, Metriken, Traces, SLOs, Alarme, Postmortems | 15 |
 | 9 Architektur in grossen Projekten | Kohäsion und Kopplung, Module schneiden, Header als Verträge, API/ABI, Include-Hygiene, Dependency Injection, Zyklen, Paketmanager, Code-Reviews | 10 |
 | 10 Architektur-Konzepte in C++ | SOLID, Law of Demeter, Komposition, Schichten, HAL, Ports & Adapters, State Machine, Observer, Strategy, Adapter, Facade, Singleton, Templates vs. `virtual`, CRTP, PIMPL, starke Typen, MISRA, ADRs | 17 |
 | 11 Architekturstile und Systemarchitektur | Architekturstile, Publish-Subscribe, Active Objects, HSM, Plugins, ABI, Pipes & Filters, IPC, Shared Memory, Serialisierung, Endianness, Protobuf, AUTOSAR Classic und Adaptive, SOME/IP, ROS 2, DDS, datenorientiertes Design, ECS, arc42, C4, ATAM | 13 |
 | 12 Funktionale Sicherheit und Security | IEC 61508, ISO 26262, IEC 62304, ASIL/SIL, V-Modell, Traceability, MC/DC, sichere Zustände, Redundanz, Contracts, MISRA C++:2023, STRIDE, Cyber Resilience Act, SBOM, Secure Boot, Schlüssel, Härtung, Fuzzing | 7 |
 | 13 Senior-Kompetenzen | Technische Schulden, Legacy-Code, Trade-offs, umkehrbare Entscheidungen, Schätzen, Risiken, Kommunikation, Mentoring | 8 |
 
-Zusammen 168 Lektionen. Neue Lektionen lassen sich jederzeit ergänzen, siehe unten.
+Zusammen 179 Lektionen. Neue Lektionen lassen sich jederzeit ergänzen, siehe unten. Eine Lektion ist offen, sobald ihre Vorgängerin abgeschlossen ist; später eingefügte Lektionen sperren deshalb nichts, was du schon erreicht hast.
 
 ### Wie die Wiederholung funktioniert
 
 - Nach jeder **richtigen** Antwort fragt die App kurz: **„Sicher gewusst“** (vorausgewählt, Taste `S`) oder **„Eher geraten“** (Taste `G`). Die XP ändern sich dadurch nicht, nur die Planung der Wiederholung. Ausnahme: Bei „Erklären“-Übungen ist die Kernpunkt-Checkliste schon die Selbstbewertung; richtig zählt dort als „sicher“.
-- **Jede** beantwortete Übung kommt in die Wiederholungs-Boxen, auch im Mischtraining:
+- Unsichere Übungen kommen **immer** in die Wiederholungs-Boxen, sicher gewusste nur, bis die Lektion **3 Karten** hat. Das gilt auch im Mischtraining und im Modul-Check:
 
   | Ergebnis | Neue Karte |
   |---|---|
   | falsch | Box 1, heute fällig |
   | richtig, aber „eher geraten“ | Box 1, morgen fällig |
-  | richtig und „sicher“ | Box 2, in 3 Tagen fällig |
+  | richtig und „sicher“, Lektion hat weniger als 3 Karten | Box 2, in 3 Tagen fällig |
+  | richtig und „sicher“, Lektion hat schon 3 Karten | keine; die Übung kommt weiter im Mischtraining und im Modul-Check vor |
+
+  Vorrang haben Übungen, bei denen man selbst formuliert oder Code versteht (`erklaeren`, `lueckentext`, `fehler-finden`, `code-lesen`), vor reinem Wiedererkennen.
 
   Hat eine Übung schon eine Karte, stuft eine schlechtere Antwort sie herunter; eine bessere zieht sie nicht vor.
 - In der Wiederholung steigt eine Übung bei „richtig und sicher“ eine Box auf. Falsch oder geraten: zurück in Box 1. Abstände: Box 1 → 1 Tag, Box 2 → 3, Box 3 → 7, Box 4 → 16, Box 5 → 35 Tage.
 - Wer eine Übung in Box 5 sicher weiss, hat sie **gemeistert**. Sie kommt alle 90 Tage zur Kontrolle und fällt bei einem Fehler zurück in Box 1.
 - Ab Box 3 erscheinen Lückentexte **ohne Bausteine**: Man tippt die Begriffe selbst (freier Abruf statt Wiedererkennen).
-- Höchstens 12 Übungen pro Runde, zuerst die niedrigen Boxen, gemischt und möglichst nie zwei Übungen derselben Lektion hintereinander.
+- Höchstens 12 Übungen pro Runde, die **dringendsten** zuerst: Verspätung im Verhältnis zum Abstand der Box, bei Gleichstand die niedrigere Box. Möglichst nie zwei Übungen derselben Lektion hintereinander.
+- Ist mehr als eine Runde fällig, bietet die App „Stapel entlasten“ an und nimmt überzählige, sicher gewusste Karten heraus. Box 1 und Gemeistertes bleiben.
+- **Richtwert:** Bei einer neuen Lektion pro Tag halten zwei Runden pro Tag den Stapel klein (Simulation in `tests/fortschritt.test.ts`, 85 % richtig in der Wiederholung).
 
-Begründung und Belege: [ADR 0010](docs/adr/0010-wiederholung-aller-uebungen.md).
+Begründung und Belege: [ADR 0010](docs/adr/0010-wiederholung-aller-uebungen.md) und [ADR 0014](docs/adr/0014-wiederholung-entlasten.md).
 
 ### Modul-Check, Lücken und Theorie jederzeit
 
 - **Modul-Check:** Sobald alle Lektionen eines Moduls abgeschlossen sind, erscheint am Ende des Moduls ein Pokal-Knoten. Der Check hat bis zu 10 gemischte Übungen aus allen Lektionen des Moduls, zuerst Erklären-Übungen und solche, die zuletzt falsch oder geraten waren. Es gibt keine Theorie und keine zweite Chance während des Checks. Das Ergebnis zeigt den Anteil richtig pro Lektion; Lektionen unter 80 % bekommen „Theorie lesen“ und „Gezielt üben“. Ab 80 % gesamt ist das Modul **gefestigt** (Abzeichen im Lernpfad, einmalig +10 XP). Gespeichert wird das beste Ergebnis.
 - **Deine Lücken** (Seite Wiederholen): Lektionen mit Übungen in Box 1, die dringendsten zuerst. „Gezielt üben“ startet eine Runde nur mit dieser Lektion, schwache Übungen zuerst.
-- **Mischtraining** zieht schwache Übungen öfter: Gewicht 3 für Box 1, 2 für Box 2, sonst 1, und +1 für Lektionen mit Lücken.
+- **Mischtraining** zieht schwache Übungen öfter: Gewicht 3 für Box 1, 2 für Box 2 und für Übungen ohne Karte, sonst 1, und +1 für Lektionen mit Lücken.
 - **Theorie jederzeit:** `#/lektion/<id>/theorie` bzw. „Nur Theorie lesen“ auf der Startseite einer Lektion. In Wiederholung und Mischtraining öffnet das Buch-Symbol die Theorie der Lektion der aktuellen Übung, nach einer falschen Antwort auch „Theorie dazu nachlesen“.
 - **Vorab-Frage:** Vor der Theorie einer Lektion steht eine Frage zum Nachdenken, ohne Optionen und ohne Bewertung.
 

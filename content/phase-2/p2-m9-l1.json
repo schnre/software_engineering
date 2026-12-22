@@ -1,0 +1,363 @@
+{
+  "$schema": "../../schema/lesson.schema.json",
+  "id": "p2-m9-l1",
+  "phase": 2,
+  "modul": "2.9 Initialisierung, Umwandlungen und Typableitung",
+  "titel": "Initialisierung",
+  "lernziele": [
+    "Erkennen, welche Schreibweise einem Objekt wirklich einen Startwert gibt",
+    "Vorhersagen, was `{}` anders macht als `()`: Narrowing und Wahl des Konstruktors",
+    "Die Reihenfolge bei Membern und globalen Objekten kennen und Abhängigkeiten darin vermeiden"
+  ],
+  "dauerMinuten": 7,
+  "theorie": {
+    "warum": "C++ kennt viele Schreibweisen für den Startwert eines Objekts, und sie bedeuten nicht dasselbe. Wer sie verwechselt, bekommt zufällige Werte, eine Funktion statt eines Objekts oder zwei Elemente statt zehn.",
+    "kern": "`T t;` heisst **Default-Initialisierung**: Der Default-Konstruktor läuft. Eine lokale `int`-Variable hat keinen und bleibt ohne verlässlichen Wert. `T t{};` heisst **Value-Initialisierung**: Sie setzt auf null, ausser `T` hat einen selbst geschriebenen Default-Konstruktor. Dann zählt nur, was dieser tut.\n\n`T t(a);` ist **Direktinitialisierung**, `T t{a};` **Listeninitialisierung**. Für die geschweifte Form gelten zwei Sonderregeln:\n\n- **Narrowing** ist verboten: Umwandlungen, die den Wert verändern könnten, ausser er steht beim Kompilieren fest und passt.\n- Passt ein Konstruktor mit `std::initializer_list`, gewinnt er gegen alle anderen.\n\nWas sich als Funktionsdeklaration lesen lässt, liest C++ als Funktionsdeklaration.\n\nAuch die **Reihenfolge** ist geregelt: Member entstehen, wie sie *deklariert* sind. Globale Objekte entstehen innerhalb einer Datei von oben nach unten; über Dateien hinweg ist die Reihenfolge offen. Eine lokale `static`-Variable entsteht beim ersten Durchlauf.",
+    "tabelle": {
+      "kopf": [
+        "Schreibweise",
+        "Name",
+        "lokales `int`"
+      ],
+      "zeilen": [
+        [
+          "`int x;`",
+          "Default-Initialisierung",
+          "kein verlässlicher Wert"
+        ],
+        [
+          "`int x{};`",
+          "Value-Initialisierung",
+          "`0`"
+        ],
+        [
+          "`int x(5);`",
+          "Direktinitialisierung",
+          "`5`"
+        ],
+        [
+          "`int x{5};`",
+          "Listeninitialisierung",
+          "`5`, ohne Narrowing"
+        ]
+      ]
+    },
+    "merksatz": "Gib jeder Variable sofort einen Wert; die Reihenfolge der Member bestimmt ihre Deklaration, nicht die Initialisierungsliste."
+  },
+  "schritte": [
+    {
+      "typ": "code-lesen",
+      "id": "leere-klammern-nullen",
+      "frage": "Welche der beiden Ausgaben ist garantiert `0`?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "struct Messung { int wert; };",
+          "struct Zaehler { Zaehler() {} int stand; };",
+          "",
+          "int main() {",
+          "    Messung m{};",
+          "    Zaehler z{};",
+          "    std::cout << m.wert << ' ' << z.stand;",
+          "}"
+        ]
+      },
+      "optionen": [
+        "Nur `m.wert`, `z.stand` bekommt keinen Wert",
+        "Beide, denn leere Klammern `{}` nullen immer",
+        "Keine, denn ein `int`-Member muss man selbst setzen"
+      ],
+      "korrekt": 0,
+      "erklaerung": "In einem Testlauf gab GCC für `z.stand` zufällig `0` aus, Clang `1267320888`. Keiner der beiden warnte mit `-Wall`. Abhilfe ist ein Startwert direkt am Member: `int stand = 0;`. Er gilt für jeden Konstruktor, der nichts anderes sagt. `Zaehler() = default;` direkt in der Klasse gilt nicht als selbst geschrieben, dann nullt `{}` wieder.",
+      "begruendungen": [
+        "`Messung` hat keinen eigenen Konstruktor, also setzt `{}` den Member auf null. Bei `Zaehler` ruft `{}` den geschriebenen Konstruktor auf, und der lässt `stand` unberührt.",
+        "Das gilt nur, solange der Typ keinen selbst geschriebenen Default-Konstruktor hat. `Zaehler` hat einen, auch wenn er leer ist.",
+        "Bei `Messung m;` ohne Klammern wäre das richtig. Mit `{}` wird `m.wert` garantiert auf null gesetzt."
+      ],
+      "hinweis": "Welcher der beiden Typen hat einen selbst geschriebenen Default-Konstruktor, und was tut dieser?"
+    },
+    {
+      "typ": "code-lesen",
+      "id": "regler-oder-funktion",
+      "frage": "Was passiert mit diesem Programm?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "struct Sensor { int kanal = 3; };",
+          "struct Regler {",
+          "    explicit Regler(Sensor s) : kanal(s.kanal) {}",
+          "    int kanal;",
+          "};",
+          "",
+          "int main() {",
+          "    Regler r(Sensor());",
+          "    std::cout << r.kanal;",
+          "}"
+        ]
+      },
+      "optionen": [
+        "Es gibt `3` aus, `r` übernimmt den Kanal des temporären `Sensor`",
+        "Compilerfehler, denn `Sensor()` erzeugt ein Objekt ohne Namen",
+        "Compilerfehler, denn `r` ist hier eine Funktion und kein Objekt"
+      ],
+      "korrekt": 2,
+      "erklaerung": "Der Fehler erscheint erst bei der Benutzung. GCC meldet: `request for member 'kanal' in 'r', which is of non-class type 'Regler(Sensor (*)())'`. Dieser Fall heisst **most vexing parse**. GCC und Clang warnen schon an der Deklaration mit `-Wvexing-parse`. Die kurze Form derselben Falle ist `Sensor s();`, auch das deklariert eine Funktion. Mit geschweiften Klammern gibt es nur eine Lesart: `Regler r{Sensor{}};`.",
+      "begruendungen": [
+        "So ist es gemeint. Zeile 8 lässt sich aber auch als Funktionsdeklaration lesen, und diese Lesart hat Vorrang.",
+        "Temporäre Objekte ohne Namen sind als Argument erlaubt. Hier entsteht aber gar keines, weil Zeile 8 anders gelesen wird.",
+        "Zeile 8 lässt sich als Deklaration lesen: eine Funktion `r`, die einen `Regler` liefert. `Sensor()` ist dann der Typ ihres Parameters, eine Funktion ohne Argumente, die einen `Sensor` liefert."
+      ],
+      "hinweis": "Lies Zeile 8 so, als stünde sie in einem Header zwischen lauter Funktionsdeklarationen."
+    },
+    {
+      "typ": "code-lesen",
+      "id": "narrowing-trotz-passendem-wert",
+      "frage": "Der Wert 100 passt jedes Mal in ein `std::uint8_t` (0 bis 255). Welche Zeile verstösst trotzdem gegen die Regeln der Sprache?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "int x = 100;",
+          "std::uint8_t a = x;",
+          "std::uint8_t b{100};",
+          "std::uint8_t c{x};"
+        ]
+      },
+      "optionen": [
+        "Zeile 2",
+        "Zeile 3",
+        "Zeile 4",
+        "Keine"
+      ],
+      "korrekt": 2,
+      "fest": true,
+      "erklaerung": "Ein Verstoss heisst nicht, dass jeder Compiler abbricht: Clang 18 meldet für Zeile 4 einen Fehler, GCC 13 nur die Warnung `-Wnarrowing` (mit `-Werror=narrowing` wird auch er streng). Bei einer Konstante, die nicht passt, wie `std::uint8_t d{300};`, brechen beide ab. Mit `const int x = 100;` wäre Zeile 4 erlaubt, weil `x` dann ein konstanter Ausdruck ist.",
+      "begruendungen": [
+        "Das `=` ohne Klammern ist Kopierinitialisierung. Sie erlaubt die Umwandlung von `int` nach `std::uint8_t` ohne Prüfung, auch wenn der Wert nicht passt.",
+        "`100` ist eine Konstante, die beim Kompilieren feststeht und in den Zieltyp passt. Dafür macht die Regel eine Ausnahme.",
+        "`x` ist eine veränderliche Variable, ihr Wert steht für die Sprache nicht fest. Ein `int` kann mehr Werte haben als ein `std::uint8_t`, also ist es Narrowing.",
+        "Dass der Wert zur Laufzeit passt, zählt nicht. Die Regel schaut auf die Typen und auf konstante Ausdrücke."
+      ],
+      "hinweis": "Bei welchen Zeilen gilt das Narrowing-Verbot überhaupt, und welcher Startwert steht schon beim Kompilieren fest?"
+    },
+    {
+      "typ": "zuordnen",
+      "id": "vektor-klammern",
+      "frage": "Was enthält `v` jeweils?",
+      "paare": [
+        {
+          "links": "`std::vector<int> v(3, 7);`",
+          "rechts": "`7 7 7`"
+        },
+        {
+          "links": "`std::vector<int> v{3, 7};`",
+          "rechts": "`3 7`"
+        },
+        {
+          "links": "`std::vector<int> v(3);`",
+          "rechts": "`0 0 0`"
+        },
+        {
+          "links": "`std::vector<int> v{3};`",
+          "rechts": "`3`"
+        },
+        {
+          "links": "`std::vector<std::string> v{3, \"7\"};`",
+          "rechts": "dreimal der Text `\"7\"`"
+        }
+      ],
+      "erklaerung": "Runde Klammern meinen Anzahl und Füllwert, geschweifte eine Liste von Elementen. Die letzte Zeile ist die Ausnahme: Aus `3` lässt sich kein `std::string` machen, der `initializer_list`-Konstruktor passt also nicht. Erst dann kommen die übrigen Konstruktoren an die Reihe. Deshalb gilt für Anzahlen: runde Klammern. Dieselbe Falle steckt in `std::vector<int>(10, 0)` gegen `std::vector<int>{10, 0}`: zehn Nullen gegen zwei Elemente.",
+      "hinweis": "Frag zuerst, ob sich alle Werte in den Klammern in den Elementtyp umwandeln lassen."
+    },
+    {
+      "typ": "fehler-finden",
+      "id": "member-reihenfolge",
+      "frage": "`Puffer p(8)` bricht je nach Compiler ab oder hat eine falsche Grösse. In welcher Zeile wird ein Member gelesen, bevor er einen Wert hat?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "class Puffer {",
+          "public:",
+          "    explicit Puffer(std::size_t n)",
+          "        : groesse_(n),",
+          "          daten_(groesse_) {}",
+          "    std::size_t elemente() const { return daten_.size(); }",
+          "private:",
+          "    std::vector<int> daten_;",
+          "    std::size_t groesse_;",
+          "};"
+        ]
+      },
+      "fehlerZeile": 5,
+      "erklaerung": "`daten_` ist zuerst deklariert und entsteht deshalb zuerst. In diesem Moment hat `groesse_` noch keinen Wert. Im Test brach das Programm mit GCC ohne Optimierung mit `std::length_error` ab, mit `-O2` meldete es 73728 Elemente, mit Clang und `-O2` zufällig 8. `-Wall` zeigt bei beiden Compilern `-Wreorder` und `-Wuninitialized`. Abhilfe: `daten_(n)`. Die Regel hat einen Grund: Der Destruktor muss in genau umgekehrter Reihenfolge abbauen und weiss nicht, welcher Konstruktor gelaufen ist.",
+      "hinweis": "In welcher Reihenfolge stehen die Member in der Klasse, und welcher entsteht deshalb zuerst?"
+    },
+    {
+      "typ": "terminal-deuten",
+      "id": "link-reihenfolge",
+      "frage": "Zwischen den beiden Builds hat sich nur die Reihenfolge der Objektdateien geändert. Was ist im zweiten passiert?",
+      "terminal": {
+        "ausgabe": [
+          "$ g++ konfig.o main.o -o app && ./app",
+          "Start: Messdienst Halle Nord, Station 7",
+          "$ g++ main.o konfig.o -o app && ./app",
+          "Start: "
+        ]
+      },
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "// konfig.cpp",
+          "std::string dienstName = \"Messdienst Halle Nord, Station 7\";",
+          "",
+          "// main.cpp",
+          "extern std::string dienstName;",
+          "std::string banner = \"Start: \" + dienstName;",
+          "int main() { std::cout << banner << '\\n'; }"
+        ]
+      },
+      "optionen": [
+        "Der Linker hat eine zweite, leere Definition von `dienstName` eingesetzt",
+        "`banner` entstand vor `dienstName` und las ihn, bevor er existierte",
+        "`dienstName` wurde schon zerstört, bevor `main` den Text ausgeben konnte"
+      ],
+      "korrekt": 1,
+      "erklaerung": "Das ist das **Static Initialization Order Fiasco**. Hier fehlt nur ein Text, bei einem Zeiger wäre es ein Absturz. Formal ist es Undefined Behavior, und weder GCC noch Clang warnt mit `-Wall -Wextra`. AddressSanitizer meldet es mit `ASAN_OPTIONS=check_initialization_order=1` als `initialization-order-fiasco`.",
+      "begruendungen": [
+        "Es gibt genau eine Definition, in `konfig.cpp`. Zwei würden einen Linkerfehler geben, keinen leeren Text.",
+        "Zwischen zwei Dateien ist die Reihenfolge offen. Hier folgte sie der Link-Reihenfolge, also lief der Startwert von `banner` zuerst und las ein Objekt vor seiner Konstruktion.",
+        "Globale Objekte werden erst nach dem Ende von `main` zerstört. Das Problem liegt am Anfang des Programms."
+      ]
+    },
+    {
+      "typ": "lueckentext",
+      "id": "statisch-beim-ersten-aufruf",
+      "frage": "Behebe das Problem: Der Text soll entstehen, sobald ihn jemand zum ersten Mal braucht.",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "// konfig.cpp",
+          "const std::string& dienstName() {",
+          "    {{?}} const std::string name = \"Messdienst Halle Nord, Station 7\";",
+          "    return name;",
+          "}",
+          "",
+          "// main.cpp",
+          "std::string banner = \"Start: \" + {{?}};"
+        ]
+      },
+      "luecken": [
+        {
+          "loesungen": [
+            "static"
+          ]
+        },
+        {
+          "loesungen": [
+            "dienstName()"
+          ]
+        }
+      ],
+      "auswahl": [
+        "static",
+        "dienstName()",
+        "constinit",
+        "dienstName"
+      ],
+      "erklaerung": "Eine lokale `static`-Variable wird initialisiert, wenn der Ablauf zum ersten Mal über sie läuft, seit C++11 auch bei mehreren Threads genau einmal. Wer den Text braucht, ruft die Funktion auf und löst damit seine Erzeugung aus. `constinit` ist auf eine lokale Variable ohne `static` nicht anwendbar. `dienstName` ohne Klammern wäre die Funktion selbst, kein Text.",
+      "hinweis": "Wodurch überlebt eine lokale Variable das Ende der Funktion, und wie kommt `main.cpp` an den Verweis?"
+    },
+    {
+      "typ": "code-lesen",
+      "id": "constinit-grenzen",
+      "frage": "`constinit` verlangt, dass der Startwert schon beim Kompilieren feststeht (Modul 2.5). Welche Zeilen weist der Compiler ab?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "int liesPort();",
+          "constinit int a = 8080;",
+          "constinit int b = liesPort();",
+          "constinit std::string c = \"Messdienst Halle Nord, Station 7\";"
+        ]
+      },
+      "optionen": [
+        "Nur Zeile 3, weil `liesPort()` erst beim Start laufen kann",
+        "Zeilen 3 und 4, weil beide beim Start Code ausführen müssen",
+        "Zeilen 2 bis 4, weil `constinit` zusätzlich `const` verlangt"
+      ],
+      "korrekt": 1,
+      "erklaerung": "Clang meldet beide Zeilen mit `variable does not have a constant initializer`. Damit ist die Arbeitsteilung klar: Steht der Wert beim Kompilieren fest, nimm `constinit`; dann gibt es keine Reihenfolge, die schiefgehen kann. Braucht er Code, nimm die lokale `static`-Variable. Am besten ist oft keines von beiden: das Objekt in `main` erzeugen und weiterreichen.",
+      "begruendungen": [
+        "Zeile 3 stimmt. Aber auch der lange Text braucht beim Start Code, weil er in einem Heap-Block landet.",
+        "`liesPort()` ist nicht `constexpr`. Und ein `std::string` mit langem Text reserviert Heap-Speicher, das geht nicht beim Kompilieren.",
+        "`constinit` legt nur den Startwert fest. Danach darf sich die Variable ändern, Zeile 2 ist also in Ordnung."
+      ],
+      "hinweis": "Überlege für jede Zeile, ob der fertige Wert schon als Bytes in der ausführbaren Datei stehen könnte."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "klammern-mechanisch-ersetzen",
+      "frage": "Ein Kollege will in der ganzen Codebasis per Skript `T x(...)` durch `T x{...}` ersetzen, weil geschweifte Klammern sicherer seien. Was ist an seinem Argument richtig, und warum stimmst du dem Skript trotzdem nicht zu?",
+      "kernpunkte": [
+        "`{}` verbietet Narrowing, `()` nicht",
+        "`{}` kann nicht als Funktionsdeklaration gelesen werden",
+        "Bei `{}` gewinnt ein passender `initializer_list`-Konstruktor, etwa bei `std::vector`",
+        "Die Ersetzung kann so still das Verhalten ändern, ohne Compilerfehler"
+      ],
+      "musterantwort": "Richtig ist: `{}` verbietet Narrowing, und es kann nicht als Funktionsdeklaration gelesen werden. Das Skript lehne ich trotzdem ab. Bei `{}` gewinnt ein passender `initializer_list`-Konstruktor. Aus `std::vector<int> v(10, 0)` mit zehn Nullen wird mit `{10, 0}` ein Vektor mit zwei Elementen. Das kompiliert ohne Fehler und ändert still das Verhalten. Für neuen Code empfehle ich `{}`, bei Containern mit einer Anzahl bleiben runde Klammern.",
+      "erklaerung": "Die C++ Core Guidelines empfehlen `{}` als Standardform (ES.23) und nennen Container mit Grössenangabe als Ausnahme.",
+      "hinweis": "Denk an beide Sonderregeln der Listeninitialisierung. Welche schützt dich, und welche überrascht dich?"
+    }
+  ],
+  "praxis": "Im Review findest du diese Fehler an typischen Stellen: ein neuer Member ohne Startwert, eine `-Wreorder`-Warnung, die jemand als Stilfrage abtut, ein globales Objekt, das im Konstruktor ein anderes benutzt. Gib Membern ihren Startwert direkt an der Deklaration, dann kann kein Konstruktor ihn vergessen. Eine gemeine Verwandte der Klammerfalle ist `std::unique_lock<std::mutex>(m);`: Das sperrt nichts, sondern deklariert eine neue, leere Variable `m`.",
+  "labor": {
+    "titel": "Ein Fiasco bauen und beheben",
+    "anleitung": "Schreibe eine Klasse `Dienst`, deren Konstruktor einen Namen (über 20 Zeichen) speichert und `Konstruktor <Name>` ausgibt. `melde(text)` gibt Name und Text aus. Lege in `logger.cpp` ein globales Objekt `logger` an. In `main.cpp` steht ein globales Objekt vom Typ `Sensor`, dessen Konstruktor `logger.melde(\"Sensor bereit\")` aufruft.\n\nBaue beide Link-Reihenfolgen und prüfe mit AddressSanitizer. Ersetze dann das globale Objekt durch eine Funktion `Dienst& logger()` mit lokaler `static`-Variable.",
+    "befehle": [
+      "g++ -std=c++20 -Wall -Wextra -c logger.cpp main.cpp",
+      "g++ logger.o main.o -o a && ./a",
+      "g++ main.o logger.o -o b && ./b",
+      "g++ -std=c++20 -g -fsanitize=address main.cpp logger.cpp -o c && ASAN_OPTIONS=check_initialization_order=1 ./c"
+    ],
+    "beobachtung": "Vorher meldet sich der Sensor in einer der beiden Reihenfolgen ohne Namen, noch vor der Zeile `Konstruktor …`, und ASan bricht mit `initialization-order-fiasco` ab. Nach dem Umbau geben `a` und `b` exakt dasselbe aus: zuerst den Konstruktor, dann die Meldung mit Namen."
+  },
+  "begriffe": [
+    {
+      "begriff": "Value-Initialisierung",
+      "englisch": "value initialization",
+      "erklaerung": "Initialisierung mit leeren Klammern (`T t{};`). Setzt auf null, ausser der Typ hat einen selbst geschriebenen Default-Konstruktor."
+    },
+    {
+      "begriff": "Listeninitialisierung",
+      "englisch": "list initialization",
+      "erklaerung": "Initialisierung mit `{…}`. Verbietet Narrowing und bevorzugt Konstruktoren mit `std::initializer_list`."
+    },
+    {
+      "begriff": "Narrowing",
+      "englisch": "narrowing conversion",
+      "erklaerung": "Umwandlung in einen Typ, der nicht jeden Wert des Ausgangstyps darstellen kann, etwa `int` nach `std::uint8_t`. In `{…}` verboten, ausser eine Konstante passt."
+    },
+    {
+      "begriff": "Most Vexing Parse",
+      "englisch": "most vexing parse",
+      "erklaerung": "Eine als Objekt gemeinte Zeile wie `Regler r(Sensor());` wird als Funktionsdeklaration gelesen."
+    }
+  ],
+  "weiterlesen": [
+    {
+      "titel": "cppreference: Initialization",
+      "url": "https://en.cppreference.com/w/cpp/language/initialization"
+    },
+    {
+      "titel": "cppreference: List initialization",
+      "url": "https://en.cppreference.com/w/cpp/language/list_initialization"
+    },
+    {
+      "titel": "cppreference: Static Initialization Order Fiasco",
+      "url": "https://en.cppreference.com/w/cpp/language/siof"
+    },
+    {
+      "titel": "C++ Working Draft: List-initialization",
+      "url": "https://eel.is/c++draft/dcl.init.list"
+    }
+  ]
+}

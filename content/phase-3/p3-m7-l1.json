@@ -1,0 +1,418 @@
+{
+  "$schema": "../../schema/lesson.schema.json",
+  "id": "p3-m7-l1",
+  "phase": 3,
+  "modul": "3.7 Überladung und Perfect Forwarding",
+  "titel": "Überladungsauflösung und ADL",
+  "lernziele": [
+    "Mit den drei Schritten der Überladungsauflösung vorhersagen, welche Funktion ein Aufruf trifft",
+    "Mehrdeutige Aufrufe und verdeckte Namen erkennen und beheben",
+    "Erklären, wie ADL `operator<<` und `swap` findet",
+    "Überladungsmengen mit `using`, `explicit` und `= delete` steuern"
+  ],
+  "dauerMinuten": 7,
+  "theorie": {
+    "warum": "Ein Aufruf wie `zeige(x)` kann ohne Warnung in einer anderen Funktion landen, als du gemeint hast, oder mit `call of overloaded ... is ambiguous` abbrechen. Beides folgt aus festen Regeln.",
+    "kern": "Der Compiler löst einen Aufruf in drei Schritten auf (overload resolution):\n\n1. **Kandidaten finden.** Die Namenssuche geht von innen nach aussen: Block, Klasse, Basisklasse, Namespaces. Beim ersten Bereich mit dem Namen hält sie an, weiter aussen ist alles **verdeckt** (name hiding). Bei freien Aufrufen ohne `::` kommen die Namespaces der Argumenttypen dazu: **ADL** (argument-dependent lookup).\n2. **Unbrauchbare aussortieren.** Anzahl und Typen müssen passen, notfalls über implizite Umwandlungen.\n3. **Besten wählen.** Er passt bei keinem Argument schlechter und bei mindestens einem besser als jeder andere. Bei Gleichstand gewinnt eine gewöhnliche Funktion vor einem Template, ein spezielleres Concept vor einem allgemeineren (Modul 3.1). Bleibt es offen, ist der Aufruf **mehrdeutig**.\n\nWie gut ein Argument passt, sagt der Rang seiner Umwandlung (Tabelle). Bei gleichem Rang ist die Referenz besser, die kein `const` hinzufügt. Rückgabetyp und Reihenfolge der Deklarationen zählen nicht. Ob der Gewinner `private` oder mit `= delete` gesperrt ist, prüft der Compiler erst **danach**.",
+    "tabelle": {
+      "kopf": [
+        "Rang",
+        "Umwandlung",
+        "Beispiel"
+      ],
+      "zeilen": [
+        [
+          "1. Exakt (exact match)",
+          "keine, oder nur `const`, Referenz, Array zu Zeiger",
+          "`int` → `const int&`"
+        ],
+        [
+          "2. Promotion",
+          "kleine Ganzzahl zu `int`, `float` zu `double`",
+          "`char` → `int`"
+        ],
+        [
+          "3. Standardumwandlung",
+          "jede andere zwischen Zahlen, Zeiger zu `bool`, abgeleitet zu Basis",
+          "`int` → `double`"
+        ],
+        [
+          "4. Benutzerdefiniert",
+          "Konstruktor ohne `explicit` oder Umwandlungsoperator",
+          "`int` → `Dauer`"
+        ]
+      ]
+    },
+    "merksatz": "Erst entscheidet, welche Namen gefunden werden, dann der Rang der Umwandlungen, nie, was du gemeint hast.",
+    "spickzettel": [
+      "templates-werkzeuge"
+    ]
+  },
+  "schritte": [
+    {
+      "typ": "code-lesen",
+      "id": "literal-bool-oder-string",
+      "frage": "Was gibt dieses Programm aus?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "void zeige(bool wert)               { std::cout << \"Schalter \" << wert; }",
+          "void zeige(const std::string& text) { std::cout << \"Text \" << text; }",
+          "",
+          "int main() {",
+          "    zeige(\"Hallo\");",
+          "}"
+        ]
+      },
+      "optionen": [
+        "`Text Hallo`",
+        "`Schalter 1`",
+        "Compilerfehler, weil der Aufruf mehrdeutig ist"
+      ],
+      "korrekt": 1,
+      "erklaerung": "`\"Hallo\"` ist ein Array aus `const char`. Es wird zum Zeiger, und ein Zeiger wird per Standardumwandlung zu `bool`. Der Weg zu `std::string` führt über einen Konstruktor, also über eine benutzerdefinierte Umwandlung.\n\nGCC 13 und Clang 18 schweigen dazu auch mit `-Wall -Wextra`, nur Clang meldet es mit `-Wstring-conversion`. Eine Überladung mit `std::string_view` hilft nicht, auch sie braucht einen Konstruktor. Eine mit `const char*` passt dagegen exakt.",
+      "begruendungen": [
+        "Das war wohl gemeint. Der Weg zu `std::string` braucht aber einen Konstruktor und hat damit den schlechtesten Rang.",
+        "Array zu Zeiger zu `bool` ist eine Standardumwandlung. Sie schlägt jede benutzerdefinierte Umwandlung, also auch den Konstruktor von `std::string`.",
+        "Mehrdeutig wäre es nur bei gleichem Rang. Hier steht eine Standardumwandlung gegen eine benutzerdefinierte."
+      ],
+      "hinweis": "Welchen Typ hat ein String-Literal, und welchen Rang hat der Weg von dort zu `bool` und zu `std::string`?"
+    },
+    {
+      "typ": "zuordnen",
+      "id": "rang-der-umwandlung",
+      "frage": "Welchen Rang hat jede Umwandlung?",
+      "paare": [
+        {
+          "links": "`int[8]` → `const int*`",
+          "rechts": "Exakt"
+        },
+        {
+          "links": "`bool` → `int`",
+          "rechts": "Promotion"
+        },
+        {
+          "links": "`int` → `long`",
+          "rechts": "Standardumwandlung"
+        },
+        {
+          "links": "`const char*` → `std::string`",
+          "rechts": "Benutzerdefinierte Umwandlung"
+        }
+      ],
+      "erklaerung": "Die Überraschung ist `int` → `long`: Obwohl dabei nichts verloren geht, ist es keine Promotion. Promotion hebt kleine Ganzzahltypen auf `int` an. Von `int` selbst geht sie nicht weiter zu einem grösseren Typ. Für den Compiler ist `int` → `long` deshalb genauso gut wie `int` → `double`."
+    },
+    {
+      "typ": "terminal-deuten",
+      "id": "mehrdeutig-long-double",
+      "frage": "Warum nimmt der Compiler nicht einfach die Version mit `long`, dem anderen Ganzzahltyp?",
+      "terminal": {
+        "befehl": "g++ -std=c++20 -c warte.cpp",
+        "ausgabe": [
+          "warte.cpp: In function 'int main()':",
+          "warte.cpp:5:10: error: call of overloaded 'warte(int)' is ambiguous",
+          "    5 |     warte(5);",
+          "      |     ~~~~~^~~",
+          "warte.cpp:1:6: note: candidate: 'void warte(long int)'",
+          "    1 | void warte(long millisekunden);",
+          "      |      ^~~~~",
+          "warte.cpp:2:6: note: candidate: 'void warte(double)'",
+          "    2 | void warte(double sekunden);",
+          "      |      ^~~~~"
+        ]
+      },
+      "optionen": [
+        "Keine der beiden ist brauchbar, weil keine einen Parameter vom Typ `int` hat",
+        "`long` und `double` sind hier beide 8 Byte gross, also dieselbe Signatur",
+        "`int` → `long` und `int` → `double` haben denselben Rang, keine gewinnt"
+      ],
+      "korrekt": 2,
+      "erklaerung": "Beide Funktionen sind brauchbar, beide brauchen eine Standardumwandlung. Keine ist besser, also bricht der Compiler ab, statt zu raten. `warte(5L)` oder `warte(5.0)` ist eindeutig.\n\nBesser ist eine Schnittstelle, die gar nicht raten lässt: Millisekunden und Sekunden nur am Zahlentyp zu unterscheiden, lädt zu Fehlern ein. `std::chrono::milliseconds` als Parameter nennt die Einheit im Typ.",
+      "begruendungen": [
+        "Dann hiesse die Meldung `no matching function`. Beide sind brauchbar, weil `int` implizit zu `long` und zu `double` wird.",
+        "Die Grösse spielt für die Signatur keine Rolle. `long` und `double` sind verschiedene Typen, sonst gäbe es hier gar keine zwei Kandidaten.",
+        "Beides sind Standardumwandlungen. Dass `long` „näher“ an `int` liegt, kennt die Rangfolge nicht, also gibt es keinen Besten."
+      ]
+    },
+    {
+      "typ": "code-lesen",
+      "id": "null-gegen-nullptr",
+      "frage": "Was gibt dieses Programm aus?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "void lade(int nummer)       { std::cout << \"Nummer \"; }",
+          "void lade(const char* pfad) { std::cout << \"Pfad \"; }",
+          "",
+          "int main() {",
+          "    lade(0);",
+          "    lade(nullptr);",
+          "}"
+        ]
+      },
+      "optionen": [
+        "`Nummer Pfad`",
+        "`Pfad Pfad`",
+        "`Nummer Nummer`",
+        "Compilerfehler in Zeile 5: mehrdeutig"
+      ],
+      "korrekt": 0,
+      "erklaerung": "`0` ist zuerst eine Zahl vom Typ `int`, die Umwandlung in einen Zeiger hat nur Rang 3. `nullptr` hat einen eigenen Typ, `std::nullptr_t`, der zu jedem Zeigertyp passt, aber nicht zu `int`.\n\nMit dem Makro `NULL` wird es unberechenbar: Sein Typ ist nicht festgelegt. GCC 13 und Clang 18 melden `lade(NULL)` auf 64-Bit-Linux als mehrdeutig. Darum schreibt man Nullzeiger immer als `nullptr`.",
+      "begruendungen": [
+        "`0` ist ein `int` und passt exakt. `nullptr` lässt sich nur in Zeiger umwandeln, also bleibt eine einzige brauchbare Funktion.",
+        "`0` darf zwar zum Nullzeiger werden, das ist aber eine Standardumwandlung. `int` passt exakt und gewinnt.",
+        "`nullptr` ist keine Zahl. Sein Typ `std::nullptr_t` wird nie implizit zu `int`.",
+        "Die Ränge sind verschieden: exakt für `int`, Standardumwandlung für den Zeiger. Es gibt also einen Gewinner."
+      ],
+      "hinweis": "Welchen Typ haben `0` und `nullptr` von sich aus, und wohin lassen sie sich umwandeln?"
+    },
+    {
+      "typ": "code-lesen",
+      "id": "basis-ueberladung-verdeckt",
+      "frage": "Was gibt dieses Programm aus?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "struct Logger {",
+          "    void schreibe(int wert)                { std::cout << \"int \" << wert; }",
+          "    void schreibe(const std::string& text) { std::cout << \"Text \" << text; }",
+          "};",
+          "struct DateiLogger : Logger {",
+          "    void schreibe(double wert) { std::cout << \"double \" << wert; }",
+          "};",
+          "",
+          "int main() {",
+          "    DateiLogger logger;",
+          "    logger.schreibe(42);",
+          "}"
+        ]
+      },
+      "optionen": [
+        "`double 42`",
+        "`int 42`",
+        "Compilerfehler, weil `int` und `double` gleich gut passen"
+      ],
+      "korrekt": 0,
+      "erklaerung": "Die Suche findet `schreibe` in `DateiLogger` und hält an. Die Funktionen aus `Logger` werden nie zu Kandidaten. Aus demselben Grund übersetzt `logger.schreibe(std::string(\"x\"))` gar nicht.\n\nAbhilfe: `using Logger::schreibe;` in `DateiLogger` holt alle Überladungen der Basis dazu, dann gewinnt `int`. Bei virtuellen Funktionen warnt `-Woverloaded-virtual` (bei GCC 13 und Clang 18 in `-Wall` enthalten). Hier ist nichts virtuell, also kommt keine Warnung.",
+      "begruendungen": [
+        "Die Namenssuche hält bei `DateiLogger` an, weil es dort ein `schreibe` gibt. Einziger Kandidat ist die Version mit `double`.",
+        "Diese Version passt exakt, liegt aber in der Basisklasse und ist verdeckt. Verglichen wird nur, was gefunden wurde.",
+        "`int` wäre exakt, `double` eine Standardumwandlung, das wäre nicht mehrdeutig. Es gibt hier aber nur einen Kandidaten."
+      ],
+      "hinweis": "In welcher Klasse beginnt die Namenssuche, und wann hört sie auf?"
+    },
+    {
+      "typ": "erklaerung",
+      "id": "adl-argumente-bringen-namespace",
+      "titel": "ADL: Argumente bringen ihren Namespace mit",
+      "text": "Mit einem `std::string text` ist `std::cout << text` ein Aufruf von `operator<<(std::cout, text)`. Du schreibst nirgends `std::operator<<`, trotzdem wird er gefunden: `std::cout` hat einen Typ aus `std`, also sucht der Compiler auch dort.\n\nDasselbe gilt für deine Typen. Freie Funktionen, die zu einem Typ gehören, stehen deshalb im **selben Namespace** wie er. Eingebaute Typen wie `int` haben keinen Namespace, für sie bringt ADL nichts.",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "namespace bild {",
+          "    struct Puffer { int groesse; };",
+          "    void swap(Puffer& a, Puffer& b) noexcept;",
+          "}",
+          "",
+          "void beispiel(bild::Puffer& a, bild::Puffer& b, int& i, int& j) {",
+          "    swap(a, b);",
+          "    std::swap(a, b);",
+          "    swap(i, j);",
+          "}"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 7,
+            "text": "Ohne `::`: ADL sucht in `bild` und findet `bild::swap`."
+          },
+          {
+            "zeile": 8,
+            "text": "Mit `std::` davor: keine ADL, gesucht wird nur in `std`."
+          },
+          {
+            "zeile": 9,
+            "text": "Fehler: `int` hat keinen Namespace, und ein sichtbares `swap` gibt es nicht."
+          }
+        ]
+      }
+    },
+    {
+      "typ": "fehler-finden",
+      "id": "swap-ohne-adl",
+      "frage": "Für `bild::Puffer` gibt es ein eigenes `swap`, das nur die belegten Einträge tauscht. `ordne` übersetzt, benutzt es aber nie. Welche Zeile ist der Grund?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "namespace bild {",
+          "    struct Puffer { std::array<int, 4096> daten; std::size_t belegt; };",
+          "    bool operator<(const Puffer& a, const Puffer& b);",
+          "    void swap(Puffer& a, Puffer& b) noexcept;",
+          "}",
+          "",
+          "template <typename T>",
+          "void ordne(T& a, T& b) {",
+          "    if (b < a) {",
+          "        std::swap(a, b);",
+          "    }",
+          "}"
+        ]
+      },
+      "fehlerZeile": 10,
+      "erklaerung": "`std::swap` schreibt den Namespace fest vor, ADL findet nicht statt. Nur `swap(a, b)` zu schreiben, reicht aber auch nicht: Für `int` würde nichts gefunden. Das Muster verbindet beides:\n\n```\nusing std::swap;   // Rückfall für alle Typen\nswap(a, b);        // ADL findet bild::swap dazu\n```\n\nPassen beide exakt, gewinnt die gewöhnliche Funktion `bild::swap` vor dem Template `std::swap`. Seit C++20 erledigt `std::ranges::swap(a, b)` das in einem Schritt.",
+      "hinweis": "In welchen Namespaces sucht der Compiler bei jedem der freien Aufrufe in `ordne`?"
+    },
+    {
+      "typ": "code-lesen",
+      "id": "geloeschte-ueberladung-gewinnt",
+      "frage": "Was passiert in der letzten Zeile?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "void setzeTimeout(int millisekunden);",
+          "void setzeTimeout(double) = delete;",
+          "",
+          "setzeTimeout(2.5f);"
+        ]
+      },
+      "optionen": [
+        "Compilerfehler: `float` → `int` und `float` → `double` sind gleich gut",
+        "Aufruf mit `int` und dem Wert `2`, denn gesperrte Funktionen spielen nicht mit",
+        "Compilerfehler: Die gesperrte Überladung gewinnt und darf nicht aufgerufen werden"
+      ],
+      "korrekt": 2,
+      "erklaerung": "Genau das ist der Zweck: Ohne Zeile 2 würde aus `2.5f` still eine `2`, GCC 13 warnt auch mit `-Wall -Wextra` nicht. Mit `= delete` fängt eine zweite Überladung die unerwünschten Typen ab. GCC meldet `use of deleted function 'void setzeTimeout(double)'`.\n\nNebenwirkung: `setzeTimeout(500L)` ist jetzt mehrdeutig, weil `long` → `int` und `long` → `double` denselben Rang haben.",
+      "begruendungen": [
+        "Die Ränge sind verschieden: `float` → `double` ist eine Promotion, `float` → `int` nur eine Standardumwandlung.",
+        "`= delete` entfernt eine Funktion nicht aus der Auswahl. Geprüft wird die Sperre erst, wenn der Gewinner feststeht.",
+        "`float` → `double` ist eine Promotion und schlägt `float` → `int`. Erst danach bemerkt der Compiler die Sperre und lehnt den Aufruf ab."
+      ],
+      "hinweis": "Wann prüft der Compiler die Sperre: bevor oder nachdem er die Ränge vergleicht?"
+    },
+    {
+      "typ": "lueckentext",
+      "id": "ueberladungsmenge-steuern",
+      "frage": "Ergänze die Schlüsselwörter, sodass der Code tut, was die Kommentare sagen.",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "struct Kanal {",
+          "    {{?}} Kanal(int nummer);        // aus einer Zahl wird nie still ein Kanal",
+          "};",
+          "",
+          "struct FunkTreiber : Treiber {",
+          "    {{?}} Treiber::sende;           // Überladungen der Basis mit anbieten",
+          "    void sende(const Kanal& ziel);",
+          "    void sende(double) = {{?}};     // sende(2.5) soll nicht übersetzen",
+          "};"
+        ]
+      },
+      "luecken": [
+        {
+          "loesungen": [
+            "explicit"
+          ]
+        },
+        {
+          "loesungen": [
+            "using"
+          ]
+        },
+        {
+          "loesungen": [
+            "delete"
+          ]
+        }
+      ],
+      "auswahl": [
+        "explicit",
+        "using",
+        "delete",
+        "default",
+        "virtual"
+      ],
+      "erklaerung": "Jedes Werkzeug greift in einem anderen Schritt ein. `using` vergrössert die Menge der Kandidaten. `explicit` nimmt dem Konstruktor die implizite Umwandlung, damit fallen Funktionen als unbrauchbar weg. `= delete` lässt den Kandidaten absichtlich gewinnen und macht den Aufruf dann zum Fehler. `= default` wäre nur für spezielle Memberfunktionen und Vergleichsoperatoren erlaubt.",
+      "hinweis": "Überlege pro Zeile: Soll ein Kandidat dazukommen, eine Umwandlung wegfallen oder ein Gewinner gesperrt sein?"
+    },
+    {
+      "typ": "erklaeren",
+      "id": "operator-im-globalen-namespace",
+      "frage": "`std::cout << wert` mit einem `sensor::Wert` übersetzt in `main`. In `bericht::drucke` meldet GCC für `std::cout << w` dagegen `no match for 'operator<<'`. Warum, und wie behebst du es dauerhaft?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "namespace sensor { struct Wert { int mv; }; }",
+          "",
+          "std::ostream& operator<<(std::ostream& os, const sensor::Wert& w) {",
+          "    return os << w.mv << \" mV\";",
+          "}",
+          "",
+          "namespace bericht {",
+          "    struct Zeile {};",
+          "    std::ostream& operator<<(std::ostream& os, const Zeile&);",
+          "",
+          "    void drucke(const sensor::Wert& w) { std::cout << w; }",
+          "}"
+        ]
+      },
+      "kernpunkte": [
+        "In `bericht` hält die Namenssuche beim dortigen `operator<<` an",
+        "Der globale `operator<<` für `Wert` ist dadurch verdeckt",
+        "ADL sucht nur in `std` und `sensor`, nicht im globalen Namespace",
+        "Der Operator gehört in den Namespace `sensor`, neben seinen Typ"
+      ],
+      "musterantwort": "In `bericht` gibt es ein eigenes `operator<<`. Dort hält die Namenssuche an, der globale Operator ist verdeckt. ADL hilft nicht, denn sie schaut nur in die Namespaces der Argumenttypen, hier `std` und `sensor`. In `main` verdeckt nichts den globalen Operator, deshalb klappt es dort. Dauerhafte Lösung: Ich verschiebe den Operator in den Namespace `sensor` zu `Wert`. Dann findet ihn ADL von überall.",
+      "erklaerung": "Tückisch ist, dass der Fehler erst auftaucht, wenn jemand in `bericht` irgendein `operator<<` ergänzt, also weit weg von der Ursache. Noch enger ist ein `friend` im Klassenrumpf (hidden friend, Modul 3.3): Ihn findet nur ADL.",
+      "hinweis": "Wo beginnt die Suche in `drucke`, wo hört sie auf, und welche Namespaces steuern die Argumente bei?"
+    }
+  ],
+  "praxis": "Falsche Überladungen fallen im Review selten auf, weil der Code übersetzt. Achte auf `bool`-Parameter neben Textparametern, auf gleichnamige Methoden in abgeleiteten Klassen (C++ Core Guidelines C.138), auf `std::swap` in Templates (C.165) und auf Operatoren ausserhalb des Namespace ihres Typs. Bei `no match` listet GCC die gefundenen Kandidaten als `note: candidate` auf. Fehlt deine Funktion in der Liste, liegt es an der Namenssuche. Steht sie drin, liegt es an den Umwandlungen.",
+  "labor": {
+    "titel": "Vorhersagen, die der Compiler prüft",
+    "anleitung": "Schreibe `vorhersagen.cpp`.\n\n1. Definiere vier `constexpr int welche(...)` für `int`, `double`, `bool` und `std::string_view`, die 1 bis 4 zurückgeben. Darunter ein Concept `Aufrufbar<T>`, das prüft, ob `welche(t)` für ein `T t` übersetzt.\n2. Lege für `'a'`, `2.5f`, `true`, `\"x\"` und `std::string_view(\"x\")` deine Vorhersage als `static_assert(welche('a') == 1)` fest, **bevor** du übersetzt. Für `long` und `unsigned` nimmst du `Aufrufbar`.\n3. Ergänze eine Überladung, bei der `\"x\"` nicht mehr bei `bool` landet.\n4. Gib einem Typ in einem eigenen Namespace ein `swap`, das seine Aufrufe zählt. Schreibe `ordne(a, b)` einmal mit `std::swap` und einmal mit dem `using`-Muster.",
+    "befehle": [
+      "g++ -std=c++20 -Wall -Wextra vorhersagen.cpp -o vorhersagen && ./vorhersagen",
+      "clang++ -std=c++20 -Wall -Wextra -fsyntax-only vorhersagen.cpp"
+    ],
+    "beobachtung": "Jede falsche Vorhersage ist ein Übersetzungsfehler mit Zeilennummer. Am Ende übersetzen beide Compiler ohne Fehler, `Aufrufbar<long>` und `Aufrufbar<unsigned>` sind `false`, und `\"x\"` liefert erst mit einer Überladung für `const char*` einen neuen Wert. Der Zähler bleibt bei `std::swap` auf 0 und steigt mit dem `using`-Muster auf 1. Beide Versionen von `ordne` funktionieren weiterhin mit `int`."
+  },
+  "begriffe": [
+    {
+      "begriff": "Überladungsauflösung",
+      "englisch": "overload resolution",
+      "erklaerung": "Verfahren, mit dem der Compiler aus allen gefundenen Funktionen gleichen Namens die am besten passende wählt."
+    },
+    {
+      "begriff": "Promotion",
+      "englisch": "integral / floating-point promotion",
+      "erklaerung": "Umwandlung kleiner Ganzzahltypen zu `int` und von `float` zu `double`. Sie ist besser als andere Zahlen-Umwandlungen."
+    },
+    {
+      "begriff": "ADL",
+      "englisch": "argument-dependent lookup",
+      "erklaerung": "Bei freien Aufrufen ohne `::` sucht der Compiler zusätzlich in den Namespaces der Argumenttypen."
+    },
+    {
+      "begriff": "Namensverdeckung",
+      "englisch": "name hiding",
+      "erklaerung": "Ein Name in einem inneren Bereich oder in einer abgeleiteten Klasse verbirgt alle gleichnamigen weiter aussen oder in der Basis."
+    }
+  ],
+  "weiterlesen": [
+    {
+      "titel": "cppreference: Overload resolution",
+      "url": "https://en.cppreference.com/w/cpp/language/overload_resolution"
+    },
+    {
+      "titel": "cppreference: Argument-dependent lookup",
+      "url": "https://en.cppreference.com/w/cpp/language/adl"
+    },
+    {
+      "titel": "C++-Standard (Entwurf): Ranking implicit conversion sequences",
+      "url": "https://eel.is/c++draft/over.ics.rank"
+    },
+    {
+      "titel": "C++ Core Guidelines C.138: Create an overload set with using",
+      "url": "https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines#Rh-using"
+    }
+  ]
+}

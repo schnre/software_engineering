@@ -227,7 +227,7 @@ button { font: inherit; color: inherit; }
 .nav-link[aria-current='page'] { color: var(--akzent); background: var(--akzent-weich); }
 .nav-badge {
   position: absolute; top: 4px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
-  background: var(--falsch); color: #fff; font-size: 0.68rem; font-weight: 800; display: grid; place-items: center;
+  background: var(--falsch); color: #fff; font-size: 0.68rem; font-weight: 800; display: grid; place-items: center; width: max-content; white-space: nowrap;
   box-shadow: 0 0 0 2px var(--flaeche);
 }
 
@@ -748,6 +748,8 @@ tbody tr:hover { background: color-mix(in srgb, var(--akzent-weich) 40%, transpa
 .box-kontrolle .box-saeule { background: var(--richtig); opacity: 0.75; }
 .box-kontrolle .box-name { white-space: nowrap; font-size: 0.7rem; }
 .wiederholen-weitere { margin: 8px 0 0; text-align: center; }
+.wiederholen-entlasten { margin-top: 16px; text-align: center; }
+.wiederholen-entlasten p { margin: 0 0 8px; }
 .auswahlfeld, .suchfeld {
   width: 100%; min-height: 50px; padding: 10px 14px; border-radius: 14px; border: 2px solid var(--rand);
   background: var(--flaeche); color: var(--text); font: inherit; margin-bottom: 12px;

@@ -1,0 +1,393 @@
+{
+  "$schema": "../../schema/lesson.schema.json",
+  "id": "p3-m7-l2",
+  "phase": 3,
+  "modul": "3.7 Überladung und Perfect Forwarding",
+  "titel": "Weiterleitungsreferenzen und std::forward",
+  "lernziele": [
+    "Weiterleitungsreferenzen von gewöhnlichen rvalue-Referenzen unterscheiden",
+    "Mit Typableitung und Reference Collapsing erklären, warum `std::forward<T>` die Wertkategorie erhält",
+    "Fallen vermeiden: mehrfaches Weiterleiten und gierige Template-Konstruktoren",
+    "Die Grenzen von Perfect Forwarding nennen"
+  ],
+  "dauerMinuten": 7,
+  "theorie": {
+    "warum": "`std::make_unique`, `emplace_back` oder eine Hülle zum Zeitmessen sollen Argumente so weiterreichen, als hättest du das Ziel direkt aufgerufen. Mit `const T&` als Parameter würde das Ziel auch Temporäre kopieren. Je eine Überladung für `T&` und `T&&` ergibt bei drei Parametern schon acht Funktionen.",
+    "kern": "Hat ein Parameter genau die Form `T&&` und wird `T` **bei diesem Aufruf abgeleitet**, ist er eine **Weiterleitungsreferenz** (forwarding reference). Sie bindet an lvalues und rvalues, und `T` merkt sich den Unterschied:\n\n- Das Argument ist ein lvalue vom Typ `X`: `T` wird `X&`.\n- Das Argument ist ein rvalue vom Typ `X`: `T` wird `X`.\n\nBeim lvalue entsteht so `X& &&`. **Reference Collapsing** macht daraus eine einzige Referenz: Ist ein `&` beteiligt, bleibt `&`. Nur `&& &&` ergibt `&&`.\n\nIn der Funktion hat der Parameter einen Namen und ist als Ausdruck ein lvalue (Modul 2.3). `std::forward<T>(x)` ist ein Cast nach `T&&` und stellt die ursprüngliche Kategorie wieder her. `std::move(x)` ergibt dagegen immer ein rvalue.\n\nJede andere Form mit `&&` ist eine gewöhnliche rvalue-Referenz und nimmt keine lvalues an.",
+    "code": {
+      "sprache": "cpp",
+      "zeilen": [
+        "template <typename Ziel, typename A>",
+        "Ziel baue(A&& arg) {",
+        "    return Ziel(std::forward<A>(arg));",
+        "}",
+        "",
+        "std::string s = \"Ada\";",
+        "auto x = baue<std::string>(s);",
+        "auto y = baue<std::string>(std::move(s));"
+      ],
+      "anmerkungen": [
+        {
+          "zeile": 7,
+          "text": "`A` ist `std::string&`, also Cast nach `std::string&`: kopiert."
+        },
+        {
+          "zeile": 8,
+          "text": "`A` ist `std::string`, also Cast nach `std::string&&`: verschiebt."
+        }
+      ]
+    },
+    "merksatz": "`T` merkt sich, was übergeben wurde, und `std::forward<T>` stellt es beim Weiterreichen wieder her.",
+    "spickzettel": [
+      "templates-werkzeuge"
+    ]
+  },
+  "schritte": [
+    {
+      "typ": "zuordnen",
+      "id": "t-beim-aufruf",
+      "frage": "Gegeben sind `template <typename T> void f(T&& x);`, dazu `std::string s;` und `const std::string c = \"fest\";`. Was wird aus `T`?",
+      "paare": [
+        {
+          "links": "`f(s)`",
+          "rechts": "`std::string&`"
+        },
+        {
+          "links": "`f(c)`",
+          "rechts": "`const std::string&`"
+        },
+        {
+          "links": "`f(std::move(s))`",
+          "rechts": "`std::string`"
+        },
+        {
+          "links": "`f(std::move(c))`",
+          "rechts": "`const std::string`"
+        }
+      ],
+      "erklaerung": "Bei lvalues steckt die Referenz in `T`, bei rvalues nicht. Das `const` gehört zum Typ des Arguments und bleibt immer erhalten. So kommt beim Ziel genau an, was der Aufrufer übergeben hat. Beim letzten Aufruf ist das ein konstantes rvalue: Ein Ziel, das einen `std::string` baut, muss trotzdem kopieren, denn ein `const`-Objekt lässt sich nicht ausräumen."
+    },
+    {
+      "typ": "code-lesen",
+      "id": "echte-weiterleitungsreferenzen",
+      "frage": "Welche dieser Funktionen haben eine Weiterleitungsreferenz als Parameter, nehmen also auch lvalues an?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "template <typename T> void a(T&& x);",
+          "template <typename T> void b(const T&& x);",
+          "template <typename T> void c(std::vector<T>&& x);",
+          "void d(auto&& x);",
+          "",
+          "template <typename T>",
+          "struct Liste {",
+          "    void push_back(T&& x);",
+          "};"
+        ]
+      },
+      "optionen": [
+        "`a`",
+        "`b`",
+        "`c`",
+        "`d`",
+        "`Liste<T>::push_back`"
+      ],
+      "korrekt": [
+        0,
+        3
+      ],
+      "fest": true,
+      "erklaerung": "Zwei Bedingungen müssen gelten: genau die Form `T&&`, und `T` wird bei diesem Aufruf abgeleitet. `auto` als Parametertyp (Modul 3.1) ist nur eine Kurzform für einen eigenen Template-Parameter.\n\nDarum hat `std::vector` für `push_back` zwei Überladungen, `const T&` und `T&&`. `emplace_back` hat dagegen eigene Template-Parameter und kommt mit einer Funktion aus.",
+      "begruendungen": [
+        "Der Musterfall: Die Form ist genau `T&&`, und `T` wird beim Aufruf aus dem Argument abgeleitet.",
+        "Schon ein `const` macht daraus eine gewöhnliche rvalue-Referenz. Ein lvalue lehnt der Compiler hier ab.",
+        "Abgeleitet wird zwar `T`, der Parameter hat aber die Form `std::vector<T>&&`. Das bindet nur an rvalues.",
+        "`auto&&` steht für `T&&` mit einem eigenen, beim Aufruf abgeleiteten `T`. Die Regeln sind dieselben wie bei `a`.",
+        "`T` steht schon fest, sobald jemand `Liste<int>` schreibt. Beim Aufruf wird nichts mehr abgeleitet, der Parameter ist `int&&`."
+      ],
+      "hinweis": "Prüfe zwei Dinge: Steht da genau `T&&`? Und wann erfährt der Compiler, was `T` ist?"
+    },
+    {
+      "typ": "code-lesen",
+      "id": "drei-arten-weiterzureichen",
+      "frage": "Was gibt dieses Programm aus?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "void ziel(int&)  { std::cout << 'L'; }",
+          "void ziel(int&&) { std::cout << 'R'; }",
+          "",
+          "template <typename T>",
+          "void huelle(T&& x) {",
+          "    ziel(x);",
+          "    ziel(std::forward<T>(x));",
+          "    ziel(std::move(x));",
+          "}",
+          "",
+          "int main() {",
+          "    int n = 1;",
+          "    huelle(n);",
+          "    std::cout << ' ';",
+          "    huelle(5);",
+          "}"
+        ]
+      },
+      "optionen": [
+        "`LRR LRR`",
+        "`LLR RRR`",
+        "`LLR LRR`",
+        "`LLL RRR`"
+      ],
+      "korrekt": 2,
+      "erklaerung": "Zeile 6 ergibt immer `L`, Zeile 8 immer `R`. Nur `std::forward<T>` hängt davon ab, was der Aufrufer übergeben hat.\n\nIn einer Hülle ist `std::move` deshalb ein Fehler: Wäre `n` ein `std::string`, könnte er nach `huelle(n)` ausgeräumt sein, obwohl der Aufrufer nie `std::move` geschrieben hat. clang-tidy meldet das mit `bugprone-move-forwarding-reference`.",
+      "begruendungen": [
+        "Das wäre richtig, wenn `std::forward` immer ein rvalue lieferte. Für `n` ist `T` aber `int&`, der Cast ergibt ein lvalue.",
+        "Beim zweiten Aufruf bindet `x` an ein Temporär, hat in der Hülle aber einen Namen. Der Ausdruck `x` ist ein lvalue.",
+        "`x` hat einen Namen und ist immer ein lvalue, `std::move` liefert immer ein rvalue, `std::forward` stellt die Kategorie des Arguments wieder her.",
+        "`std::move` fragt nicht, was der Aufrufer übergeben hat. Es liefert auch für die benannte Variable `n` ein rvalue."
+      ],
+      "hinweis": "Bestimme zuerst `T` für beide Aufrufe. Welche der drei Zeilen hängen überhaupt von `T` ab?"
+    },
+    {
+      "typ": "lueckentext",
+      "id": "pool-emplace",
+      "frage": "`neu` soll beliebige Argumente unverändert an den Konstruktor von `T` weiterreichen. Ergänze.",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "template <typename T>",
+          "class Pool {",
+          "public:",
+          "    template <typename... A>",
+          "    T& neu(A&&... args) {",
+          "        return objekte_.emplace_back(std::{{?}}<{{?}}>(args){{?}});",
+          "    }",
+          "",
+          "private:",
+          "    std::deque<T> objekte_;",
+          "};"
+        ]
+      },
+      "luecken": [
+        {
+          "loesungen": [
+            "forward"
+          ]
+        },
+        {
+          "loesungen": [
+            "A",
+            "A&&",
+            "decltype(args)"
+          ]
+        },
+        {
+          "loesungen": [
+            "..."
+          ]
+        }
+      ],
+      "auswahl": [
+        "forward",
+        "A",
+        "...",
+        "move",
+        "T"
+      ],
+      "erklaerung": "Weiterleitungsreferenz ist `A&&`, nicht `T&&`: `T` gehört zur Klasse und steht schon fest. Das `...` hinter dem ganzen Muster wiederholt es für jedes Argument mit seinem eigenen Typ, also `std::forward<A1>(a1), std::forward<A2>(a2)` und so weiter (Modul 3.1). `move` würde benannte Variablen des Aufrufers ausräumen.",
+      "hinweis": "Welcher der beiden Template-Parameter wird beim Aufruf von `neu` abgeleitet, und was wiederholt das Muster für jedes Argument?"
+    },
+    {
+      "typ": "fehler-finden",
+      "id": "zweimal-weitergeleitet",
+      "frage": "Dieser Code übersetzt ohne Warnung. In welcher Zeile kann er mit einem Objekt arbeiten, das schon ausgeräumt ist?",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "template <typename T>",
+          "void melde(T&& text) {",
+          "    if (text.empty()) return;",
+          "    archiv.push_back(std::forward<T>(text));",
+          "    anzeige.push_back(std::forward<T>(text));",
+          "}"
+        ]
+      },
+      "fehlerZeile": 5,
+      "erklaerung": "Bei `melde(std::string(\"...\"))` wird Zeile 4 zu einem Move. Danach ist `text` gültig, aber sein Inhalt nicht mehr festgelegt. Mit GCC 13 landet in `anzeige` ein leerer Text. Mit einer benannten Variable fällt nichts auf, denn dann wird zweimal kopiert.\n\nRegel: Erst bei der **letzten** Benutzung weiterleiten. In Zeile 4 gehört also `archiv.push_back(text);`, das kopiert.",
+      "hinweis": "Spiele den Aufruf mit einem Temporär durch: Was darf der erste Empfänger mit `text` machen?"
+    },
+    {
+      "typ": "terminal-deuten",
+      "id": "gieriger-konstruktor",
+      "frage": "Zeile 13 soll nur eine Kopie anlegen. Warum versucht der Compiler, einen `std::string` aus einer `Person` zu bauen?",
+      "code": {
+        "sprache": "cpp",
+        "datei": "person.cpp",
+        "zeilen": [
+          "#include <string>",
+          "#include <utility>",
+          "",
+          "struct Person {",
+          "    template <typename T>",
+          "    explicit Person(T&& n) : name(std::forward<T>(n)) {}",
+          "",
+          "    std::string name;",
+          "};",
+          "",
+          "int main() {",
+          "    Person a(\"Ada\");",
+          "    Person b(a);",
+          "}"
+        ]
+      },
+      "terminal": {
+        "befehl": "g++ -std=c++20 person.cpp",
+        "ausgabe": [
+          "person.cpp: In instantiation of 'Person::Person(T&&) [with T = Person&]':",
+          "person.cpp:13:15:   required from here",
+          "person.cpp:6:30: error: no matching function for call to 'std::__cxx11::basic_string<char>::basic_string(Person&)'",
+          "    6 |     explicit Person(T&& n) : name(std::forward<T>(n)) {}",
+          "      |                              ^~~~~~~~~~~~~~~~~~~~~~~~"
+        ]
+      },
+      "optionen": [
+        "Der erzeugte Kopierkonstruktor ruft für `name` das Template auf",
+        "Für das nicht-konstante `a` passt `Person&` besser als `const Person&`",
+        "Ein Template-Konstruktor unterdrückt den erzeugten Kopierkonstruktor"
+      ],
+      "korrekt": 1,
+      "erklaerung": "Es gibt zwei Kandidaten: den Kopierkonstruktor mit `const Person&` und das Template mit `T = Person&`. Beide passen exakt, aber nur der Kopierkonstruktor fügt ein `const` hinzu. Also gewinnt das Template.\n\nTückisch: Mit `const Person a` übersetzt alles. Dann sind beide gleich gut, und bei Gleichstand gewinnt die gewöhnliche Funktion vor dem Template.",
+      "begruendungen": [
+        "Der erzeugte Kopierkonstruktor kopiert `name` direkt von `std::string` zu `std::string`. Er wird hier gar nicht erst aufgerufen.",
+        "Mit `T = Person&` entsteht ein Konstruktor mit dem Parameter `Person&`. Er bindet ohne zusätzliches `const` und gewinnt die Überladungsauflösung.",
+        "Ein Template ist nie ein Kopierkonstruktor und unterdrückt ihn auch nicht. Er existiert, verliert aber den Vergleich."
+      ],
+      "hinweis": "Lies `[with T = ...]` in der ersten Zeile. Welche zwei Konstruktoren stehen für `Person b(a)` zur Wahl?"
+    },
+    {
+      "typ": "erklaerung",
+      "id": "konstruktor-einschraenken",
+      "titel": "Gegenmittel: sagen, was der Konstruktor braucht",
+      "text": "Ein Konstruktor mit einer Weiterleitungsreferenz behauptet, **alles** anzunehmen. Schränke ihn mit einem Concept auf das ein, was er wirklich verarbeiten kann. Für `Person b(a);` ist die Bedingung dann falsch, das Template fällt als unbrauchbar weg, und der Kopierkonstruktor bleibt übrig.\n\nOft siehst du auch `requires (!std::same_as<std::remove_cvref_t<T>, Person>)`. `std::remove_cvref_t` entfernt `const` und die Referenz. Das schliesst aber nur `Person` selbst aus. Schreibt eine abgeleitete Klasse einen eigenen Kopierkonstruktor, der `Person(anderer)` aufruft, gewinnt wieder das Template.",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "struct Person {",
+          "    template <typename T>",
+          "        requires std::constructible_from<std::string, T>",
+          "    explicit Person(T&& n) : name(std::forward<T>(n)) {}",
+          "",
+          "    std::string name;",
+          "};",
+          "",
+          "static_assert(!std::is_constructible_v<Person, int*>);"
+        ],
+        "anmerkungen": [
+          {
+            "zeile": 3,
+            "text": "Nur Typen, aus denen sich ein `std::string` bauen lässt. `Person&` gehört nicht dazu."
+          },
+          {
+            "zeile": 9,
+            "text": "Nebeneffekt: Ohne Zeile 3 behauptet der Typ, sogar aus `int*` baubar zu sein."
+          }
+        ]
+      }
+    },
+    {
+      "typ": "zuordnen",
+      "id": "grenzen-der-weiterleitung",
+      "frage": "`huelle(x)` leitet mit `std::forward<T>(x)` an `ziel` weiter. Alle vier Argumente gehen beim direkten Aufruf von `ziel`, über `huelle` aber nicht. Warum?",
+      "paare": [
+        {
+          "links": "`huelle({1, 2, 3})` für `ziel(const std::vector<int>&)`",
+          "rechts": "Eine Klammerliste hat keinen Typ, `T` ist nicht ableitbar"
+        },
+        {
+          "links": "`huelle(0)` für `ziel(const char*)`",
+          "rechts": "In der Hülle ist es ein `int`, und nur das Literal wird zum Nullzeiger"
+        },
+        {
+          "links": "`huelle(doppelt)` für `ziel(int (*)(int))`, `doppelt` ist überladen",
+          "rechts": "Der Name allein sagt nicht, welche Überladung gemeint ist"
+        },
+        {
+          "links": "`huelle(status.fehler)` für `ziel(unsigned)`, `fehler` ist ein Bitfeld",
+          "rechts": "Das Argument hat keine eigene Adresse, an die `T&` binden könnte"
+        }
+      ],
+      "erklaerung": "Gegenmittel: `std::vector{1, 2, 3}` oder `nullptr` übergeben, die Überladung mit `static_cast<int (*)(int)>(doppelt)` auswählen, das Bitfeld erst in eine Variable kopieren. Aus demselben Grund scheitert `std::make_unique<std::vector<int>>({1, 2, 3})`. Bitfelder triffst du vor allem bei Registerstrukturen in Embedded-Code."
+    },
+    {
+      "typ": "erklaeren",
+      "id": "wiederholung-verliert-nachricht",
+      "frage": "`sende(std::string nachricht)` schlägt manchmal fehl, deshalb gibt es diese Hülle. Mit einer benannten Variable funktioniert sie. Bei `sendeMitWiederholung(std::string(\"Alarm ...\"))` sind ab dem zweiten Versuch die Nachrichten leer. Erkläre den Unterschied und behebe den Fehler.",
+      "code": {
+        "sprache": "cpp",
+        "zeilen": [
+          "template <typename... A>",
+          "bool sendeMitWiederholung(A&&... args) {",
+          "    for (int versuch = 0; versuch < 3; ++versuch) {",
+          "        if (sende(std::forward<A>(args)...)) return true;",
+          "    }",
+          "    return false;",
+          "}"
+        ]
+      },
+      "kernpunkte": [
+        "Bei einem Temporär liefert `std::forward` ein rvalue",
+        "Der erste Versuch verschiebt den Text heraus, danach ist er ausgeräumt",
+        "Eine benannte Variable wird als lvalue weitergeleitet und jedes Mal kopiert",
+        "In der Schleife `args...` ohne `std::forward` übergeben"
+      ],
+      "musterantwort": "Übergibt der Aufrufer ein Temporär, macht `std::forward` daraus wieder ein rvalue. Der Parameter `nachricht` entsteht dann durch Verschieben, und schon nach dem ersten Versuch ist der Text ausgeräumt. Eine benannte Variable wird dagegen als lvalue weitergeleitet, jeder Versuch kopiert sie, und alles geht gut. In der Schleife brauche ich jedes Argument mehrmals. Deshalb übergebe ich dort `args...` ohne `std::forward`.",
+      "erklaerung": "Es ist dieselbe Falle wie beim doppelten Weiterleiten, nur versteckt die Schleife die Wiederholung. Nimmt `sende` nur rvalues an, übersetzt die korrigierte Hülle nicht mehr. Das ist ein nützlicher Hinweis: Was sein Argument verbraucht, kann man nicht wiederholen, ohne vorher eine Kopie anzulegen.",
+      "hinweis": "Wie oft wird jedes Argument weitergeleitet, und was darf `sende` jedes Mal damit tun?"
+    }
+  ],
+  "praxis": "Weiterleitungsreferenzen gehören in Hüllen, die das Ziel nicht kennen: Fabriken, `emplace`-Funktionen, Wrapper für Wiederholung, Logging oder Zeitmessung. Kennst du den Typ, ist `const T&` oder ein Wertparameter mit `std::move` (Modul 5.4) einfacher. Im Review prüfst du drei Dinge: `std::move` auf einem `T&&`-Parameter im Template, mehr als ein `std::forward` pro Parameter und Ausführungspfad (C++ Core Guidelines F.19), Template-Konstruktoren ohne Einschränkung (clang-tidy `bugprone-forwarding-reference-overload`).",
+  "labor": {
+    "titel": "Eine Hülle, die nichts verfälscht",
+    "anleitung": "Schreibe `messe(f, args...)`: Die Hülle ruft `f` mit den Argumenten auf, gibt die Dauer aus und liefert das Ergebnis von `f` zurück. Nimm `decltype(auto)` als Rückgabetyp, er übernimmt den Typ des zurückgegebenen Ausdrucks samt Referenz (Modul 2.9). Miss mit einem kleinen RAII-Objekt, dann geht auch `void`.\n\nSchreibe dazu eine Klasse `Spur`, die ihre Kopien und Moves zählt, und `void nimm(Spur)`. Notiere für `s`, `std::move(s)` und `Spur{}` die Zahlen einmal direkt und einmal über `messe`. Ersetze danach `std::forward<A>(args)...` zuerst durch `args...`, dann durch `std::move(args)...`, und erkläre jede Abweichung.",
+    "befehle": [
+      "g++ -std=c++20 -Wall -Wextra messe.cpp -o messe && ./messe",
+      "clang++ -std=c++20 -Wall -Wextra messe.cpp -o messe && ./messe"
+    ],
+    "beobachtung": "Mit `std::forward` stimmt die Hülle mit dem direkten Aufruf überein: `s` kostet eine Kopie, `std::move(s)` einen Move. Nur `Spur{}` kostet über die Hülle einen Move statt nichts, weil das Temporär schon für den Parameter `args` angelegt wird. Mit `args...` wird überall kopiert. Mit `std::move(args)...` kostet auch `s` nur einen Move: Die Variable des Aufrufers wird heimlich ausgeräumt. Prüfe auch, dass `messe(f, x) = 7;` funktioniert, wenn `f` ein `int&` liefert."
+  },
+  "begriffe": [
+    {
+      "begriff": "Weiterleitungsreferenz",
+      "englisch": "forwarding reference",
+      "erklaerung": "Parameter der Form `T&&` mit beim Aufruf abgeleitetem `T`. Bindet an lvalues und rvalues. Ältere Texte sagen universal reference."
+    },
+    {
+      "begriff": "Perfect Forwarding",
+      "englisch": "perfect forwarding",
+      "erklaerung": "Argumente so weiterreichen, dass Typ, `const` und Wertkategorie erhalten bleiben."
+    },
+    {
+      "begriff": "Reference Collapsing",
+      "englisch": "reference collapsing",
+      "erklaerung": "Regel für Referenzen auf Referenzen: Ist ein `&` beteiligt, entsteht `&`, nur aus `&& &&` wird `&&`."
+    }
+  ],
+  "weiterlesen": [
+    {
+      "titel": "cppreference: Reference declaration (Forwarding references)",
+      "url": "https://en.cppreference.com/w/cpp/language/reference"
+    },
+    {
+      "titel": "cppreference: std::forward",
+      "url": "https://en.cppreference.com/w/cpp/utility/forward"
+    },
+    {
+      "titel": "C++-Standard (Entwurf): Deducing template arguments from a function call",
+      "url": "https://eel.is/c++draft/temp.deduct.call"
+    },
+    {
+      "titel": "C++ Core Guidelines F.19: Forward parameters",
+      "url": "https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines#Rf-forward"
+    }
+  ]
+}

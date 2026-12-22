@@ -500,7 +500,7 @@
       ],
       "nichtWann": [
         "Die Funktion verwendet das Argument selbst mehrmals: Nach dem ersten Weiterreichen kann es verschoben sein",
-        "Der Parameter ist keine Forwarding-Referenz (`T&&` mit abgeleitetem `T`)"
+        "Der Parameter ist keine Weiterleitungsreferenz (`T&&` mit abgeleitetem `T`)"
       ],
       "code": {
         "sprache": "cpp",
@@ -513,7 +513,7 @@
         "anmerkungen": [
           {
             "zeile": 2,
-            "text": "`A&&` mit abgeleitetem `A` ist eine Forwarding-Referenz."
+            "text": "`A&&` mit abgeleitetem `A` ist eine Weiterleitungsreferenz (forwarding reference)."
           },
           {
             "zeile": 3,

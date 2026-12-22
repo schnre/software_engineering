@@ -37,6 +37,12 @@ describe('Freischaltung', () => {
   it('schaltet nur die nächste Lektion frei', () => {
     expect(statusListe(ids, new Set(['a']), false)).toEqual(['abgeschlossen', 'aktuell', 'gesperrt', 'gesperrt']);
   });
+  it('sperrt bei später eingefügten Lektionen den bereits erreichten Stand nicht wieder', () => {
+    // b1 und b2 sind neu dazugekommen, a bis c waren schon abgeschlossen.
+    const mitNeuen = ['a', 'b', 'b1', 'b2', 'c', 'd', 'e'];
+    expect(statusListe(mitNeuen, new Set(['a', 'b', 'c']), false))
+      .toEqual(['abgeschlossen', 'abgeschlossen', 'aktuell', 'gesperrt', 'abgeschlossen', 'offen', 'gesperrt']);
+  });
   it('öffnet im Erkundungsmodus alles', () => {
     expect(statusListe(ids, new Set(['c']), true)).toEqual(['aktuell', 'offen', 'abgeschlossen', 'offen']);
   });
